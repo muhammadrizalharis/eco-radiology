@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ hospital.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('hospital') }}</span>
+  <div><h1>{{ hospital.name }}</h1><p>{{ hospital.kind }} · <span class="mono">{{ hospital.code }}</span> · {{ badge(labels.HOSPITAL_STATUS[hospital.status]) }}</p></div>
+  <div class="actions"><a class="btn outline" href="/rumah-sakit">{{ icon('arrow-left') }} Kembali</a></div>
+</div>
+<div class="grid grid-4">
+  <div class="stat">{{ icon('scan', 'big') }}<div><div class="label">Pemeriksaan</div><div class="value">{{ stats.studies }}</div></div></div>
+  <div class="stat">{{ icon('scan', 'big') }}<div><div class="label">CT Scan</div><div class="value">{{ stats.ct }}</div></div></div>
+  <div class="stat">{{ icon('brain', 'big') }}<div><div class="label">MRI</div><div class="value">{{ stats.mri }}</div></div></div>
+  <div class="stat">{{ icon('send', 'big') }}<div><div class="label">Rujukan diterima</div><div class="value">{{ stats.referrals_in }}</div></div></div>
+</div>
+<section class="card mt-3">
+  <div class="section-title">{{ icon('info') }} Kontak</div>
+  <dl class="kv">
+    <dt>Alamat</dt><dd>{{ hospital.address or '-' }}{% if hospital.city %}, {{ hospital.city }}{% endif %}</dd>
+    <dt>Telepon</dt><dd>{{ hospital.phone or '-' }}</dd>
+    <dt>Email</dt><dd>{{ hospital.email or '-' }}</dd>
+    <dt>Bergabung</dt><dd>{{ hospital.created_at|tgl }}</dd>
+  </dl>
+</section>
+{% endblock %}

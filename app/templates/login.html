@@ -1,0 +1,25 @@
+{% extends "auth_base.html" %}
+{% block title %}Masuk{% endblock %}
+{% block content %}
+<div class="card" style="padding:2rem">
+  <h2>Masuk</h2>
+  <p class="muted">Gunakan akun rumah sakit Anda.</p>
+  {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post" action="/masuk">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field">
+      <label for="email">Email</label>
+      <div class="input-icon">{{ icon('mail') }}<input id="email" type="email" name="email" value="{{ email or '' }}" required autocomplete="username" autofocus></div>
+    </div>
+    <div class="field">
+      <label for="password">Kata sandi</label>
+      <div class="input-icon">{{ icon('lock') }}<input id="password" type="password" name="password" required autocomplete="current-password"></div>
+    </div>
+    <button class="btn lg block" type="submit">{{ icon('log-out') }} Masuk</button>
+  </form>
+  <div class="or">belum punya akun?</div>
+  <a class="btn outline block" href="/daftar">{{ icon('building-2') }} Daftarkan Rumah Sakit</a>
+  <p class="small muted mt-2">Pasien: pindai QR pada kartu ECO-RADIOLOGY dengan kamera HP untuk melihat hasil pemeriksaan Anda.</p>
+</div>
+{% endblock %}

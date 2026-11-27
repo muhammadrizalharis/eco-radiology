@@ -1,0 +1,38 @@
+{% macro gauge(value, size=128) -%}
+{% set pct = ((value or 0) * 100) %}
+{% set c = 326.73 %}
+<svg class="gauge" viewBox="0 0 128 128" width="{{ size }}" height="{{ size }}" role="img" aria-label="{{ '%.1f'|format(pct) }} persen">
+  <defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4a8"/><stop offset="1" stop-color="#0f8a5f"/></linearGradient></defs>
+  <circle cx="64" cy="64" r="52" fill="#fff" stroke="#e2f1ef" stroke-width="12"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round"
+          stroke-dasharray="{{ '%.2f'|format(c * (value or 0)) }} {{ c }}" transform="rotate(-90 64 64)"/>
+  <text x="64" y="72" text-anchor="middle">{{ '%.1f'|format(pct) }}%</text>
+</svg>
+{%- endmacro %}
+
+{% macro confidence(value) -%}
+{% if value is none %}{% elif value >= 0.9 %}<span class="conf">High Confidence</span>{% elif value >= 0.7 %}<span class="conf mid">Medium Confidence</span>{% else %}<span class="conf low">Low Confidence</span>{% endif %}
+{%- endmacro %}
+
+{% macro study_status(study) -%}
+{% set pair = labels.STUDY_STATUS.get(study.status, (study.status, 'muted')) %}
+{% if study.status == 'final' %}<span class="badge badge-ok">{{ pair[0] }}</span>
+{% elif study.status in ('diproses', 'analisis_ai') %}<span class="badge badge-warn">{{ pair[0] }}</span>
+{% else %}{{ badge(pair) }}{% endif %}
+{%- endmacro %}
+
+{% macro study_name(study) -%}
+{{ 'CT Scan' if study.modality == 'CT' else 'MRI' }} {{ labels.REGIONS.get(study.region, study.region) }}
+{%- endmacro %}
+
+{% macro pager(page, has_next, base) -%}
+{% if page > 1 or has_next %}
+<div class="pager">
+  {% if page > 1 %}<a href="{{ base }}page={{ page - 1 }}">{{ icon('chevron-left') }}</a>{% else %}<span class="off">{{ icon('chevron-left') }}</span>{% endif %}
+  <span class="current">{{ page }}</span>
+  {% if has_next %}<a href="{{ base }}page={{ page + 1 }}">{{ icon('chevron-right') }}</a>{% else %}<span class="off">{{ icon('chevron-right') }}</span>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro hidden_csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf }}">{%- endmacro %}

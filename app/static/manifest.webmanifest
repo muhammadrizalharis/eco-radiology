@@ -1,0 +1,22 @@
+{
+  "name": "ECO-RADIOLOGY",
+  "short_name": "ECO-RADIOLOGY",
+  "description": "AI-Powered Radiology Platform — rekam pencitraan CT/MRI & rujukan antar rumah sakit",
+  "start_url": "/dasbor",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f9fa",
+  "theme_color": "#0b5560",
+  "lang": "id",
+  "icons": [
+    {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/static/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Pindai QR Pasien", "url": "/pindai", "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Diagnosa with AI", "url": "/diagnosa", "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

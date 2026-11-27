@@ -1,0 +1,74 @@
+name: eco-radiology
+
+# app & worker memakai host network agar bisa menjangkau ollama-gpu1 (127.0.0.1:11436).
+# PostgreSQL & MinIO hanya dipublikasikan ke localhost.
+x-app-env: &app-env
+  env_file: .env
+  network_mode: host
+  environment:
+    DATABASE_URL: postgresql+psycopg://eco:${POSTGRES_PASSWORD}@127.0.0.1:55446/eco
+    STORAGE_BACKEND: s3
+    S3_ENDPOINT: http://127.0.0.1:59096
+    S3_BUCKET: eco-radiology
+    OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11436}
+    KIDNEY_MODEL_PATH: /app/models/kidney_stone_cae_seed46.pt
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eco
+      POSTGRES_USER: eco
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:55446:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eco -d eco"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:RELEASE.2025-01-20T14-49-07Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - objects:/data
+    ports:
+      - "127.0.0.1:59096:9000"
+      - "127.0.0.1:59097:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    <<: *app-env
+    build: .
+    image: eco-radiology:local
+    command: ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $${APP_PORT:-8096} --workers 2 --proxy-headers"]
+
+  worker:
+    <<: *app-env
+    build: .
+    image: eco-radiology:local
+    command: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true
+
+volumes:
+  pgdata:
+  objects:

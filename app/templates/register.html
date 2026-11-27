@@ -1,0 +1,34 @@
+{% extends "auth_base.html" %}
+{% block title %}Daftar Rumah Sakit{% endblock %}
+{% block content %}
+<div class="card" style="padding:2rem">
+  <h2>Daftarkan Rumah Sakit</h2>
+  <p class="muted">Semua rumah sakit, klinik, dan puskesmas dapat memiliki akun ECO-RADIOLOGY.</p>
+  {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post" action="/daftar">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <div class="section-title mt-1">{{ icon('building-2') }} Data fasilitas</div>
+    <div class="field"><label>Nama rumah sakit / fasilitas</label><input type="text" name="hospital_name" value="{{ form.hospital_name or '' }}" required></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Jenis</label>
+        <select name="kind">{% for k in kinds %}<option {{ 'selected' if form.kind == k }}>{{ k }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Kota/Kabupaten</label><input type="text" name="city" value="{{ form.city or '' }}"></div>
+    </div>
+    <div class="field"><label>Alamat</label><input type="text" name="address" value="{{ form.address or '' }}"></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Telepon</label><input type="tel" name="phone" value="{{ form.phone or '' }}"></div>
+      <div class="field"><label>Email fasilitas</label><input type="email" name="hospital_email" value="{{ form.hospital_email or '' }}"></div>
+    </div>
+    <div class="section-title mt-1">{{ icon('user') }} Admin rumah sakit</div>
+    <div class="field"><label>Nama admin</label><input type="text" name="admin_name" value="{{ form.admin_name or '' }}" required></div>
+    <div class="field"><label>Email login admin</label><input type="email" name="email" value="{{ form.email or '' }}" required autocomplete="username"></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Kata sandi</label><input type="password" name="password" required minlength="8" autocomplete="new-password"></div>
+      <div class="field"><label>Ulangi kata sandi</label><input type="password" name="password2" required minlength="8" autocomplete="new-password"></div>
+    </div>
+    <p class="hint">Minimal 8 karakter, kombinasi huruf dan angka.</p>
+    <button class="btn lg block mt-1" type="submit">{{ icon('circle-check') }} Daftar</button>
+  </form>
+  <p class="small mt-2 center"><a href="/masuk">Sudah punya akun? Masuk</a></p>
+</div>
+{% endblock %}

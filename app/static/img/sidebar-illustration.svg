@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 330" fill="none">
+  <defs>
+    <linearGradient id="w1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19a7a3" stop-opacity=".55"/><stop offset="1" stop-color="#0b5560" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="w2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#46c9c1" stop-opacity=".35"/><stop offset="1" stop-color="#9ff0ea" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="gantry" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe0da"/><stop offset=".55" stop-color="#2fb5ae"/><stop offset="1" stop-color="#11807f"/></linearGradient>
+    <linearGradient id="table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd3cc"/><stop offset="1" stop-color="#16928f"/></linearGradient>
+    <radialGradient id="hole" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0a4b55"/><stop offset="1" stop-color="#0d6a6f"/></radialGradient>
+  </defs>
+  <path d="M0 70 C60 30 110 110 170 75 C210 52 245 60 270 80 V330 H0Z" fill="url(#w2)"/>
+  <path d="M0 120 C70 85 120 160 190 120 C225 100 250 105 270 118 V330 H0Z" fill="url(#w1)"/>
+  <g transform="translate(120 140)">
+    <circle cx="60" cy="70" r="92" fill="url(#gantry)"/>
+    <circle cx="60" cy="70" r="92" fill="none" stroke="#c8fbf6" stroke-opacity=".5" stroke-width="2"/>
+    <circle cx="60" cy="70" r="55" fill="url(#hole)"/>
+    <circle cx="60" cy="70" r="55" fill="none" stroke="#a5f3eb" stroke-width="5" stroke-opacity=".8"/>
+    <rect x="28" y="-8" width="64" height="12" rx="6" fill="#0f6e72" opacity=".55"/>
+  </g>
+  <path d="M10 222 H170 a10 10 0 0 1 10 10 v4 a10 10 0 0 1 -10 10 H10Z" fill="url(#table)"/>
+  <path d="M40 246 h70 l-10 48 h-50Z" fill="#11807f" opacity=".85"/>
+  <path d="M0 270 C70 245 130 300 200 272 C230 260 255 262 270 270 V330 H0Z" fill="#0b5560" opacity=".55"/>
+  <path d="M0 296 C80 276 140 320 270 296 V330 H0Z" fill="#083f47" opacity=".7"/>
+</svg>

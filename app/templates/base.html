@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}ECO-RADIOLOGY{% endblock %} · ECO-RADIOLOGY</title>
+<meta name="csrf-token" content="{{ csrf }}">
+<meta name="theme-color" content="#0b5560">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% set hosp = user.hospital if user else None %}
+{% set ref_count = notifications | selectattr('icon', 'equalto', 'send') | list | length %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/dasbor">
+      <img src="/static/icons/logo-light.svg" alt="">
+      <strong>ECO-RADIOLOGY</strong>
+      <span>AI-Powered Radiology Platform</span>
+    </a>
+    <nav class="nav">
+      {% macro navlink(href, ic, text, extra='') -%}
+        <a href="{{ href }}" class="{{ 'active' if path == href or (href != '/dasbor' and path.startswith(href)) or (extra and path.startswith(extra)) }}">{{ icon(ic) }}<span>{{ text }}</span>{{ caller() if caller is defined }}</a>
+      {%- endmacro %}
+      {{ navlink('/dasbor', 'house', 'Dashboard') }}
+      {% if user.role == 'superadmin' %}
+        {{ navlink('/admin', 'shield-check', 'Verifikasi RS') }}
+        {{ navlink('/rumah-sakit', 'building-2', 'Daftar Rumah Sakit') }}
+        {{ navlink('/berita', 'newspaper', 'Berita & Informasi Penyakit') }}
+      {% else %}
+        {{ navlink('/diagnosa', 'brain', 'Diagnosa with AI', '/pemeriksaan') }}
+        {{ navlink('/rumah-sakit', 'building-2', 'Daftar Rumah Sakit') }}
+        {{ navlink('/pasien', 'users', 'Daftar Pasien') }}
+        {% call navlink('/rujukan', 'send', 'Rujukan') %}{% if ref_count %}<span class="count">{{ ref_count }}</span>{% endif %}{% endcall %}
+        {{ navlink('/pindai', 'scan-line', 'Pindai QR Pasien') }}
+        {{ navlink('/berita', 'newspaper', 'Berita & Informasi Penyakit') }}
+      {% endif %}
+      <hr>
+      {{ navlink('/pengaturan', 'settings', 'Pengaturan') }}
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" type="button" data-toggle-nav aria-label="Menu">{{ icon('menu') }}</button>
+      <form class="search" action="/cari" method="get" role="search">
+        {{ icon('search') }}
+        <input type="search" name="q" value="{{ q if q is defined else '' }}" placeholder="Cari pasien, rumah sakit, atau informasi ..." aria-label="Cari">
+      </form>
+      <div class="top-actions">
+        {% if user and user.hospital_id %}
+        <a class="icon-btn" href="/pindai" title="Pindai QR pasien">{{ icon('qr-code') }}</a>
+        {% endif %}
+        <div class="dropdown" data-dropdown>
+          <button class="icon-btn" type="button" aria-label="Notifikasi" data-dropdown-toggle>
+            {{ icon('bell') }}{% if notifications %}<span class="dot">{{ notifications|length }}</span>{% endif %}
+          </button>
+          <div class="dropdown-menu">
+            <div class="head">Notifikasi</div>
+            {% for n in notifications %}
+              <a href="{{ n.url }}">{{ icon(n.icon) }}<span>{{ n.text }}</span></a>
+            {% else %}
+              <div class="empty">Tidak ada notifikasi baru.</div>
+            {% endfor %}
+          </div>
+        </div>
+        <span class="vsep"></span>
+        <div class="dropdown" data-dropdown>
+          <button class="user-chip" type="button" data-dropdown-toggle>
+            <span class="avatar">{{ initials(user.name) }}</span>
+            <span class="who"><strong>{{ user.name }}</strong><small>{{ labels.ROLES[user.role] }}{% if hosp %} · {{ hosp.code }}{% endif %}</small></span>
+            {{ icon('chevron-down') }}
+          </button>
+          <div class="dropdown-menu">
+            <div class="head">{{ hosp.name if hosp else 'Platform ECO-RADIOLOGY' }}</div>
+            <a href="/pengaturan">{{ icon('user') }} Akun saya</a>
+            {% if user.role == 'admin' %}<a href="/pengaturan?tab=pengguna">{{ icon('user-plus') }} Kelola pengguna</a>{% endif %}
+            {% if user.role == 'superadmin' %}<a href="/admin/audit">{{ icon('clipboard-list') }} Audit log</a>{% endif %}
+            <a href="/keluar">{{ icon('log-out') }} Keluar</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <div class="footer-note">
+      <span class="shield">{{ icon('shield-check') }}</span>
+      <span>AI Analysis sebagai dukungan diagnosis. Keputusan akhir tetap berada di tangan dokter radiologi.</span>
+      <svg class="ekg" aria-hidden="true"><use href="/static/icons/sprite.svg#ekg"></use></svg>
+    </div>
+  </div>
+</div>
+
+{% if flashes %}
+<div class="flash-stack" data-flash>
+  {% for kind, message in flashes %}
+  <div class="alert alert-{{ kind }}">{{ icon('circle-check' if kind == 'ok' else 'info') }}<span>{{ message }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+<script src="/static/js/app.js?v={{ asset_v }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

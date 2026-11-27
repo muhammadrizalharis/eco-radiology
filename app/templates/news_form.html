@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Ubah Artikel' if article else 'Tulis Artikel' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('pencil') }}</span>
+  <div><h1>{{ 'Ubah Artikel' if article else 'Tulis Artikel' }}</h1><p>Edukasi penyakit yang dapat dideteksi dengan CT Scan dan MRI</p></div>
+</div>
+<form method="post" enctype="multipart/form-data" action="{{ '/berita/' ~ article.slug ~ '/ubah' if article else '/berita/tulis' }}" class="grid grid-dash">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <section class="card">
+    {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <div class="field"><label>Judul</label><input type="text" name="title" value="{{ form.title or '' }}" required></div>
+    <div class="field"><label>Ringkasan</label><textarea name="summary" rows="2" style="min-height:70px">{{ form.summary or '' }}</textarea></div>
+    <div class="field"><label>Isi artikel</label><textarea name="body" rows="16" required>{{ form.body or '' }}</textarea>
+      <div class="hint">Format: baris kosong = paragraf baru, awali dengan "## " untuk subjudul, "- " untuk poin.</div></div>
+  </section>
+  <aside class="card tint">
+    <div class="field"><label>Kategori</label><select name="category">{% for k, v in labels.ARTICLE_CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if form.category == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Label modalitas</label><input type="text" name="modality_tag" value="{{ form.modality_tag or '' }}" placeholder="CT Scan / MRI"></div>
+    <div class="field"><label>Gambar sampul (opsional)</label><input type="file" name="cover" accept="image/*">
+      <div class="hint">Tanpa gambar, sampul ilustrasi dibuat otomatis sesuai kategori.</div></div>
+    <label class="check"><input type="checkbox" name="featured" {{ 'checked' if form.featured }}> Jadikan artikel utama</label>
+    <label class="check mt-1"><input type="checkbox" name="published" {{ 'checked' if form.published }}> Terbitkan</label>
+    <button class="btn block mt-2" type="submit">{{ icon('circle-check') }} Simpan</button>
+  </aside>
+</form>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Berita &amp; Informasi Penyakit{% endblock %}
+{% block content %}
+{% set cat_icons = {'tumor_otak': 'brain', 'stroke': 'activity', 'kanker_paru': 'stethoscope', 'tulang_belakang': 'layers', 'jantung': 'heart', 'pneumonia': 'heart-pulse', 'batu_ginjal': 'scan', 'lainnya': 'book-open'} %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('newspaper') }}</span>
+  <div><h1>Berita &amp; Informasi Penyakit</h1><p>Informasi terpercaya seputar penyakit yang dapat dideteksi dengan CT Scan dan MRI</p></div>
+  <div class="hero-pill"><div><strong style="font-style:italic;color:var(--teal-700)">Kenali Penyakit, Jaga Kesehatan Lebih Baik</strong></div>{{ icon('stethoscope') }}</div>
+</div>
+
+<div class="chips">
+  <a class="chip {{ 'active' if not kategori }}" href="/berita">{{ icon('layers') }} Semua</a>
+  {% for key, label in labels.ARTICLE_CATEGORIES.items() %}
+  <a class="chip {{ 'active' if kategori == key }}" href="/berita?kategori={{ key }}">{{ icon(cat_icons.get(key, 'book-open')) }} {{ label }}</a>
+  {% endfor %}
+  {% if editor %}<a class="chip" style="margin-left:auto" href="/berita/tulis">{{ icon('pencil') }} Tulis Artikel</a>{% endif %}
+</div>
+
+{% if featured %}
+<section class="news-hero" data-carousel>
+  {% for a in featured %}
+  <div class="news-slide {{ 'on' if loop.first }}">
+    <div class="art" style="background-image:url('/berita/{{ a.slug }}/sampul')"></div>
+    <div class="copy">
+      <span class="featured-tag">★ Artikel Utama</span>
+      <h2>{{ a.title }}</h2>
+      <p style="opacity:.9">{{ a.summary }}</p>
+      <a class="btn" href="/berita/{{ a.slug }}" style="align-self:flex-start;background:linear-gradient(180deg,#2dc2bb,#14a3a0)">Baca Selengkapnya {{ icon('arrow-right') }}</a>
+    </div>
+  </div>
+  {% endfor %}
+  {% if featured|length > 1 %}<div class="dots">{% for a in featured %}<button type="button" class="{{ 'on' if loop.first }}" aria-label="Artikel {{ loop.index }}"></button>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}
+
+<div class="row between mt-3 mb-2">
+  <div class="page-head" style="margin:0"><span class="bar"></span><h2 style="font-size:1.5rem">Artikel Terbaru</h2></div>
+  <form method="get" class="search" style="max-width:320px;box-shadow:none">{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Cari artikel…">{% if kategori %}<input type="hidden" name="kategori" value="{{ kategori }}">{% endif %}</form>
+</div>
+<div class="grid grid-4">
+  {% for a in articles %}
+  <article class="news-card">
+    <a class="cover" href="/berita/{{ a.slug }}" style="background-image:url('/berita/{{ a.slug }}/sampul')"><span class="tag">{{ labels.ARTICLE_CATEGORIES.get(a.category) }}</span></a>
+    <div class="body">
+      <h3><a href="/berita/{{ a.slug }}">{{ a.title }}</a></h3>
+      <p class="small muted" style="margin:0">{{ a.summary|truncate(110) }}</p>
+      <div class="meta">{{ icon('calendar') }} {{ a.created_at|tgl }} • {{ icon('eye') }} {{ a.views }}
+        <a class="btn sm soft pill" href="/berita/{{ a.slug }}" style="margin-left:auto">Baca {{ icon('arrow-right') }}</a></div>
+    </div>
+  </article>
+  {% else %}
+  <div class="card empty-state" style="grid-column:1/-1">{{ icon('newspaper') }}<p>Belum ada artikel pada kategori ini.</p></div>
+  {% endfor %}
+</div>
+{{ m.pager(page, has_next, '/berita?kategori=' ~ kategori ~ '&q=' ~ (q|urlq) ~ '&') }}
+
+{% if drafts %}
+<section class="card mt-3"><div class="section-title">{{ icon('pencil') }} Draf (belum terbit)</div>
+  {% for a in drafts %}<div class="row between"><a href="/berita/{{ a.slug }}">{{ a.title }}</a><a class="btn sm outline" href="/berita/{{ a.slug }}/ubah">Ubah</a></div>{% endfor %}</section>
+{% endif %}
+
+<div class="health-bar">
+  <div>{{ icon('shield-check') }}<span><strong style="font-size:1.05rem">Informasi Kesehatan</strong><br>Edukasi kesehatan untuk hidup lebih sehat dan memahami pentingnya pemeriksaan radiologi.</span></div>
+  <div>{{ icon('book-open') }}<span>Tips Sehat<br>dan Pencegahan</span></div>
+  <div>{{ icon('stethoscope') }}<span>Pahami Hasil<br>Pemeriksaan</span></div>
+  <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const hero = document.querySelector("[data-carousel]");
+  if (!hero) return;
+  const slides = [...hero.querySelectorAll(".news-slide")], dots = [...hero.querySelectorAll(".dots button")];
+  let i = 0;
+  const go = (n) => { i = (n + slides.length) % slides.length; slides.forEach((s, k) => s.classList.toggle("on", k === i)); dots.forEach((d, k) => d.classList.toggle("on", k === i)); };
+  dots.forEach((d, k) => d.addEventListener("click", () => go(k)));
+  if (slides.length > 1) setInterval(() => go(i + 1), 7000);
+});
+</script>
+{% endblock %}

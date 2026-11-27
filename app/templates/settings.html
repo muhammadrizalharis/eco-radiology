@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('settings') }}</span>
+  <div><h1>Pengaturan</h1><p>{{ user.hospital.name if user.hospital else 'Platform ECO-RADIOLOGY' }}</p></div>
+</div>
+<nav class="tabs">
+  <a href="/pengaturan?tab=akun" class="{{ 'active' if tab == 'akun' }}">{{ icon('user') }} Akun Saya</a>
+  {% if user.role == 'admin' %}
+  <a href="/pengaturan?tab=rs" class="{{ 'active' if tab == 'rs' }}">{{ icon('building-2') }} Profil Rumah Sakit</a>
+  <a href="/pengaturan?tab=pengguna" class="{{ 'active' if tab == 'pengguna' }}">{{ icon('users') }} Pengguna</a>
+  {% endif %}
+</nav>
+
+{% if tab == 'akun' %}
+<section class="card" style="max-width:640px">
+  <form method="post" action="/pengaturan/akun">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <div class="row mb-2"><span class="avatar lg">{{ initials(user.name) }}</span><div><strong>{{ user.email }}</strong><div class="small muted">{{ labels.ROLES[user.role] }}</div></div></div>
+    <div class="field"><label>Nama</label><input type="text" name="name" value="{{ user.name }}" required></div>
+    <div class="section-title mt-2">{{ icon('key-round') }} Ganti kata sandi</div>
+    <div class="field"><label>Kata sandi lama</label><input type="password" name="current_password" autocomplete="current-password"></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Kata sandi baru</label><input type="password" name="new_password" autocomplete="new-password" minlength="8"></div>
+      <div class="field"><label>Ulangi</label><input type="password" name="new_password2" autocomplete="new-password" minlength="8"></div>
+    </div>
+    <button class="btn" type="submit">{{ icon('circle-check') }} Simpan</button>
+  </form>
+</section>
+{% elif tab == 'rs' %}
+{% set h = user.hospital %}
+<section class="card" style="max-width:760px">
+  <form method="post" action="/pengaturan/rs">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <div class="row mb-2"><span class="tag mono">{{ h.code }}</span>{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</div>
+    <div class="field"><label>Nama</label><input type="text" name="name" value="{{ h.name }}" required></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Jenis</label><select name="kind">{% for k in kinds %}<option {{ 'selected' if h.kind == k }}>{{ k }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Kota</label><input type="text" name="city" value="{{ h.city }}"></div>
+    </div>
+    <div class="field"><label>Alamat</label><input type="text" name="address" value="{{ h.address }}"></div>
+    <div class="grid grid-2">
+      <div class="field"><label>Telepon</label><input type="tel" name="phone" value="{{ h.phone }}"></div>
+      <div class="field"><label>Email</label><input type="email" name="email" value="{{ h.email }}"></div>
+    </div>
+    <button class="btn" type="submit">{{ icon('circle-check') }} Simpan</button>
+  </form>
+</section>
+{% else %}
+<div class="grid grid-dash">
+  <section class="card">
+    <div class="section-title">{{ icon('users') }} Pengguna {{ user.hospital.name }}</div>
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.name }}</td><td class="small">{{ u.email }}</td><td>{{ labels.ROLES[u.role] }}</td>
+        <td>{{ badge(('Aktif', 'ok') if u.is_active else ('Nonaktif', 'muted')) }}</td>
+        <td>
+          {% if u.id != user.id %}
+          <div class="row" style="gap:.4rem">
+            <form method="post" action="/pengaturan/pengguna/{{ u.id }}/status"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm outline">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button></form>
+            <details><summary class="btn sm ghost">Reset sandi</summary>
+              <form method="post" action="/pengaturan/pengguna/{{ u.id }}/sandi" class="row mt-1"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <input type="password" name="password" minlength="8" placeholder="Sandi baru" required style="width:150px"><button class="btn sm">OK</button></form></details>
+          </div>
+          {% else %}<span class="tiny muted">Anda</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card tint">
+    <div class="section-title">{{ icon('user-plus') }} Tambah pengguna</div>
+    <form method="post" action="/pengaturan/pengguna">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="field"><label>Nama</label><input type="text" name="name" required></div>
+      <div class="field"><label>Email</label><input type="email" name="email" required></div>
+      <div class="field"><label>Peran</label><select name="role">{% for k, v in staff_roles.items() %}<option value="{{ k }}" {{ 'selected' if k == 'dokter' }}>{{ v }}</option>{% endfor %}</select>
+        <div class="hint">Dokter dapat menetapkan diagnosa; petugas mengunggah citra.</div></div>
+      <div class="field"><label>Kata sandi awal</label><input type="password" name="password" minlength="8" required autocomplete="new-password"></div>
+      <button class="btn block" type="submit">{{ icon('user-plus') }} Tambah</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

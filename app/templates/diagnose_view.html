@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ study.accession }}{% endblock %}
+{% block content %}
+{% set processing = study.status in ('diproses', 'analisis_ai') %}
+{% set kd = kidney.details if kidney else {} %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('brain') }}</span>
+  <div>
+    <h1>Diagnosa with AI</h1>
+    <p>{{ m.study_name(study) }} · <span class="mono">{{ study.accession }}</span> · {{ m.study_status(study) }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn outline" href="/diagnosa">{{ icon('plus') }} Analisis Baru</a>
+    <a class="btn" href="/pemeriksaan/{{ study.id }}/laporan" target="_blank">{{ icon('download') }} Download Laporan</a>
+  </div>
+</div>
+
+<div class="diag-grid" id="study" data-study="{{ study.id }}" data-status="{{ study.status }}">
+  <div class="stack">
+    <section class="card">
+      <div class="section-title"><span class="step">1</span> Informasi Pemeriksaan</div>
+      <dl class="kv small">
+        <dt>Pasien</dt>
+        <dd>{% if study.patient %}<a href="/pasien?id={{ study.patient.id }}">{{ study.patient.name }}</a> ({{ study.patient.patient_no }}){% else %}<span class="badge badge-warn">Analisis cepat</span>{% endif %}</dd>
+        <dt>Modalitas</dt><dd>{{ labels.MODALITIES[study.modality] }}{{ ' (kontras)' if study.contrast }}</dd>
+        <dt>Jenis</dt><dd>{{ labels.REGIONS.get(study.region, study.region) }}</dd>
+        <dt>Tanggal</dt><dd>{{ study.study_date|tgl }}</dd>
+        <dt>RS Pelaksana</dt><dd>{{ study.hospital.name }}</dd>
+        <dt>Diunggah</dt><dd>{{ study.uploaded_by.name }}<br><span class="muted tiny">{{ study.created_at|tgl(true) }}</span></dd>
+        <dt>Jumlah slice</dt><dd>{{ study.num_slices }}{% if study.meta.get('sampled') %} <span class="muted tiny">(dari {{ study.meta.original_slices }})</span>{% endif %}</dd>
+        {% if study.clinical_info %}<dt>Info klinis</dt><dd>{{ study.clinical_info }}</dd>{% endif %}
+      </dl>
+      {% if study.meta.get('dicom') %}
+      <details class="mt-1 small"><summary class="bold">Metadata DICOM</summary>
+        <dl class="kv tiny mt-1">{% for k, v in study.meta.dicom.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+      </details>
+      {% endif %}
+      {% if study.patient is none and own %}
+      <form method="post" action="/pemeriksaan/{{ study.id }}/pasien" class="mt-2">
+        {{ m.hidden_csrf() }}
+        <label>Simpan ke rekam pasien</label>
+        <div class="row"><select name="patient_id" required>{% for p in patients %}<option value="{{ p.id }}">{{ p.name }} · {{ p.patient_no }}</option>{% endfor %}</select>
+        <button class="btn sm" type="submit">Simpan</button></div>
+        <div class="hint"><a href="/pasien/baru">+ Pasien baru</a></div>
+      </form>
+      {% endif %}
+      <details class="mt-2 small"><summary class="bold">Berkas asli ({{ study.files|length }})</summary>
+        <div class="file-list">{% for f in study.files %}<div><a href="/pemeriksaan/{{ study.id }}/berkas/{{ f.id }}">{{ f.filename }}</a><span class="muted">{{ (f.size / 1048576)|round(2) }} MB</span></div>{% endfor %}</div>
+      </details>
+      {% if processing %}
+      <div class="steps" id="steps">
+        <div class="{{ 'done' }}">{{ icon('circle-check') }} Berkas tersimpan di cloud</div>
+        <div class="{{ 'now' if study.status == 'diproses' else 'done' }}">{% if study.status == 'diproses' %}<span class="spinner"></span>{% else %}{{ icon('circle-check') }}{% endif %} Konversi citra (DICOM/NIfTI → slice)</div>
+        <div class="{{ 'now' if study.status == 'analisis_ai' }}">{% if study.status == 'analisis_ai' %}<span class="spinner"></span>{% else %}{{ icon('hourglass') }}{% endif %} Analisis AI</div>
+        <div class="small muted" id="queue-info"></div>
+      </div>
+      {% endif %}
+      {% if study.status == 'gagal' %}<div class="alert alert-danger mt-2">{{ icon('triangle-alert') }}<span>{{ study.processing_error }}</span></div>{% endif %}
+      <div class="row wrap mt-2">
+        {% if study.patient %}<a class="btn sm outline" href="/pasien/{{ study.patient.id }}/rujuk">{{ icon('send') }} Rujuk pasien</a>{% endif %}
+        {% if own and study.num_slices and not processing %}
+        <form method="post" action="/pemeriksaan/{{ study.id }}/ai-ulang">{{ m.hidden_csrf() }}<button class="btn sm soft" type="submit">{{ icon('refresh-cw') }} Analisis ulang</button></form>
+        {% endif %}
+        {% if own and not study.diagnoses and not processing and user.role in ('admin', 'dokter') %}
+        <form method="post" action="/pemeriksaan/{{ study.id }}/hapus" data-confirm="Hapus pemeriksaan ini beserta semua citranya?">{{ m.hidden_csrf() }}<button class="btn sm ghost" type="submit">{{ icon('trash-2') }} Hapus</button></form>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card" id="diagnosa">
+      <div class="section-title"><span class="step">2</span> Diagnosa Dokter</div>
+      {% for d in study.diagnoses %}
+      <div class="card tint mb-2" style="box-shadow:none">
+        <div class="row between small"><strong>{{ d.author.name }}</strong><span class="muted">{{ d.created_at|tgl(true) }}</span></div>
+        <div class="tiny muted mb-1">{{ d.hospital.name }}{% if d.ai_agreement %} · AI: {{ {'setuju': 'sesuai', 'sebagian': 'sebagian sesuai', 'tidak_setuju': 'tidak sesuai'}[d.ai_agreement] }}{% endif %}</div>
+        {% if d.diagnosis %}<div><strong>Diagnosa:</strong> {{ d.diagnosis }}{% if d.icd10 %} <span class="tag">{{ d.icd10 }}</span>{% endif %}</div>{% endif %}
+        {% if d.findings %}<div class="mt-1"><strong>Temuan:</strong><div class="report-text">{{ d.findings }}</div></div>{% endif %}
+        <div class="mt-1"><strong>Kesan:</strong><div class="report-text">{{ d.impression }}</div></div>
+        {% if d.recommendation %}<div class="mt-1"><strong>Rekomendasi:</strong><div class="report-text">{{ d.recommendation }}</div></div>{% endif %}
+      </div>
+      {% else %}
+      <p class="muted small">Belum ada diagnosa dokter.{% if user.role != 'dokter' %} Diagnosa ditetapkan oleh akun dokter/radiolog.{% endif %}</p>
+      {% endfor %}
+      {% if user.role == 'dokter' and not processing %}
+      <form method="post" action="/pemeriksaan/{{ study.id }}/diagnosa" id="dx-form">
+        {{ m.hidden_csrf() }}
+        {% if general and general.status == 'selesai' %}
+        <button type="button" class="btn sm soft mb-2" id="use-ai" data-findings="{{ general.details.get('sections', {}).get('temuan', '') }}"
+                data-impression="{{ general.details.get('sections', {}).get('kesan', '') }}" data-reco="{{ general.details.get('sections', {}).get('rekomendasi', '') }}"
+                data-dx="{{ kidney.details.get('disease', '') if kidney and kidney.status == 'selesai' and kidney.label.startswith('Terindikasi') else '' }}">{{ icon('brain') }} Gunakan draf AI</button>
+        {% endif %}
+        <div class="field"><label>Diagnosa kerja</label><input type="text" name="diagnosis" placeholder="mis. Nefrolitiasis sinistra"></div>
+        <div class="grid grid-2">
+          <div class="field"><label>Kode ICD-10</label><input type="text" name="icd10" placeholder="N20.0"></div>
+          <div class="field"><label>Kesesuaian dengan AI</label>
+            <select name="ai_agreement"><option value="">—</option><option value="setuju">Sesuai</option><option value="sebagian">Sebagian sesuai</option><option value="tidak_setuju">Tidak sesuai</option></select></div>
+        </div>
+        <div class="field"><label>Temuan</label><textarea name="findings" rows="4"></textarea></div>
+        <div class="field"><label>Kesan *</label><textarea name="impression" rows="3" required></textarea></div>
+        <div class="field"><label>Rekomendasi</label><textarea name="recommendation" rows="2" style="min-height:70px"></textarea></div>
+        <button class="btn block" type="submit">{{ icon('badge-check') }} Tetapkan Diagnosa</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="viewer" id="viewer"
+           data-viewer='{{ {"count": study.num_slices, "base": "/pemeriksaan/" ~ study.id ~ "/slice/", "series": study.meta.get("series", []),
+                            "box": kd.get("box"), "boxIndex": kd.get("top_slice"), "boxLabel": "Batu ginjal" if kd.get("box") else "",
+                            "heat": ("/pemeriksaan/" ~ study.id ~ "/heatmap/" ~ kidney.id ~ ".png") if kidney and kidney.heatmap_key else None,
+                            "start": kd.get("top_slice", (study.num_slices // 2) if study.num_slices else 0)}|tojson }}'>
+    <div class="viewer-bar"><span class="title">Citra {{ labels.MODALITIES[study.modality] }}</span>
+      {% if kidney and kidney.heatmap_key %}<button type="button" data-heat title="Tampilkan heatmap Grad-CAM">{{ icon('activity') }}</button>{% endif %}
+      <button type="button" data-zoom="in" title="Perbesar">{{ icon('zoom-in') }}</button>
+      <button type="button" data-zoom="plus" title="Zoom +">{{ icon('plus') }}</button>
+      <button type="button" data-zoom="minus" title="Zoom −">{{ icon('minus') }}</button>
+      <button type="button" data-zoom="reset" title="Reset">{{ icon('rotate-ccw') }}</button>
+      <button type="button" data-fullscreen title="Layar penuh">{{ icon('maximize') }}</button>
+    </div>
+    <div class="viewer-stage" data-stage>
+      {% if not study.num_slices %}
+      <div class="placeholder"><div>{% if processing %}<span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Citra sedang diproses…</p>
+        {% else %}{{ icon('image') }}<p>Tidak ada citra untuk ditampilkan.</p>{% endif %}</div></div>
+      {% endif %}
+      <div class="layer" data-layer></div>
+      <span class="marker r">R</span><span class="marker l">L</span>
+      <span class="hud" data-hud></span>
+    </div>
+    {% if study.num_slices > 1 %}
+    <div class="viewer-controls">
+      <span>Slice</span><input type="range" min="0" max="{{ study.num_slices - 1 }}" value="0" data-slider aria-label="Slice">
+      {% if study.meta.get('series', [])|length > 1 %}
+      <select data-series style="width:auto;padding:.3rem 2rem .3rem .6rem;font-size:.8rem;background-color:#1b2f3a;color:#e7f3f5;border-color:#2b4652">
+        {% for s in study.meta.series %}<option value="{{ s.start }}">{{ s.name }} ({{ s.count }})</option>{% endfor %}
+      </select>{% endif %}
+    </div>
+    {% endif %}
+    {% if study.num_slices %}
+    <div class="viewer-controls">
+      <span>Kecerahan</span><input type="range" min="40" max="200" value="100" data-brightness aria-label="Kecerahan">
+      <span>Kontras</span><input type="range" min="40" max="250" value="100" data-contrast aria-label="Kontras">
+      <label class="check" style="margin:0;color:#e7f3f5;font-weight:500"><input type="checkbox" data-invert> Invert</label>
+    </div>
+    {% endif %}
+    <div class="thumbs" data-thumbs></div>
+  </section>
+
+  <section class="card col-result">
+    <div class="section-title">{{ icon('circle-check') }} Hasil Analisis AI</div>
+    {% if not study.ai_results and processing %}
+      <div class="empty-state"><span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Menyiapkan analisis AI…</p></div>
+    {% endif %}
+
+    {% if kidney %}
+      {% if kidney.status == 'selesai' %}
+      <div class="result-head">
+        {{ m.gauge(kidney.confidence) }}
+        <div><h3>{{ kidney.label }}</h3>{{ m.confidence(kidney.confidence) }}</div>
+      </div>
+      <div class="detail-list">
+        <h4>Detail Hasil</h4>
+        <dl class="kv small">
+          <dt>Jenis Penyakit</dt><dd>{{ kd.get('disease') }}</dd>
+          <dt>Tingkat Keyakinan</dt><dd>{{ '%.1f'|format((kidney.confidence or 0) * 100) }}%</dd>
+          <dt>Lokasi Deteksi</dt><dd>{{ kd.get('location', '-') }}</dd>
+          <dt>Slice terkuat</dt><dd><a href="#" data-goto="{{ kd.get('top_slice', 0) }}">#{{ kd.get('top_slice', 0) + 1 }}</a> ({{ '%.1f'|format(kd.get('top_probability', 0) * 100) }}%)</dd>
+          <dt>Slice positif</dt><dd>{{ kd.get('positive_slices', 0) }} / {{ kd.get('probabilities', [])|length }}</dd>
+        </dl>
+        {% if kd.get('probabilities', [])|length > 1 %}
+        <svg class="slice-chart" data-probs="{{ kd.probabilities|join(',') }}" data-threshold="{{ kd.threshold }}" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+        <div class="tiny muted">Probabilitas batu per slice (garis merah = ambang {{ (kd.threshold * 100)|int }}%)</div>
+        {% endif %}
+      </div>
+      {% if kidney.heatmap_key %}
+      <div class="heatbox">
+        <img src="/pemeriksaan/{{ study.id }}/heatmap/{{ kidney.id }}.png" alt="Heatmap Grad-CAM" data-lightbox>
+        <div class="scale"><span>Tinggi</span><span class="bar"></span><span>Rendah</span></div>
+      </div>
+      {% endif %}
+      <p class="tiny muted mt-1">{{ kidney.model_name }} · validasi uji: akurasi {{ '%.1f'|format(kd.get('validation', {}).get('accuracy', 0) * 100) }}%, sensitivitas {{ '%.1f'|format(kd.get('validation', {}).get('sensitivity', 0) * 100) }}%, spesifisitas {{ '%.1f'|format(kd.get('validation', {}).get('specificity', 0) * 100) }}%</p>
+      {% else %}
+      <div class="row small">{{ badge(labels.AI_STATUS.get(kidney.status)) }} <span>{{ labels.AI_ENGINES['kidney_cae'] }}</span>{% if kidney.status in ('antri', 'proses') %}<span class="spinner"></span>{% endif %}</div>
+      {% if kidney.error %}<p class="small muted">{{ kidney.error }}</p>{% endif %}
+      {% endif %}
+    {% endif %}
+
+    {% if general %}
+    <div class="detail-list" style="margin-top:1.3rem">
+      <h4 class="row between">AI Radiologi Umum (MedGemma) {{ badge(labels.AI_STATUS.get(general.status)) }}</h4>
+      {% if general.status == 'selesai' %}
+        {% if not kidney %}
+        <div class="result-head mb-2"><span class="avatar" style="width:64px;height:64px;background:var(--teal-700)">{{ icon('brain') }}</span><div><h3 style="margin:0">{{ general.label }}</h3><span class="tiny muted">Kesan AI (draf)</span></div></div>
+        {% endif %}
+        <div class="report-text">{{ general.summary }}</div>
+        {% if general.summary_en %}<details class="mt-1 small"><summary>Teks asli (English)</summary><div class="report-text mt-1">{{ general.summary_en }}</div></details>{% endif %}
+        <p class="tiny muted mt-1">{{ general.model_name }} · slice dianalisis: {% for i in general.details.get('slices', []) %}<a href="#" data-goto="{{ i }}">#{{ i + 1 }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+      {% elif general.status in ('antri', 'proses') %}
+        <div class="row small"><span class="spinner"></span> Menyusun draf laporan radiologi…</div>
+      {% else %}
+        <p class="small muted">{{ general.error or 'Tidak dijalankan.' }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card tint mt-2" style="box-shadow:none">
+      <div class="row between"><strong class="row" style="gap:.5rem">{{ icon('file-text') }} Laporan Analisis</strong>
+        <a class="btn sm soft" href="/pemeriksaan/{{ study.id }}/laporan" target="_blank">{{ icon('download') }} Download Laporan</a></div>
+      <p class="small mt-1" style="margin-bottom:0">
+      {% if study.diagnoses %}Diagnosa final dokter: <strong>{{ study.diagnoses[0].impression }}</strong>
+      {% elif kidney and kidney.status == 'selesai' %}{{ kidney.summary }} Disarankan verifikasi oleh dokter spesialis radiologi.
+      {% elif general and general.status == 'selesai' %}Draf AI: {{ general.label }} Disarankan verifikasi oleh dokter spesialis radiologi.
+      {% else %}Laporan tersedia setelah analisis selesai.{% endif %}</p>
+    </div>
+    <div class="ai-note">{{ icon('triangle-alert') }}<span>Hasil AI adalah alat bantu skrining, bukan diagnosis final. Keputusan akhir oleh dokter radiologi.</span></div>
+  </section>
+</div>
+
+<dialog class="lightbox" id="lightbox"><img alt=""><form method="dialog" class="right mt-1"><button class="btn sm">Tutup</button></form></dialog>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/viewer.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/study.js?v={{ asset_v }}" defer></script>
+{% endblock %}

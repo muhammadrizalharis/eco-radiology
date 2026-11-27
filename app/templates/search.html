@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Pencarian{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('search') }}</span>
+  <div><h1>Pencarian</h1><p>{% if q %}Hasil untuk "<strong>{{ q }}</strong>"{% else %}Ketik minimal 2 huruf di kolom pencarian{% endif %}</p></div>
+</div>
+<div class="grid grid-3">
+  <section class="card"><div class="section-title">{{ icon('users') }} Pasien ({{ patients|length }})</div>
+    {% for p, mrn in patients %}<a class="pitem" href="/pasien?id={{ p.id }}"><span class="pic">{{ icon('person-fill') }}</span><span><strong>{{ p.name }}</strong><small>{{ p.patient_no }}{% if mrn %} · {{ mrn }}{% endif %}</small></span></a>
+    {% else %}<p class="small muted">{{ 'Tidak ada pasien yang cocok.' if user.hospital_id else 'Data pasien hanya untuk akun RS.' }}</p>{% endfor %}</section>
+  <section class="card"><div class="section-title">{{ icon('building-2') }} Rumah Sakit ({{ hospitals|length }})</div>
+    {% for h in hospitals %}<div class="news-list-item"><div><a href="/rumah-sakit/{{ h.id }}"><strong>{{ h.name }}</strong></a><div class="tiny muted">{{ h.code }} · {{ h.city }}</div></div></div>
+    {% else %}<p class="small muted">Tidak ada rumah sakit yang cocok.</p>{% endfor %}</section>
+  <section class="card"><div class="section-title">{{ icon('newspaper') }} Informasi ({{ articles|length }})</div>
+    {% for a in articles %}<div class="news-list-item"><img src="/berita/{{ a.slug }}/sampul" alt=""><a href="/berita/{{ a.slug }}"><strong>{{ a.title }}</strong></a></div>
+    {% else %}<p class="small muted">Tidak ada artikel yang cocok.</p>{% endfor %}</section>
+</div>
+{% endblock %}

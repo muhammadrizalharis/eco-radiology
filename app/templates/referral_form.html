@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Buat Rujukan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('send') }}</span>
+  <div><h1>Buat Rujukan</h1><p>{{ patient.name }} · {{ patient.patient_no }}</p></div>
+</div>
+<form method="post" action="/pasien/{{ patient.id }}/rujuk" class="grid grid-dash">
+  {{ m.hidden_csrf() }}
+  <section class="card">
+    {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <div class="field"><label>Rumah sakit tujuan *</label>
+      <select name="to_hospital_id" required><option value="">— Pilih rumah sakit —</option>
+        {% for h in hospitals %}<option value="{{ h.id }}" {{ 'selected' if form.to == h.id|string }}>{{ h.name }}{% if h.city %} ({{ h.city }}){% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label>Urgensi</label>
+      <div class="chips" style="margin:0">{% for k, v in labels.URGENCY.items() %}<label class="chip" style="margin:0;cursor:pointer"><input type="radio" name="urgency" value="{{ k }}" {{ 'checked' if form.urgency == k }} style="accent-color:var(--teal-700)"> {{ v[0] }}</label>{% endfor %}</div></div>
+    <div class="field"><label>Alasan rujukan *</label><textarea name="reason" rows="3" required placeholder="mis. Perlu tindakan ureteroskopi / konsultasi bedah urologi">{{ form.reason or '' }}</textarea></div>
+    <div class="field"><label>Ringkasan klinis</label><textarea name="clinical_summary" rows="4" placeholder="Anamnesis singkat, terapi yang sudah diberikan, kondisi terakhir">{{ form.clinical_summary or '' }}</textarea></div>
+    <button class="btn lg" type="submit">{{ icon('send') }} Kirim Rujukan</button>
+  </section>
+  <aside class="card tint">
+    <div class="section-title">{{ icon('scan') }} Pemeriksaan yang dilampirkan</div>
+    {% for s in studies %}
+    <label class="check" style="padding:.5rem 0;border-bottom:1px solid var(--line)"><input type="checkbox" name="study_ids" value="{{ s.id }}" {{ 'checked' if not form.study_ids or s.id|string in form.study_ids }}>
+      <span>{{ m.study_name(s) }}<br><span class="tiny muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span></span></label>
+    {% else %}
+    <p class="small muted">Pasien belum memiliki pemeriksaan CT/MRI.</p>
+    {% endfor %}
+    <p class="small mt-2">RS tujuan otomatis mendapat akses ke <strong>seluruh rekam pencitraan</strong> pasien (citra, hasil AI, diagnosa dokter). Pemeriksaan yang dicentang ditandai sebagai lampiran utama.</p>
+  </aside>
+</form>
+{% endblock %}

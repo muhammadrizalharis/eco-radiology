@@ -1,0 +1,20 @@
+{% extends "portal_base.html" %}
+{% block content %}
+<div class="grid grid-2">
+  <section class="card">
+    <div class="section-title">{{ icon('building-2') }} Petugas rumah sakit</div>
+    <p class="small">Masuk dengan akun RS untuk membuka seluruh citra CT/MRI, hasil AI, dan diagnosa pasien ini.</p>
+    <a class="btn block" href="/masuk?next=/p/{{ token }}">{{ icon('log-out') }} Masuk sebagai RS</a>
+  </section>
+  <section class="card">
+    <div class="section-title">{{ icon('user') }} Saya pasien{% if first_name %} ({{ first_name }}){% endif %}</div>
+    {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" action="/p/{{ token }}/verifikasi">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="field"><label for="birth_date">Verifikasi tanggal lahir</label><input type="date" id="birth_date" name="birth_date" required></div>
+      <button class="btn block outline" type="submit">{{ icon('lock') }} Lihat hasil saya</button>
+    </form>
+    <p class="tiny muted mt-1">Akses pasien berlaku 30 menit.</p>
+  </section>
+</div>
+{% endblock %}

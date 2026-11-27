@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import HTTPException
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import get_settings
+from .db import SessionLocal, bootstrap_lock, init_db
+from .deps import LoginRequired, current_user, redirect, render
+from .routes import admin, auth, dashboard, diagnose, hospitals, news, patients, portal, referrals, settings_routes
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+log = logging.getLogger("eco")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    from .seed import seed
+
+    with bootstrap_lock():
+        init_db()
+        with SessionLocal() as db:
+            seed(db)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title=settings.app_name, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(
+        SessionMiddleware, secret_key=settings.secret_key, session_cookie="eco_session",
+        max_age=settings.session_hours * 3600, same_site="lax", https_only=settings.session_https_only,
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(self)")
+        return response
+
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    for module in (auth, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin):
+        app.include_router(module.router)
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(STATIC_DIR / "js" / "sw.js", media_type="application/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+    @app.get("/offline", include_in_schema=False)
+    def offline(request: Request):
+        return render(request, "offline.html")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz():
+        from sqlalchemy import text
+
+        from .ai import vlm
+        from .storage import get_storage
+
+        status = {"db": False, "storage": False, "ai_umum": False, "ai_ginjal": settings.kidney_model_path.exists()}
+        try:
+            with SessionLocal() as db:
+                db.execute(text("select 1"))
+            status["db"] = True
+        except Exception:
+            pass
+        try:
+            status["storage"] = get_storage().healthy()
+        except Exception:
+            pass
+        status["ai_umum"] = vlm.available()
+        code = 200 if status["db"] and status["storage"] else 503
+        return JSONResponse(status, status_code=code)
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots():
+        return PlainTextResponse("User-agent: *\nDisallow: /\n")
+
+    @app.exception_handler(LoginRequired)
+    async def login_required(request: Request, _exc: LoginRequired):
+        if request.url.path.startswith("/api/") or request.headers.get("accept", "").startswith("application/json"):
+            return JSONResponse({"detail": "Sesi berakhir, silakan masuk kembali."}, status_code=401)
+        target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        from urllib.parse import quote
+
+        return redirect(f"/masuk?next={quote(target)}")
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        wants_json = request.url.path.startswith("/api/") or "application/json" in request.headers.get("accept", "") \
+            or request.headers.get("x-requested-with") == "fetch"
+        if wants_json:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        db = SessionLocal()
+        try:
+            user = current_user(request, db)
+            titles = {403: "Akses ditolak", 404: "Tidak ditemukan"}
+            return render(request, "error.html", db=db, user=user, status_code=exc.status_code,
+                          title=titles.get(exc.status_code, "Terjadi kesalahan"), message=exc.detail)
+        finally:
+            db.close()
+
+    return app
+
+
+app = create_app()

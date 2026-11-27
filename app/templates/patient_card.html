@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kartu Pasien {{ patient.patient_no }} · ECO-RADIOLOGY</title>
+<link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}"></head>
+<body>
+<div class="toolbar"><a href="/pasien?id={{ patient.id }}&tab=qr">← Kembali</a><button class="primary" onclick="window.print()">Cetak Kartu</button></div>
+<div class="cards">
+  <div class="idcard">
+    <div class="l">
+      <div class="brand"><img src="/static/icons/logo-light.svg" alt=""><span>ECO-RADIOLOGY<small>Kartu Rekam Pencitraan</small></span></div>
+      <div class="name">{{ patient.name }}</div>
+      <div class="meta">ID {{ patient.patient_no }} · {{ patient.birth_date.strftime('%d-%m-%Y') }} · {{ 'L' if patient.sex == 'L' else 'P' }}</div>
+      <div class="meta">{{ patient.created_by_hospital.name }}</div>
+      <div class="code">{{ patient.eco_code }}</div>
+    </div>
+    <div class="r">{{ qr|safe }}<small>Pindai untuk melihat hasil CT/MRI</small></div>
+  </div>
+  <div class="idcard back">
+    <strong style="font-size:3mm;color:#0b5560">Tunjukkan kartu ini saat berobat / dirujuk</strong>
+    <div class="bc">{{ barcode|safe }}</div>
+    <p>RS tujuan: pindai QR atau barcode di menu <b>Pindai QR Pasien</b> ECO-RADIOLOGY untuk membuka citra CT/MRI, hasil AI, dan diagnosa dokter.</p>
+    <p>Pasien: pindai QR dengan kamera HP lalu verifikasi tanggal lahir.</p>
+    <p style="color:#6b818b">Jaga kerahasiaan kartu. Kartu hilang? Minta RS mengganti barcode.</p>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · ECO-RADIOLOGY</title>
+<meta name="theme-color" content="#0b5560">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
+</head>
+<body>
+<div class="auth">
+  <section class="auth-side">
+    <img src="/static/icons/logo-light.svg" alt="">
+    <h1>ECO-RADIOLOGY</h1>
+    <p style="font-size:1.1rem;opacity:.9;margin:0">AI-Powered Radiology Platform — rekam pencitraan CT Scan &amp; MRI yang bisa dibawa pasien ke rumah sakit mana pun.</p>
+    <ul>
+      <li>{{ icon('cloud-upload') }} RS mengunggah CT/MRI (DICOM, NIfTI, JPG/PNG) ke penyimpanan cloud</li>
+      <li>{{ icon('brain') }} Diagnosa AI realtime + verifikasi dokter radiologi</li>
+      <li>{{ icon('qr-code') }} Pasien membawa barcode, RS rujukan cukup memindai</li>
+      <li>{{ icon('shield-check') }} Akses tercatat (audit log) &amp; terbatas per rumah sakit</li>
+    </ul>
+  </section>
+  <main class="auth-main">
+    <div class="auth-card">
+      {% if flashes %}{% for kind, message in flashes %}<div class="alert alert-{{ kind }}">{{ icon('info') }}<span>{{ message }}</span></div>{% endfor %}{% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/js/app.js?v={{ asset_v }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+/* ECO-RADIOLOGY — perilaku umum UI. */
+(function () {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const csrf = () => $('meta[name="csrf-token"]')?.content || "";
+
+  async function fetchJSON(url, opts = {}) {
+    const headers = Object.assign({ "X-CSRF-Token": csrf(), "X-Requested-With": "fetch", Accept: "application/json" }, opts.headers || {});
+    const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts, { headers }));
+    let data = null;
+    try { data = await res.json(); } catch (_) { /* respons bukan JSON */ }
+    if (!res.ok) throw new Error((data && data.detail) || `Gagal (${res.status})`);
+    return data;
+  }
+  window.ECO = { csrf, fetchJSON };
+
+  document.addEventListener("click", (e) => {
+    const toggle = e.target.closest("[data-dropdown-toggle]");
+    $$("[data-dropdown].open").forEach((d) => { if (!toggle || d !== toggle.closest("[data-dropdown]")) d.classList.remove("open"); });
+    if (toggle) toggle.closest("[data-dropdown]").classList.toggle("open");
+    if (e.target.closest("[data-toggle-nav]")) document.body.classList.toggle("nav-open");
+    else if (document.body.classList.contains("nav-open") && !e.target.closest(".sidebar")) document.body.classList.remove("nav-open");
+  });
+
+  document.addEventListener("submit", (e) => {
+    const msg = (e.submitter && e.submitter.dataset.confirm) || e.target.dataset.confirm;
+    if (msg && !window.confirm(msg)) e.preventDefault();
+  });
+
+  const flash = $("[data-flash]");
+  if (flash) setTimeout(() => { flash.style.transition = "opacity .4s"; flash.style.opacity = "0"; setTimeout(() => flash.remove(), 450); }, 6500);
+
+  // Sparkline kartu statistik
+  $$("svg[data-spark]").forEach((svg) => {
+    const vals = svg.dataset.spark.split(",").map(Number);
+    const max = Math.max(...vals, 1);
+    const pts = vals.map((v, i) => [(i / Math.max(vals.length - 1, 1)) * 92 + 2, 32 - (v / max) * 26]);
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    const last = pts[pts.length - 1];
+    svg.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<circle cx="${last[0]}" cy="${last[1]}" r="3.2" fill="currentColor"/>`;
+  });
+
+  // Grafik batang CT vs MRI
+  function drawBars(svg, data) {
+    const W = 640, H = 260, L = 44, B = 34, T = 12;
+    const all = data.ct.concat(data.mri);
+    const top = Math.max(4, Math.ceil(Math.max(...all, 1) / 4) * 4);
+    let out = "";
+    for (let k = 0; k <= 4; k++) {
+      const y = T + (H - B - T) * (1 - k / 4);
+      out += `<line x1="${L}" x2="${W - 8}" y1="${y}" y2="${y}" stroke="#dbe9ec" stroke-dasharray="${k ? "4 4" : ""}"/>`;
+      out += `<text x="${L - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="#5f7682">${Math.round((top * k) / 4)}</text>`;
+    }
+    const n = data.labels.length, slot = (W - L - 16) / n, bw = Math.min(30, slot / 3);
+    data.labels.forEach((label, i) => {
+      const cx = L + 8 + slot * i + slot / 2;
+      [[data.ct[i], "#11807f", -bw - 3], [data.mri[i], "#7fdcd6", 3]].forEach(([v, color, dx]) => {
+        const h = ((H - B - T) * v) / top;
+        out += `<rect x="${cx + dx}" y="${H - B - h}" width="${bw}" height="${Math.max(h, 0)}" rx="4" fill="${color}"><title>${label}: ${v}</title></rect>`;
+      });
+      out += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="12" fill="#29434f">${label}</text>`;
+    });
+    svg.innerHTML = out;
+  }
+  const chart = $("#bar-chart");
+  if (chart) {
+    drawBars(chart, JSON.parse(chart.dataset.chart));
+    $$("[data-range] [data-days]").forEach((btn) => btn.addEventListener("click", async () => {
+      $$("[data-range] [data-days]").forEach((b) => b.classList.toggle("active", b === btn));
+      try { drawBars(chart, await fetchJSON(`/api/statistik?hari=${btn.dataset.days}`)); } catch (err) { console.error(err); }
+    }));
+  }
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+})();

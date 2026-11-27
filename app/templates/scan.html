@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Pindai QR Pasien{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('scan-line') }}</span>
+  <div><h1>Pindai QR Pasien</h1><p>Pindai QR Code / barcode pada kartu pasien untuk langsung membuka citra CT/MRI dan diagnosanya</p></div>
+</div>
+<div class="grid grid-2">
+  <section class="card">
+    <div class="section-title">{{ icon('camera') }} Kamera</div>
+    <div class="scan-box" id="scan-box">
+      <video id="scan-video" playsinline muted hidden></video>
+      <div class="frame" id="scan-frame" hidden></div>
+      <div id="scan-idle" class="center" style="padding:1.5rem">{{ icon('qr-code') }}<p class="small" id="scan-note">Arahkan kamera ke QR Code atau barcode kartu pasien.</p></div>
+    </div>
+    <div class="row wrap mt-2">
+      <button type="button" class="btn" id="start-camera">{{ icon('camera') }} Aktifkan Kamera</button>
+      <label class="btn outline" style="margin:0">{{ icon('image') }} Foto Barcode<input type="file" id="scan-photo" accept="image/*" capture="environment" hidden></label>
+    </div>
+    <p class="tiny muted mt-1" id="secure-note" hidden>Kamera langsung di browser memerlukan HTTPS. Di jaringan lokal gunakan <b>Foto Barcode</b> (membuka kamera HP), scanner barcode USB, atau ketik kode.</p>
+  </section>
+  <section class="card">
+    <div class="section-title">{{ icon('key-round') }} Ketik / scanner barcode USB</div>
+    {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" action="/pindai" id="scan-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <div class="field"><label for="code">Kode pada kartu pasien atau kode rujukan</label>
+        <input class="code-input" id="code" name="code" value="{{ code or '' }}" placeholder="ECO-XXXX-XXXX" autocomplete="off" autofocus required></div>
+      <button class="btn lg block" type="submit">{{ icon('search') }} Buka Rekam Pencitraan</button>
+    </form>
+    <div class="alert alert-info mt-2">{{ icon('shield-check') }}<span>Dengan memindai barcode, RS Anda mendapat akses ke rekam pencitraan pasien ini. Setiap akses tercatat di audit log.</span></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/zxing.min.js" defer></script>
+<script src="/static/js/scan.js?v={{ asset_v }}" defer></script>
+{% endblock %}

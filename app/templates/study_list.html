@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Semua Analisis{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('brain') }}</span>
+  <div><h1>Analisis AI</h1><p>Seluruh pemeriksaan CT Scan &amp; MRI di {{ user.hospital.name }}</p></div>
+  <div class="actions"><a class="btn" href="/diagnosa">{{ icon('plus') }} Analisis Baru</a></div>
+</div>
+<section class="card">
+  <div class="chips">
+    <a class="chip {{ 'active' if not status }}" href="/pemeriksaan?modalitas={{ modalitas }}">Semua</a>
+    {% for k, v in labels.STUDY_STATUS.items() if k != 'unggah' %}<a class="chip {{ 'active' if status == k }}" href="/pemeriksaan?status={{ k }}&modalitas={{ modalitas }}">{{ v[0] }}</a>{% endfor %}
+    <span style="margin-left:auto"></span>
+    {% for k, v in labels.MODALITIES.items() %}<a class="chip {{ 'active' if modalitas == k }}" href="/pemeriksaan?status={{ status }}&modalitas={{ '' if modalitas == k else k }}">{{ v }}</a>{% endfor %}
+  </div>
+  <div class="table-wrap"><table class="tbl">
+    <thead><tr><th>No. Pemeriksaan</th><th>Pasien</th><th>Pemeriksaan</th><th>Tanggal</th><th>Hasil AI</th><th>Status</th><th class="center">Aksi</th></tr></thead>
+    <tbody>
+    {% for s in studies %}
+      {% set ai = s.ai_results|selectattr('status', 'equalto', 'selesai')|list %}
+      <tr><td class="mono small">{{ s.accession }}</td>
+        <td>{% if s.patient %}{{ s.patient.name }}<div class="tiny muted">{{ s.patient.patient_no }}</div>{% else %}<span class="badge badge-warn">Analisis cepat</span>{% endif %}</td>
+        <td>{{ m.study_name(s) }}</td><td class="nowrap">{{ s.study_date|tgl }}</td>
+        <td class="small">{{ ai[0].label|truncate(60) if ai else '-' }}</td><td>{{ m.study_status(s) }}</td>
+        <td class="center"><a class="eye" href="/diagnosa/{{ s.id }}">{{ icon('eye') }}</a></td></tr>
+    {% else %}
+      <tr><td colspan="7" class="center muted">Belum ada pemeriksaan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ m.pager(page, has_next, '/pemeriksaan?status=' ~ status ~ '&modalitas=' ~ modalitas ~ '&') }}
+</section>
+{% endblock %}

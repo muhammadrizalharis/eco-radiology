@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Verifikasi Rumah Sakit{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('shield-check') }}</span>
+  <div><h1>Admin Platform</h1><p>Verifikasi rumah sakit dan pantau penggunaan ECO-RADIOLOGY</p></div>
+  <div class="actions"><a class="btn outline" href="/admin/audit">{{ icon('clipboard-list') }} Audit Log</a></div>
+</div>
+<div class="grid grid-4">
+  <div class="stat">{{ icon('building-2', 'big') }}<div><div class="label">Rumah Sakit</div><div class="value">{{ stats.hospitals }}</div><div class="growth">{{ stats.pending }} menunggu</div></div></div>
+  <div class="stat">{{ icon('users', 'big') }}<div><div class="label">Pasien</div><div class="value">{{ stats.patients }}</div><div class="growth">{{ stats.users }} pengguna</div></div></div>
+  <div class="stat">{{ icon('scan', 'big') }}<div><div class="label">CT Scan &amp; MRI</div><div class="value">{{ stats.studies }}</div></div></div>
+  <div class="stat">{{ icon('brain', 'big') }}<div><div class="label">Analisis AI</div><div class="value">{{ stats.ai }}</div><div class="growth">{{ stats.referrals }} rujukan</div></div></div>
+</div>
+<section class="card mt-3">
+  <div class="chips">
+    <a class="chip {{ 'active' if not status }}" href="/admin">Semua</a>
+    {% for k, v in labels.HOSPITAL_STATUS.items() %}<a class="chip {{ 'active' if status == k }}" href="/admin?status={{ k }}">{{ v[0] }}</a>{% endfor %}
+  </div>
+  <div class="table-wrap"><table class="tbl">
+    <thead><tr><th>Rumah Sakit</th><th>Kode</th><th>Kota</th><th>Pengguna</th><th>Daftar</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for h in hospitals %}
+    <tr>
+      <td><strong>{{ h.name }}</strong><div class="tiny muted">{{ h.kind }} · {{ h.email }}</div></td>
+      <td class="mono">{{ h.code }}</td><td>{{ h.city }}</td><td>{{ user_counts.get(h.id, 0) }}</td><td class="nowrap">{{ h.created_at|tgl }}</td>
+      <td>{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</td>
+      <td><form method="post" action="/admin/rs/{{ h.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {% if h.status != 'active' %}<button class="btn sm" name="status" value="active">{{ icon('circle-check') }} Aktifkan</button>
+        {% else %}<button class="btn sm ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
+      </form></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="center muted">Tidak ada data.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

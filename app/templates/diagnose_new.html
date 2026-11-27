@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Diagnosa with AI{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('brain') }}</span>
+  <div>
+    <h1>Diagnosa with AI</h1>
+    <p>Analisis citra medis CT Scan dan MRI menggunakan kecerdasan buatan</p>
+  </div>
+  <div class="hero-pill">{{ icon('shield-check') }}<div><strong>AI Analysis</strong><small>Fast • Accurate • Reliable</small></div></div>
+</div>
+
+<form id="analysis-form" class="diag-grid" method="post" action="/diagnosa" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <div class="stack">
+    <section class="card">
+      <div class="section-title"><span class="step">1</span> Unggah Citra Medis</div>
+      <div class="segmented" role="radiogroup" aria-label="Modalitas">
+        <input type="radio" name="modality" id="mod-ct" value="CT" checked><label for="mod-ct">{{ icon('scan') }} CT Scan</label>
+        <input type="radio" name="modality" id="mod-mri" value="MRI"><label for="mod-mri">{{ icon('brain') }} MRI</label>
+      </div>
+      <div class="dropzone mt-2" data-dropzone>
+        <svg class="ic cloud" aria-hidden="true"><use href="/static/icons/sprite.svg#cloud-upload"></use></svg>
+        <p>Drag &amp; Drop gambar di sini<br><span class="muted">atau</span></p>
+        <div class="row wrap" style="justify-content:center">
+          <label class="btn" style="margin:0">{{ icon('folder-open') }} Pilih File<input type="file" name="files" id="file-input" multiple hidden
+            accept=".dcm,.dicom,.ima,.nii,.gz,.zip,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.pdf,application/dicom,image/*"></label>
+          <label class="btn outline" style="margin:0" title="Pilih seluruh folder DICOM">{{ icon('layers') }} Folder DICOM<input type="file" id="folder-input" webkitdirectory directory multiple hidden></label>
+        </div>
+        <p class="tiny muted mt-1">Format: DICOM, NIfTI, ZIP, JPG, PNG, PDF &nbsp;|&nbsp; Maksimal: {{ settings.max_upload_mb }} MB</p>
+        <div class="file-list" id="file-list"></div>
+      </div>
+      <div class="or">atau</div>
+      <div class="center">
+        <button type="button" class="btn pill" id="camera-btn">{{ icon('camera') }} Ambil Foto Real-time <span class="tiny">(Webcam / Camera)</span></button>
+        <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><span class="step">2</span> Pengaturan Analisis</div>
+      <div class="field">
+        <label for="patient_id">Pasien</label>
+        <select name="patient_id" id="patient_id">
+          <option value="">— Analisis cepat (kaitkan ke pasien nanti) —</option>
+          {% for p in patients %}<option value="{{ p.id }}" {{ 'selected' if selected == p.id|string }}>{{ p.name }} · {{ p.patient_no }}</option>{% endfor %}
+        </select>
+        <div class="hint"><a href="/pasien/baru">+ Daftarkan pasien baru</a></div>
+      </div>
+      <div class="field">
+        <label for="region">Jenis Pemeriksaan</label>
+        <select name="region" id="region">
+          {% for key, label in labels.REGIONS.items() %}<option value="{{ key }}" {{ 'selected' if key == 'ginjal' }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="mode">Mode Analisis</label>
+        <select name="mode" id="mode">
+          {% for key, label in labels.ANALYSIS_MODES.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+        <div class="hint" id="mode-hint">CT ginjal/abdomen: AI batu ginjal (riset KK Desi) + AI radiologi umum (MedGemma). Region lain: AI radiologi umum.</div>
+      </div>
+      <div class="grid grid-2">
+        <div class="field"><label for="study_date">Tanggal pemeriksaan</label><input type="date" name="study_date" id="study_date" value="{{ today }}" max="{{ today }}"></div>
+        <div class="field" style="display:flex;align-items:flex-end"><label class="check"><input type="checkbox" name="contrast" id="contrast"> Dengan kontras</label></div>
+      </div>
+      <div class="field"><label for="clinical_info">Info klinis / indikasi (opsional)</label><textarea name="clinical_info" id="clinical_info" rows="3" style="min-height:80px" placeholder="Contoh: nyeri pinggang kiri hilang timbul 3 hari"></textarea></div>
+      <div id="upload-progress" hidden class="mb-2">
+        <div class="row between small"><span id="progress-text">Mengunggah…</span><span id="progress-pct">0%</span></div>
+        <div class="progress"><span id="progress-bar"></span></div>
+      </div>
+      <div class="alert alert-danger" id="form-error" hidden></div>
+      <button class="btn lg block" type="submit" id="start-btn">{{ icon('activity') }} Mulai Analisis</button>
+    </section>
+  </div>
+
+  <section class="viewer" id="viewer">
+    <div class="viewer-bar"><span class="title" id="viewer-title">Citra CT Scan</span>
+      <button type="button" data-zoom="in" title="Perbesar">{{ icon('zoom-in') }}</button>
+      <button type="button" data-zoom="plus" title="Zoom +">{{ icon('plus') }}</button>
+      <button type="button" data-zoom="minus" title="Zoom −">{{ icon('minus') }}</button>
+      <button type="button" data-zoom="reset" title="Reset">{{ icon('rotate-ccw') }}</button>
+      <button type="button" data-fullscreen title="Layar penuh">{{ icon('maximize') }}</button>
+    </div>
+    <div class="viewer-stage" data-stage>
+      <div class="placeholder" data-placeholder>
+        <div>{{ icon('image') }}<p>Pratinjau citra akan muncul di sini.<br><span class="small">DICOM/NIfTI ditampilkan setelah diproses server.</span></p></div>
+      </div>
+      <div class="layer" data-layer></div>
+      <span class="marker r">R</span><span class="marker l">L</span>
+      <span class="hud" data-hud></span>
+    </div>
+    <div class="thumbs" data-thumbs></div>
+  </section>
+
+  <section class="card col-result">
+    <div class="section-title">{{ icon('circle-check') }} Hasil Analisis AI</div>
+    <div class="empty-state">
+      {{ icon('brain') }}
+      <p>Unggah citra lalu tekan <strong>Mulai Analisis</strong>.<br>Hasil AI, heatmap, dan laporan akan tampil di sini secara realtime.</p>
+    </div>
+    <div class="detail-list">
+      <h4>Model AI yang tersedia</h4>
+      <ul class="list-plain small stack" style="--gap:.4rem">
+        <li>{{ icon('badge-check') }} <strong>AI Batu Ginjal</strong> — CNN Autoencoder EfficientNet-B3 (riset KK Desi Anggreani), akurasi uji 98,8%, AUC 0,999.</li>
+        <li>{{ icon('brain') }} <strong>AI Radiologi Umum</strong> — MedGemma (Google), membaca semua CT/MRI dan menulis draf temuan.</li>
+      </ul>
+      <div class="ai-note">{{ icon('triangle-alert') }}<span>Hasil AI adalah alat bantu skrining, bukan diagnosis final. Wajib diverifikasi dokter radiologi.</span></div>
+    </div>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/viewer.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/diagnose.js?v={{ asset_v }}" defer></script>
+{% endblock %}

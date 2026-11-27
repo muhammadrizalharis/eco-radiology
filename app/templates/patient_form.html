@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Ubah Pasien' if patient else 'Pasien Baru' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('user-plus') }}</span>
+  <div><h1>{{ 'Ubah Data Pasien' if patient else 'Pasien Baru' }}</h1>
+    <p>{{ 'ID ' ~ patient.patient_no if patient else 'Pasien akan mendapat ID, QR Code, dan barcode yang berlaku di semua RS.' }}</p></div>
+</div>
+<div class="grid grid-dash">
+  <section class="card">
+    {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+    {% if identity_locked %}<div class="alert alert-info">{{ icon('info') }}<span>Identitas pasien hanya dapat diubah oleh RS pendaftar. Anda dapat mengubah No. Rekam Medis lokal RS Anda.</span></div>{% endif %}
+    <form method="post" action="{{ '/pasien/' ~ patient.id ~ '/ubah' if patient else '/pasien/baru' }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <fieldset {{ 'disabled' if identity_locked }} style="border:0;padding:0;margin:0">
+        <div class="field"><label>Nama lengkap *</label><input type="text" name="name" value="{{ form.name or '' }}" required></div>
+        <div class="grid grid-2">
+          <div class="field"><label>NIK (16 digit)</label><input type="text" name="nik" value="{{ form.nik or '' }}" inputmode="numeric" pattern="\d{16}" maxlength="16">
+            <div class="hint">Mencegah pasien terdaftar ganda di RS lain.</div></div>
+          <div class="field"><label>Tanggal lahir *</label><input type="date" name="birth_date" value="{{ form.birth_date or '' }}" required></div>
+        </div>
+        <div class="grid grid-2">
+          <div class="field"><label>Jenis kelamin *</label>
+            <select name="sex" required><option value="">— Pilih —</option><option value="L" {{ 'selected' if form.sex == 'L' }}>Laki-laki</option><option value="P" {{ 'selected' if form.sex == 'P' }}>Perempuan</option></select></div>
+          <div class="field"><label>Telepon</label><input type="tel" name="phone" value="{{ form.phone or '' }}"></div>
+        </div>
+        <div class="field"><label>Alamat</label><textarea name="address" rows="2" style="min-height:70px">{{ form.address or '' }}</textarea></div>
+      </fieldset>
+      <div class="field"><label>No. Rekam Medis RS Anda</label><input type="text" name="mrn" value="{{ form.mrn or '' }}" placeholder="Kosongkan untuk otomatis">
+      </div>
+      {% if identity_locked %}{% for k in ('name', 'nik', 'birth_date', 'sex', 'phone', 'address') %}<input type="hidden" name="{{ k }}" value="{{ form[k] }}">{% endfor %}{% endif %}
+      <div class="row">
+        <button class="btn" type="submit">{{ icon('circle-check') }} Simpan</button>
+        <a class="btn ghost" href="{{ '/pasien?id=' ~ patient.id if patient else '/pasien' }}">Batal</a>
+      </div>
+    </form>
+  </section>
+  <aside class="card tint">
+    <div class="section-title">{{ icon('qr-code') }} Cara kerja barcode pasien</div>
+    <ol class="small" style="padding-left:1.1rem;margin:0">
+      <li>Setelah disimpan, cetak <strong>Kartu Pasien</strong> berisi QR Code &amp; barcode.</li>
+      <li>Unggah CT Scan / MRI pasien di menu <strong>Diagnosa with AI</strong>.</li>
+      <li>Saat dirujuk, pasien cukup menunjukkan kartu. RS rujukan memindai QR/barcode dan langsung melihat citra, hasil AI, dan diagnosa dokter.</li>
+      <li>Setiap akses tercatat di audit log.</li>
+    </ol>
+  </aside>
+</div>
+{% endblock %}

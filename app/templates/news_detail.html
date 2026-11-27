@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }}{% endblock %}
+{% block content %}
+<div class="grid grid-dash">
+  <article class="card article" style="max-width:none">
+    <a href="/berita?kategori={{ article.category }}" class="tag">{{ labels.ARTICLE_CATEGORIES.get(article.category) }}</a>
+    {% if not article.published %}<span class="badge badge-warn">Draf</span>{% endif %}
+    <h1 class="mt-1" style="font-size:2rem">{{ article.title }}</h1>
+    <div class="row small muted mt-1">{{ icon('calendar') }} {{ article.created_at|tgl }} • {{ icon('eye') }} {{ article.views }} kali dibaca
+      {% if editor %}<a class="btn sm outline" style="margin-left:auto" href="/berita/{{ article.slug }}/ubah">{{ icon('pencil') }} Ubah</a>
+      <form method="post" action="/berita/{{ article.slug }}/hapus" data-confirm="Hapus artikel ini?"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm ghost">{{ icon('trash-2') }}</button></form>{% endif %}</div>
+    <img class="cover" src="/berita/{{ article.slug }}/sampul" alt="">
+    <p class="bold" style="font-size:1.05rem">{{ article.summary }}</p>
+    {{ article.body|paragraphs }}
+  </article>
+  <aside class="stack">
+    <section class="card">
+      <div class="section-title">{{ icon('newspaper') }} Artikel lainnya</div>
+      {% for a in related %}
+      <div class="news-list-item"><img src="/berita/{{ a.slug }}/sampul" alt="" loading="lazy"><div><a href="/berita/{{ a.slug }}"><strong>{{ a.title }}</strong></a><div class="tiny muted mt-1">{{ a.created_at|tgl }}</div></div></div>
+      {% endfor %}
+    </section>
+    <section class="card tint"><div class="section-title">{{ icon('shield-check') }} Catatan</div>
+      <p class="small" style="margin:0">Informasi ini untuk edukasi dan tidak menggantikan konsultasi dengan dokter. Segera ke fasilitas kesehatan bila mengalami gejala darurat.</p></section>
+  </aside>
+</div>
+{% endblock %}

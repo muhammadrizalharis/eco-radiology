@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Daftar Pasien{% endblock %}
+{% block content %}
+{% set qs = 'q=' ~ (filters.q|urlq) ~ '&rs=' ~ filters.rs ~ '&modalitas=' ~ filters.modalitas ~ '&dari=' ~ filters.dari ~ '&sampai=' ~ filters.sampai ~ '&urut=' ~ filters.urut %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('users') }}</span>
+  <div><h1>Daftar Pasien</h1><p>Kelola data pasien dan riwayat pemeriksaan CT Scan / MRI</p></div>
+  <div class="actions"><a class="btn lg" href="/pasien/baru">{{ icon('plus') }} Pasien Baru</a></div>
+</div>
+
+<form class="filters" method="get" action="/pasien">
+  <div class="input-icon">{{ icon('building-2') }}
+    <select name="rs"><option value="">Semua Rumah Sakit</option>{% for h in hospitals %}<option value="{{ h.id }}" {{ 'selected' if filters.rs == h.id|string }}>{{ h.name }}</option>{% endfor %}</select></div>
+  <div class="input-icon">{{ icon('scan') }}
+    <select name="modalitas"><option value="">Semua Jenis Pemeriksaan</option>{% for k, v in labels.MODALITIES.items() %}<option value="{{ k }}" {{ 'selected' if filters.modalitas == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="row" style="gap:.5rem">
+    <div class="input-icon grow">{{ icon('calendar') }}<input type="date" name="dari" value="{{ filters.dari }}" title="Dari tanggal"></div>
+    <input type="date" name="sampai" value="{{ filters.sampai }}" title="Sampai tanggal" style="flex:1">
+  </div>
+  <div class="input-icon">{{ icon('search') }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Nama, No. RM, ID Pasien, NIK"></div>
+  <input type="hidden" name="urut" value="{{ filters.urut }}">
+  <button class="btn" type="submit">{{ icon('search') }} Cari</button>
+</form>
+
+<div class="patients-grid">
+  <section class="card flush">
+    <div class="plist-head">
+      <span>Hasil Pencarian : {{ total }} Pasien</span>
+      <form method="get" action="/pasien">
+        {% for k in ('q', 'rs', 'modalitas', 'dari', 'sampai') %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endfor %}
+        <select name="urut" onchange="this.form.submit()"><option value="terbaru" {{ 'selected' if filters.urut == 'terbaru' }}>Terbaru</option><option value="nama" {{ 'selected' if filters.urut == 'nama' }}>Nama A–Z</option></select>
+      </form>
+    </div>
+    {% for p, acc in rows %}
+    <a class="pitem {{ 'active' if selected and selected.id == p.id }}" href="/pasien?{{ qs }}&page={{ page }}&id={{ p.id }}">
+      <span class="pic">{{ icon('person-fill') }}</span>
+      <span><strong>{{ p.name }}</strong><small>{{ p.patient_no }} • {{ age_years(p.birth_date) }} Tahun • {{ 'Laki-laki' if p.sex == 'L' else 'Perempuan' }}</small>
+        <small>{{ p.created_by_hospital.name }}</small></span>
+      <span class="chev">{{ icon('chevron-right') }}</span>
+    </a>
+    {% else %}
+    <div class="empty-state">{{ icon('users') }}<p>Belum ada pasien.<br><a href="/pasien/baru">Daftarkan pasien</a> atau <a href="/pindai">pindai barcode</a> pasien dari RS lain.</p></div>
+    {% endfor %}
+    {% if pages > 1 %}
+    <div class="pager">
+      <a href="/pasien?{{ qs }}&page=1" class="{{ 'off' if page == 1 }}">«</a>
+      <a href="/pasien?{{ qs }}&page={{ [page - 1, 1]|max }}" class="{{ 'off' if page == 1 }}">‹</a>
+      {% for n in range([1, page - 1]|max, [pages, page + 1]|min + 1) %}
+        {% if n == page %}<span class="current">{{ n }}</span>{% else %}<a href="/pasien?{{ qs }}&page={{ n }}">{{ n }}</a>{% endif %}
+      {% endfor %}
+      <a href="/pasien?{{ qs }}&page={{ [page + 1, pages]|min }}" class="{{ 'off' if page == pages }}">›</a>
+      <a href="/pasien?{{ qs }}&page={{ pages }}" class="{{ 'off' if page == pages }}">»</a>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if selected %}
+  {% set p = selected %}
+  {% set base = '/pasien?' ~ qs ~ '&page=' ~ page ~ '&id=' ~ p.id %}
+  <section class="card flush">
+    <div class="ppanel-head">
+      <span class="pic">{{ icon('person-fill') }}</span>
+      <div><h2>{{ p.name }}</h2><div>{{ p.patient_no }} • {{ detail.age }} Tahun • {{ 'Laki-laki' if p.sex == 'L' else 'Perempuan' }}</div></div>
+      <span class="state">{{ icon('circle-check') }} Aktif</span>
+    </div>
+    <div class="ppanel-body">
+      <nav class="tabs">
+        <a href="{{ base }}&tab=profil" class="{{ 'active' if tab == 'profil' }}">{{ icon('user') }} Profil Pasien</a>
+        <a href="{{ base }}&tab=riwayat" class="{{ 'active' if tab == 'riwayat' }}">{{ icon('clipboard-list') }} Riwayat Pemeriksaan</a>
+        <a href="{{ base }}&tab=hasil" class="{{ 'active' if tab == 'hasil' }}">{{ icon('scan') }} Hasil CT Scan / MRI</a>
+        <a href="{{ base }}&tab=qr" class="{{ 'active' if tab == 'qr' }}">{{ icon('qr-code') }} Berbagi Data (QR Code)</a>
+      </nav>
+
+      <div class="ppanel-grid">
+        <div class="stack">
+          {% if tab == 'profil' or tab == 'qr' %}
+          <div class="profile">
+            <div class="photo">{{ icon('person-fill') }}</div>
+            <dl class="kv grow">
+              <dt>Nomor Rekam Medis</dt><dd>{{ detail.access.mrn if detail.access and detail.access.mrn else '-' }}</dd>
+              <dt>ID Pasien</dt><dd>{{ p.patient_no }}</dd>
+              <dt>Tanggal Lahir</dt><dd>{{ p.birth_date.strftime('%d-%m-%Y') }} ({{ detail.age }} Tahun)</dd>
+              <dt>Jenis Kelamin</dt><dd>{{ 'Laki-laki' if p.sex == 'L' else 'Perempuan' }}</dd>
+              {% if p.nik %}<dt>NIK</dt><dd>{{ p.nik[:6] }}••••••{{ p.nik[-4:] }}</dd>{% endif %}
+              <dt>Alamat</dt><dd>{{ p.address or '-' }}</dd>
+              <dt>Telepon</dt><dd>{{ p.phone or '-' }}</dd>
+              <dt>Rumah Sakit</dt><dd>{{ p.created_by_hospital.name }}</dd>
+            </dl>
+          </div>
+          <div class="row wrap">
+            <a class="btn sm outline" href="/pasien/{{ p.id }}/ubah">{{ icon('pencil') }} Ubah data</a>
+            <a class="btn sm" href="/diagnosa?pasien={{ p.id }}">{{ icon('brain') }} Unggah CT/MRI</a>
+            <a class="btn sm soft" href="/pasien/{{ p.id }}/rujuk">{{ icon('send') }} Buat rujukan</a>
+          </div>
+          {% endif %}
+
+          {% if tab in ('profil', 'riwayat') %}
+          <div>
+            <div class="section-title">{{ icon('clock') }} Riwayat Pemeriksaan</div>
+            <div class="table-wrap"><table class="tbl">
+              <thead><tr><th>Tanggal</th><th>Rumah Sakit</th><th>Jenis Pemeriksaan</th><th>Status</th><th class="center">Aksi</th></tr></thead>
+              <tbody>
+              {% for s in (detail.studies if tab == 'riwayat' else detail.studies[:4]) %}
+                <tr><td class="nowrap">{{ s.study_date|tgl }}</td><td>{{ s.hospital.name }}</td><td>{{ m.study_name(s) }}</td><td>{{ m.study_status(s) }}</td>
+                  <td class="center"><a class="btn sm outline" href="/diagnosa/{{ s.id }}">{{ icon('eye') }} Lihat</a></td></tr>
+              {% else %}
+                <tr><td colspan="5" class="muted center">Belum ada pemeriksaan. <a href="/diagnosa?pasien={{ p.id }}">Unggah CT/MRI</a></td></tr>
+              {% endfor %}
+              </tbody>
+            </table></div>
+            {% if tab == 'profil' and detail.studies|length > 4 %}<div class="right small mt-1"><a href="{{ base }}&tab=riwayat">Lihat Semua Riwayat {{ icon('arrow-right') }}</a></div>{% endif %}
+          </div>
+          {% endif %}
+
+          {% if tab == 'riwayat' and detail.referrals %}
+          <div>
+            <div class="section-title">{{ icon('send') }} Riwayat Rujukan</div>
+            <ul class="timeline">
+              {% for r in detail.referrals %}
+              <li><a href="/rujukan/{{ r.id }}" class="bold">{{ r.code }}</a> · {{ r.from_hospital.name }} → {{ r.to_hospital.name }} {{ badge(labels.REFERRAL_STATUS[r.status]) }}<br><span class="small muted">{{ r.created_at|tgl(true) }} — {{ r.reason }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          {% if tab == 'hasil' %}
+          <div class="grid grid-3">
+            {% for s in detail.studies if s.num_slices %}
+            <a class="news-card" href="/diagnosa/{{ s.id }}">
+              <div class="cover" style="background-image:url('/pemeriksaan/{{ s.id }}/thumb.jpg');background-color:#000"><span class="tag">{{ 'CT' if s.modality == 'CT' else 'MRI' }}</span></div>
+              <div class="body"><strong>{{ m.study_name(s) }}</strong>
+                <span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
+                {% set fin = s.diagnoses[0] if s.diagnoses else None %}
+                {% set ai = (s.ai_results|selectattr('status', 'equalto', 'selesai')|list)[0] if s.ai_results|selectattr('status', 'equalto', 'selesai')|list else None %}
+                <span class="small">{% if fin %}<strong>Dokter:</strong> {{ fin.impression|truncate(90) }}{% elif ai %}<strong>AI:</strong> {{ ai.label|truncate(90) }}{% else %}{{ m.study_status(s) }}{% endif %}</span>
+              </div>
+            </a>
+            {% else %}
+            <p class="muted">Belum ada citra.</p>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if tab == 'qr' %}
+          <div class="card tint" style="box-shadow:none">
+            <div class="section-title">{{ icon('share-2') }} Akses rumah sakit ke rekam pencitraan</div>
+            <table class="tbl"><thead><tr><th>Rumah Sakit</th><th>Melalui</th><th>Sejak</th></tr></thead><tbody>
+            {% for a in detail.accesses %}<tr><td>{{ a.hospital.name }}</td><td>{{ labels.ACCESS_VIA.get(a.via, a.via) }}</td><td class="nowrap">{{ a.created_at|tgl }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% if p.created_by_hospital_id == user.hospital_id and user.role in ('admin', 'dokter') %}
+            <form method="post" action="/pasien/{{ p.id }}/kode-baru" class="mt-2" data-confirm="Buat barcode baru? Kartu lama tidak akan berlaku lagi.">
+              {{ m.hidden_csrf() }}<button class="btn sm ghost" type="submit">{{ icon('refresh-cw') }} Ganti barcode (kartu hilang)</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          {% if tab == 'profil' and detail.latest %}
+          {% set s = detail.latest %}
+          <div class="card" style="box-shadow:none">
+            <div class="section-title">{{ icon('image') }} Preview Hasil {{ 'CT Scan' if s.modality == 'CT' else 'MRI' }} Terakhir</div>
+            <div class="row wrap" style="align-items:stretch">
+              <div class="preview-row">
+                {% for i in [0, s.num_slices // 2, s.num_slices - 1]|unique %}{% if loop.index <= 3 %}<img src="/pemeriksaan/{{ s.id }}/slice/{{ i }}.png" alt="Slice {{ i + 1 }}" loading="lazy">{% endif %}{% endfor %}
+              </div>
+              <div class="card tint grow" style="box-shadow:none;min-width:200px">
+                <dl class="kv small"><dt>Tanggal</dt><dd>{{ s.study_date|tgl }}</dd>
+                  {% set ai = (s.ai_results|selectattr('status', 'equalto', 'selesai')|list) %}
+                  <dt>Diagnosa AI</dt><dd>{{ ai[0].label if ai else '-' }}</dd>
+                  {% if s.diagnoses %}<dt>Dokter</dt><dd>{{ s.diagnoses[0].impression|truncate(80) }}</dd>{% endif %}
+                </dl>
+                <div class="right mt-1"><a class="btn sm" href="/diagnosa/{{ s.id }}">Lihat Detail {{ icon('arrow-right') }}</a></div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <aside>
+          <div class="qr-card">
+            <h4>QR Code Data Pasien</h4>
+            <div class="qr">{{ detail.qr|safe }}</div>
+            <div class="code">{{ p.eco_code }}</div>
+            <a class="btn sm block" href="/pasien/{{ p.id }}/qr.png">{{ icon('download') }} Download QR</a>
+            <a class="btn sm outline block mt-1" href="/pasien/{{ p.id }}/kartu" target="_blank">{{ icon('printer') }} Cetak Kartu Pasien</a>
+            <p class="tiny muted mt-1">Scan QR untuk melihat data pasien dan hasil CT Scan di rumah sakit lain</p>
+          </div>
+          <div class="easy">
+            {{ icon('shield-check') }}
+            <h4 class="mt-1">Akses Data Lebih Mudah</h4>
+            <p class="small" style="margin:0">Dengan QR Code, data pasien dan hasil CT Scan dapat dibagikan secara aman antar rumah sakit.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+  {% else %}
+  <section class="card"><div class="empty-state">{{ icon('person-fill') }}<p>Pilih pasien untuk melihat detail.</p></div></section>
+  {% endif %}
+</div>
+{% endblock %}

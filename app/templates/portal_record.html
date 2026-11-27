@@ -1,0 +1,26 @@
+{% extends "portal_base.html" %}
+{% import "_macros.html" as m with context %}
+{% block top_actions %}<a class="btn sm outline" style="margin-left:auto" href="/p/{{ token }}/keluar">{{ icon('log-out') }} Keluar</a>{% endblock %}
+{% block content %}
+<section class="card flush">
+  <div class="ppanel-head"><span class="pic">{{ icon('person-fill') }}</span>
+    <div><h2>{{ patient.name }}</h2><div>{{ patient.patient_no }} • {{ age }} Tahun • {{ 'Laki-laki' if patient.sex == 'L' else 'Perempuan' }}</div></div></div>
+  <div class="ppanel-body">
+    <div class="section-title">{{ icon('clipboard-list') }} Riwayat Pemeriksaan</div>
+    <div class="grid grid-2">
+      {% for s in studies %}
+      <a class="news-card" href="/p/{{ token }}/pemeriksaan/{{ s.id }}">
+        <div class="cover" style="background-color:#000;{% if s.num_slices %}background-image:url('/p/{{ token }}/pemeriksaan/{{ s.id }}/thumb.jpg'){% endif %}"><span class="tag">{{ s.modality }}</span></div>
+        <div class="body"><strong>{{ m.study_name(s) }}</strong>
+          <span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
+          {% if s.diagnoses %}<span class="small"><strong>Kesan dokter:</strong> {{ s.diagnoses[0].impression|truncate(110) }}</span>
+          {% else %}<span class="small muted">Menunggu pembacaan dokter.</span>{% endif %}
+        </div>
+      </a>
+      {% else %}
+      <p class="muted">Belum ada pemeriksaan.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

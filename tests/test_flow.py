@@ -1,0 +1,191 @@
+"""Uji end-to-end alur ECO-RADIOLOGY: RS → pasien → unggah CT → AI → dokter → barcode → rujukan → portal pasien."""
+import re
+from datetime import date
+
+from conftest import SAMPLES, csrf_of
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models import AIResult, Patient, Study
+from app.worker import run_pending
+
+
+def register(client, name, email, password="Rahasia123"):
+    page = client.get("/daftar")
+    res = client.post("/daftar", data={"csrf_token": csrf_of(page.text), "hospital_name": name, "kind": "Rumah Sakit",
+                                        "city": "Makassar", "admin_name": f"Admin {name}", "email": email,
+                                        "password": password, "password2": password}, follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"] == "/dasbor", res.text[:500]
+
+
+def login(client, email, password):
+    page = client.get("/masuk")
+    res = client.post("/masuk", data={"csrf_token": csrf_of(page.text), "email": email, "password": password}, follow_redirects=False)
+    assert res.status_code == 303, res.text[:300]
+
+
+def token(client, url="/dasbor"):
+    return csrf_of(client.get(url).text)
+
+
+def test_full_referral_flow(make_client):
+    rs_a, rs_b, rs_c, dokter_a, anon = (make_client() for _ in range(5))
+    register(rs_a, "RSUD Uji Asal", "admin@asal.test")
+    register(rs_b, "RS Uji Pemindai", "admin@pindai.test")
+    register(rs_c, "RS Uji Rujukan", "admin@rujukan.test")
+
+    # Admin RS A menambah akun dokter
+    csrf = token(rs_a, "/pengaturan?tab=pengguna")
+    res = rs_a.post("/pengaturan/pengguna", data={"csrf_token": csrf, "name": "dr. Uji", "email": "dokter@asal.test",
+                                                  "role": "dokter", "password": "Dokter123"}, follow_redirects=False)
+    assert res.status_code == 303
+    login(dokter_a, "dokter@asal.test", "Dokter123")
+
+    # Pasien baru
+    csrf = token(rs_a, "/pasien/baru")
+    res = rs_a.post("/pasien/baru", data={"csrf_token": csrf, "name": "Andi Uji", "nik": "7371010101900001",
+                                         "birth_date": "1990-01-01", "sex": "L"}, follow_redirects=False)
+    assert res.status_code == 303
+    with SessionLocal() as db:
+        patient = db.scalar(select(Patient).where(Patient.name == "Andi Uji"))
+    assert patient.patient_no.startswith(f"P-{date.today().year}-")
+
+    # NIK ganda ditolak
+    res = rs_b.post("/pasien/baru", data={"csrf_token": token(rs_b, "/pasien/baru"), "name": "Andi Lain", "nik": "7371010101900001",
+                                         "birth_date": "1990-01-01", "sex": "L"})
+    assert res.status_code == 400 and "sudah terdaftar" in res.text
+
+    # Unggah CT ginjal via API bertahap
+    headers = {"X-CSRF-Token": token(rs_a, "/diagnosa"), "Accept": "application/json"}
+    res = rs_a.post("/api/pemeriksaan", headers=headers, data={"patient_id": str(patient.id), "modality": "CT", "region": "ginjal",
+                                                               "mode": "deteksi", "study_date": date.today().isoformat(),
+                                                               "clinical_info": "nyeri pinggang kiri"})
+    assert res.status_code == 200, res.text
+    study_id = res.json()["id"]
+    with (SAMPLES / "ct-ginjal-stone.jpg").open("rb") as handle:
+        res = rs_a.post(f"/api/pemeriksaan/{study_id}/berkas", headers=headers, files=[("files", ("ct.jpg", handle, "image/jpeg"))])
+    assert res.json()["stored"] == 1
+    assert rs_a.post(f"/api/pemeriksaan/{study_id}/proses", headers=headers).status_code == 200
+    assert rs_a.get(f"/api/pemeriksaan/{study_id}/status").json()["status"] == "diproses"
+
+    assert run_pending() == 2
+    with SessionLocal() as db:
+        study = db.get(Study, __import__("uuid").UUID(study_id))
+        assert study.status == "menunggu_diagnosa" and study.num_slices == 1
+        results = {r.engine: r for r in db.scalars(select(AIResult).where(AIResult.study_id == study.id))}
+    assert results["kidney_cae"].status == "selesai" and results["kidney_cae"].label.startswith("Terindikasi")
+    assert results["kidney_cae"].confidence > 0.9
+    assert results["medgemma"].status == "selesai"
+
+    page = rs_a.get(f"/diagnosa/{study_id}")
+    assert page.status_code == 200 and "Terindikasi batu ginjal" in page.text and "98." in page.text
+    assert rs_a.get(f"/pemeriksaan/{study_id}/slice/0.png").headers["content-type"] == "image/png"
+    assert rs_a.get(f"/pemeriksaan/{study_id}/heatmap/{results['kidney_cae'].id}.png").status_code == 200
+    assert rs_a.get(f"/pemeriksaan/{study_id}/slice/5.png").status_code == 404
+
+    # Hanya dokter yang boleh menetapkan diagnosa
+    form = {"impression": "Nefrolitiasis sinistra", "diagnosis": "Batu ginjal kiri", "icd10": "n20.0", "ai_agreement": "setuju"}
+    res = rs_a.post(f"/pemeriksaan/{study_id}/diagnosa", data={"csrf_token": token(rs_a), **form}, follow_redirects=False)
+    assert res.status_code == 403
+    res = dokter_a.post(f"/pemeriksaan/{study_id}/diagnosa", data={"csrf_token": token(dokter_a), **form}, follow_redirects=False)
+    assert res.status_code == 303
+    with SessionLocal() as db:
+        assert db.get(Study, study.id).status == "final"
+
+    # RS B belum punya akses
+    assert rs_b.get(f"/diagnosa/{study_id}").status_code == 404
+    assert rs_b.get(f"/pemeriksaan/{study_id}/slice/0.png").status_code == 404
+    assert rs_b.get(f"/pasien?id={patient.id}").status_code == 200
+    assert "Andi Uji" not in rs_b.get(f"/pasien?id={patient.id}").text
+
+    # Scan barcode → akses terbuka
+    res = rs_b.post("/pindai", data={"csrf_token": token(rs_b, "/pindai"), "code": patient.eco_code.replace("-", " ").lower()},
+                    follow_redirects=False)
+    assert res.status_code == 303 and str(patient.id) in res.headers["location"]
+    page = rs_b.get(f"/diagnosa/{study_id}")
+    assert page.status_code == 200 and "Nefrolitiasis sinistra" in page.text
+    assert rs_b.get(f"/pemeriksaan/{study_id}/slice/0.png").status_code == 200
+    # RS B tidak boleh menghapus / analisis ulang milik RS A
+    assert rs_b.post(f"/pemeriksaan/{study_id}/ai-ulang", data={"csrf_token": token(rs_b)}).status_code == 403
+
+    # QR URL langsung oleh RS yang login
+    res = rs_b.get(f"/p/{patient.qr_token}", follow_redirects=False)
+    assert res.status_code == 303 and "/pasien?id=" in res.headers["location"]
+
+    # Rujukan A → C
+    with SessionLocal() as db:
+        from app.models import Hospital
+
+        rs_c_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Uji Rujukan"))
+    csrf = token(rs_a, f"/pasien/{patient.id}/rujuk")
+    res = rs_a.post(f"/pasien/{patient.id}/rujuk", data={"csrf_token": csrf, "to_hospital_id": str(rs_c_id), "urgency": "segera",
+                                                         "reason": "Perlu ureteroskopi", "study_ids": [study_id]}, follow_redirects=False)
+    assert res.status_code == 303
+    referral_url = res.headers["location"]
+    incoming = rs_c.get("/rujukan?tab=masuk")
+    assert "Andi Uji" in incoming.text and "RSUD Uji Asal" in incoming.text
+    assert rs_c.get(f"/diagnosa/{study_id}").status_code == 200
+    res = rs_c.post(f"{referral_url}/tanggapi", data={"csrf_token": token(rs_c), "action": "diterima", "note": "OK"}, follow_redirects=False)
+    assert res.status_code == 303
+    assert rs_a.post(f"{referral_url}/tanggapi", data={"csrf_token": token(rs_a), "action": "selesai"}).status_code == 403
+    assert rs_a.get(f"{referral_url}/surat").status_code == 200
+    assert rs_b.get(referral_url).status_code == 404
+
+    # Portal pasien
+    landing = anon.get(f"/p/{patient.qr_token}")
+    assert landing.status_code == 200 and "Verifikasi tanggal lahir" in landing.text
+    csrf = csrf_of(landing.text)
+    assert anon.get(f"/p/{patient.qr_token}/rekam").status_code == 403
+    assert anon.post(f"/p/{patient.qr_token}/verifikasi", data={"csrf_token": csrf, "birth_date": "1991-01-01"}).status_code == 401
+    res = anon.post(f"/p/{patient.qr_token}/verifikasi", data={"csrf_token": csrf, "birth_date": "1990-01-01"}, follow_redirects=False)
+    assert res.status_code == 303
+    record = anon.get(f"/p/{patient.qr_token}/rekam")
+    assert "Nefrolitiasis sinistra" in record.text
+    assert anon.get(f"/p/{patient.qr_token}/pemeriksaan/{study_id}/slice/0.png").status_code == 200
+    assert anon.get(f"/pemeriksaan/{study_id}/slice/0.png", follow_redirects=False).status_code in (303, 401)
+
+    # Dokumen cetak & halaman utama
+    for url in ("/dasbor", "/pasien", f"/pasien?id={patient.id}&tab=qr", f"/pasien?id={patient.id}&tab=hasil",
+                f"/pasien?id={patient.id}&tab=riwayat", f"/pasien/{patient.id}/kartu", f"/pasien/{patient.id}/qr.png",
+                f"/pemeriksaan/{study_id}/laporan", "/pemeriksaan", "/diagnosa", "/rumah-sakit", "/rujukan?tab=keluar",
+                "/pindai", "/berita", "/cari?q=andi", "/pengaturan", "/pengaturan?tab=rs", "/pengaturan?tab=pengguna",
+                f"/pasien/{patient.id}/ubah", "/api/statistik?hari=30"):
+        res = rs_a.get(url)
+        assert res.status_code == 200, url
+
+    # Ganti barcode: kode lama tidak berlaku
+    old_code = patient.eco_code
+    res = dokter_a.post(f"/pasien/{patient.id}/kode-baru", data={"csrf_token": token(dokter_a)}, follow_redirects=False)
+    assert res.status_code == 303
+    res = rs_c.post("/pindai", data={"csrf_token": token(rs_c, "/pindai"), "code": old_code})
+    assert res.status_code == 404
+
+
+def test_csrf_and_auth_guards(make_client):
+    client = make_client()
+    assert client.get("/dasbor", follow_redirects=False).headers["location"].startswith("/masuk")
+    assert client.post("/masuk", data={"email": "x@y.z", "password": "x"}).status_code == 403
+    login_page = client.get("/masuk")
+    res = client.post("/masuk", data={"csrf_token": csrf_of(login_page.text), "email": "nobody@x.test", "password": "salah123"})
+    assert res.status_code == 401
+    assert client.get("/masuk?next=//evil.example").status_code == 200
+    login(client, "super@eco.test", "Super12345")
+    assert client.get("/admin").status_code == 200
+    assert client.get("/admin/audit").status_code == 200
+    assert client.get("/pasien").status_code == 403
+    assert client.get("/healthz").json()["db"] is True
+
+
+def test_news_pages(make_client):
+    client = make_client()
+    login(client, "super@eco.test", "Super12345")
+    page = client.get("/berita")
+    assert page.status_code == 200 and "Artikel Utama" in page.text
+    slug = re.search(r'href="/berita/(?!tulis)([a-z0-9-]+)"', page.text).group(1)
+    assert client.get(f"/berita/{slug}").status_code == 200
+    cover = client.get(f"/berita/{slug}/sampul")
+    assert cover.headers["content-type"].startswith("image/svg")
+    res = client.post("/berita/tulis", data={"csrf_token": token(client, "/berita/tulis"), "title": "Artikel uji coba sistem",
+                                            "category": "lainnya", "summary": "ringkas", "body": "Isi " * 30, "published": "on"},
+                      follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"] == "/berita/artikel-uji-coba-sistem"

@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "ya", "on"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_name: str
+    database_url: str
+    secret_key: str
+    public_base_url: str
+    storage_backend: str
+    s3_endpoint: str
+    s3_access_key: str
+    s3_secret_key: str
+    s3_bucket: str
+    s3_region: str
+    local_storage_dir: Path
+    ollama_url: str
+    vlm_enabled: bool
+    vlm_model: str
+    vlm_fallback_model: str
+    vlm_timeout: int
+    translate_models: tuple[str, ...]
+    ollama_keep_alive: str
+    kidney_model_path: Path
+    kidney_threshold: float
+    rs_auto_approve: bool
+    superadmin_email: str
+    superadmin_password: str
+    seed_demo: bool
+    demo_password: str
+    max_upload_mb: int
+    max_preview_slices: int
+    session_https_only: bool
+    session_hours: int
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings(
+        app_name=os.environ.get("APP_NAME", "ECO-RADIOLOGY"),
+        database_url=os.environ.get("DATABASE_URL", f"sqlite:///{BASE_DIR / 'eco_radiology.db'}"),
+        secret_key=os.environ.get("SECRET_KEY", "dev-secret-ganti-di-produksi"),
+        public_base_url=os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1:8096").rstrip("/"),
+        storage_backend=os.environ.get("STORAGE_BACKEND", "local"),
+        s3_endpoint=os.environ.get("S3_ENDPOINT", "http://minio:9000"),
+        s3_access_key=os.environ.get("S3_ACCESS_KEY", ""),
+        s3_secret_key=os.environ.get("S3_SECRET_KEY", ""),
+        s3_bucket=os.environ.get("S3_BUCKET", "eco-radiology"),
+        s3_region=os.environ.get("S3_REGION", "us-east-1"),
+        local_storage_dir=Path(os.environ.get("LOCAL_STORAGE_DIR", str(BASE_DIR / "storage"))),
+        ollama_url=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11436").rstrip("/"),
+        vlm_enabled=_bool("VLM_ENABLED", True),
+        vlm_model=os.environ.get("VLM_MODEL", "medgemma1.5:4b"),
+        vlm_fallback_model=os.environ.get("VLM_FALLBACK_MODEL", "medgemma:4b"),
+        vlm_timeout=int(os.environ.get("VLM_TIMEOUT", "300")),
+        translate_models=tuple(m.strip() for m in os.environ.get("TRANSLATE_MODELS", "gemma4:latest,qwen2.5:7b-instruct").split(",") if m.strip()),
+        ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
+        kidney_model_path=Path(os.environ.get("KIDNEY_MODEL_PATH", str(BASE_DIR / "models" / "kidney_stone_cae_seed46.pt"))),
+        kidney_threshold=float(os.environ.get("KIDNEY_THRESHOLD", "0.5")),
+        rs_auto_approve=_bool("RS_AUTO_APPROVE", True),
+        superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
+        superadmin_password=os.environ.get("SUPERADMIN_PASSWORD", ""),
+        seed_demo=_bool("SEED_DEMO", False),
+        demo_password=os.environ.get("DEMO_PASSWORD", ""),
+        max_upload_mb=int(os.environ.get("MAX_UPLOAD_MB", "2048")),
+        max_preview_slices=int(os.environ.get("MAX_PREVIEW_SLICES", "600")),
+        session_https_only=_bool("SESSION_HTTPS_ONLY", False),
+        session_hours=int(os.environ.get("SESSION_HOURS", "12")),
+    )

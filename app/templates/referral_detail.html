@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Rujukan {{ referral.code }}{% endblock %}
+{% block content %}
+{% set r = referral %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('send') }}</span>
+  <div><h1>Rujukan <span class="mono">{{ r.code }}</span></h1>
+    <p>{{ r.from_hospital.name }} → {{ r.to_hospital.name }} · {{ badge(labels.REFERRAL_STATUS[r.status]) }} {{ badge(labels.URGENCY[r.urgency]) }}</p></div>
+  <div class="actions">
+    <a class="btn outline" href="/rujukan/{{ r.id }}/surat" target="_blank">{{ icon('printer') }} Surat Rujukan</a>
+    <a class="btn" href="/pasien?id={{ r.patient.id }}&tab=riwayat">{{ icon('user') }} Rekam Pasien</a>
+  </div>
+</div>
+<div class="grid grid-dash">
+  <div class="stack">
+    <section class="card">
+      <div class="section-title">{{ icon('user') }} Pasien</div>
+      <dl class="kv">
+        <dt>Nama</dt><dd>{{ r.patient.name }}</dd><dt>ID Pasien</dt><dd>{{ r.patient.patient_no }}</dd>
+        <dt>Tanggal lahir</dt><dd>{{ r.patient.birth_date|tgl_panjang }}</dd><dt>Jenis kelamin</dt><dd>{{ 'Laki-laki' if r.patient.sex == 'L' else 'Perempuan' }}</dd>
+      </dl>
+      <div class="section-title mt-2">{{ icon('clipboard-list') }} Alasan &amp; ringkasan klinis</div>
+      <p><strong>Alasan:</strong> {{ r.reason }}</p>
+      {% if r.clinical_summary %}<div class="report-text">{{ r.clinical_summary }}</div>{% endif %}
+      <p class="small muted mt-1">Dibuat oleh {{ r.created_by.name }} · {{ r.created_at|tgl(true) }}</p>
+    </section>
+    <section class="card">
+      <div class="section-title">{{ icon('scan') }} Citra &amp; Diagnosa</div>
+      <div class="grid grid-2">
+      {% for s in studies %}
+        <a class="news-card" href="/diagnosa/{{ s.id }}">
+          <div class="cover" style="background-color:#000;{% if s.num_slices %}background-image:url('/pemeriksaan/{{ s.id }}/thumb.jpg'){% endif %}"><span class="tag">{{ s.modality }}</span></div>
+          <div class="body"><strong>{{ m.study_name(s) }}</strong><span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
+            {% set ai = s.ai_results|selectattr('status', 'equalto', 'selesai')|list %}
+            {% if s.diagnoses %}<span class="small"><strong>Dokter:</strong> {{ s.diagnoses[0].impression|truncate(100) }}</span>{% endif %}
+            {% if ai %}<span class="small"><strong>AI:</strong> {{ ai[0].label|truncate(100) }}</span>{% endif %}
+            {{ m.study_status(s) }}
+          </div>
+        </a>
+      {% else %}<p class="muted">Tidak ada pemeriksaan terlampir.</p>{% endfor %}
+      </div>
+    </section>
+  </div>
+  <aside class="stack">
+    <section class="card tint">
+      <div class="section-title">{{ icon('activity') }} Status</div>
+      <ul class="timeline">
+        <li><strong>Dikirim</strong><br><span class="small muted">{{ r.created_at|tgl(true) }}</span></li>
+        {% if r.responded_at %}<li><strong>{{ labels.REFERRAL_STATUS[r.status][0] }}</strong> oleh {{ r.responded_by.name }}<br><span class="small muted">{{ r.responded_at|tgl(true) }}</span>
+          {% if r.response_note %}<div class="small">{{ r.response_note }}</div>{% endif %}</li>{% endif %}
+      </ul>
+      {% if incoming and r.status in ('dikirim', 'diterima') %}
+      <form method="post" action="/rujukan/{{ r.id }}/tanggapi" class="mt-2">
+        {{ m.hidden_csrf() }}
+        <div class="field"><label>Catatan</label><textarea name="note" rows="2" style="min-height:70px" placeholder="mis. Pasien diterima di Poli Urologi"></textarea></div>
+        <div class="row wrap">
+          {% if r.status == 'dikirim' %}
+          <button class="btn" name="action" value="diterima">{{ icon('circle-check') }} Terima</button>
+          <button class="btn danger" name="action" value="ditolak" data-confirm="Tolak rujukan ini?">{{ icon('circle-x') }} Tolak</button>
+          {% else %}
+          <button class="btn" name="action" value="selesai">{{ icon('badge-check') }} Tandai Selesai</button>
+          {% endif %}
+        </div>
+      </form>
+      {% endif %}
+    </section>
+    <section class="card">
+      <div class="section-title">{{ icon('building-2') }} Kontak RS {{ 'asal' if incoming else 'tujuan' }}</div>
+      {% set h = r.from_hospital if incoming else r.to_hospital %}
+      <strong>{{ h.name }}</strong>
+      <div class="small muted">{{ h.address }}{% if h.city %}, {{ h.city }}{% endif %}</div>
+      {% if h.phone %}<div class="small mt-1">{{ icon('phone') }} {{ h.phone }}</div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

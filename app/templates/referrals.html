@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Rujukan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('send') }}</span>
+  <div><h1>Rujukan</h1><p>Rujukan pasien antar rumah sakit beserta citra CT/MRI dan diagnosanya</p></div>
+  <div class="actions"><a class="btn outline" href="/pindai">{{ icon('scan-line') }} Pindai QR Pasien</a></div>
+</div>
+<nav class="tabs">
+  <a href="/rujukan?tab=masuk" class="{{ 'active' if tab == 'masuk' }}">{{ icon('download') }} Rujukan Masuk {% if counts.masuk %}<span class="badge badge-danger">{{ counts.masuk }} baru</span>{% endif %}</a>
+  <a href="/rujukan?tab=keluar" class="{{ 'active' if tab == 'keluar' }}">{{ icon('send') }} Rujukan Keluar</a>
+</nav>
+<section class="card">
+  <div class="chips">
+    <a class="chip {{ 'active' if not status }}" href="/rujukan?tab={{ tab }}">Semua</a>
+    {% for k, v in labels.REFERRAL_STATUS.items() %}<a class="chip {{ 'active' if status == k }}" href="/rujukan?tab={{ tab }}&status={{ k }}">{{ v[0] }}</a>{% endfor %}
+  </div>
+  <div class="table-wrap"><table class="tbl">
+    <thead><tr><th>Kode</th><th>Pasien</th><th>{{ 'Dari' if tab == 'masuk' else 'Tujuan' }}</th><th>Urgensi</th><th>Tanggal</th><th>Status</th><th class="center">Aksi</th></tr></thead>
+    <tbody>
+    {% for r in referrals %}
+      <tr>
+        <td class="mono bold">{{ r.code }}</td>
+        <td>{{ r.patient.name }}<div class="tiny muted">{{ r.patient.patient_no }}</div></td>
+        <td>{{ r.from_hospital.name if tab == 'masuk' else r.to_hospital.name }}</td>
+        <td>{{ badge(labels.URGENCY[r.urgency]) }}</td>
+        <td class="nowrap">{{ r.created_at|tgl(true) }}</td>
+        <td>{{ badge(labels.REFERRAL_STATUS[r.status]) }}</td>
+        <td class="center"><a class="eye" href="/rujukan/{{ r.id }}">{{ icon('eye') }}</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="center muted">Belum ada rujukan {{ tab }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}
