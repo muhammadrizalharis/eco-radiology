@@ -1,4 +1,4 @@
-"""Model AI spesialis ECO-RADIOLOGY (hasil notebook paper 09): prediksi per slice, Grad-CAM, kotak & lokasi deteksi."""
+"""Model AI spesialis ECO-RADIOLOGY (hasil notebook paper 09): prediksi per slice, Grad-CAM, kotak & area sorotan model."""
 from __future__ import annotations
 
 import json
@@ -126,7 +126,10 @@ def heat_box(cam: np.ndarray, threshold: float = 0.8) -> dict | None:
 
 
 def describe_location(task: str, box: dict | None) -> str:
-    """Lokasi pada potongan aksial (konvensi radiologis: sisi kiri gambar = sisi kanan pasien; atas = anterior)."""
+    """Area sorotan Grad-CAM pada potongan aksial (konvensi radiologis: sisi kiri gambar = sisi kanan pasien; atas = anterior).
+
+    Bukan lokasi lesi: pada uji masker tumor (notebook paper 08) puncak Grad-CAM berada di dalam lesi paling banyak pada 37,4% slice.
+    """
     if not box:
         return "-"
     cx, cy = box["cx"], box["cy"]

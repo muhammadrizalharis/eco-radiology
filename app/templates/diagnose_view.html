@@ -178,7 +178,7 @@
           <dt>Tingkat Keyakinan</dt><dd>{{ '%.1f'|format((primary.confidence or 0) * 100) }}%</dd>
           {% set cm = kd.get('class_metrics', {}) %}
           {% if cm and cm.get('sensitivity') is not none %}<dt>Akurasi penyakit ini</dt><dd>sensitivitas {{ '%.1f'|format(cm.sensitivity * 100) }}% · presisi {{ '%.1f'|format(cm.precision * 100) }}%{% if cm.get('support') %} <span class="tiny muted">(n uji {{ cm.support }})</span>{% endif %}</dd>{% endif %}
-          <dt>Lokasi Deteksi</dt><dd>{{ kd.get('location', '-') }}</dd>
+          <dt title="Heatmap dan kotak menandai area citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.">Area Sorotan AI</dt><dd>{{ kd.get('location', '-') }}</dd>
           <dt>Slice terkuat</dt><dd><a href="#" data-goto="{{ kd.get('slice', 0) }}">#{{ kd.get('slice', 0) + 1 }}</a> dari {{ study.num_slices }}{% if kd.get('slices_analyzed', 0) > 1 %} · {{ kd.get('slices_abnormal') }} slice abnormal{% endif %}</dd>
         </dl>
         <div class="prob-list mt-1">
@@ -196,6 +196,7 @@
         <img src="/pemeriksaan/{{ study.id }}/heatmap/{{ primary.id }}.png" alt="Heatmap Grad-CAM" data-lightbox>
         <div class="scale"><span>Tinggi</span><span class="bar"></span><span>Rendah</span></div>
       </div>
+      <p class="tiny muted">Heatmap dan kotak menandai area citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>
       {% endif %}
       {% set mt = kd.get('metrics', {}) %}{% set st = kd.get('system_metrics', {}) %}
       <p class="tiny muted mt-1">{{ kd.get('model') }}{% if kd.get('system') %} ({{ kd.system }}){% endif %} · dilatih pada {{ kd.get('dataset') }}
@@ -206,12 +207,14 @@
       {% if primary.error %}<p class="small muted">{{ primary.error }}</p>{% endif %}
     {% endif %}
 
+    {% set note = labels.consistency_note(specs) %}
+    {% if note %}<div class="draft-note mt-2">{{ icon('triangle-alert') }}<span>{{ note }}</span></div>{% endif %}
     {% for r in specs if r != primary %}
     <div class="other-result mt-2">
       <div class="row between"><strong class="small">{{ r.details.get('title', r.engine.split(':')[1]) }}</strong>{{ badge(labels.AI_STATUS.get(r.status)) }}</div>
       {% if r.status == 'selesai' %}
         <div class="row" style="gap:.6rem;margin-top:.35rem"><span class="small">{{ r.details.get('display') }}</span><span class="conf {{ 'mid' if r.confidence < 0.9 else '' }} {{ 'low' if r.confidence < 0.7 else '' }}">{{ '%.1f'|format(r.confidence * 100) }}%</span></div>
-        <div class="tiny muted">{{ r.details.get('model') }}{% if r.details.get('location') and r.details.get('location') != '-' %} · {{ r.details.location }}{% endif %}</div>
+        <div class="tiny muted">{{ r.details.get('model') }}{% if r.details.get('location') and r.details.get('location') != '-' %} · area sorotan: {{ r.details.location }}{% endif %}</div>
       {% elif r.status in ('antri', 'proses') %}<div class="row small mt-1"><span class="spinner"></span> Menganalisis…</div>
       {% elif r.error %}<p class="tiny muted">{{ r.error }}</p>{% endif %}
     </div>

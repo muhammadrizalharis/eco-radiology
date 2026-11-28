@@ -51,7 +51,7 @@
   {% set d = r.details %}
   <div class="box ai">
     {% set dz = d.get('disease', {}) %}
-    <b>{{ d.get('title') }}:</b> {{ d.get('display') }}{% if dz.get('icd10') and not d.get('normal') %} (saran ICD-10 {{ dz.icd10 }}){% endif %} — keyakinan {{ '%.1f'|format(r.confidence * 100) }}%{% if d.get('location') and d.get('location') != '-' %}; lokasi: {{ d.location }}{% endif %}<br>
+    <b>{{ d.get('title') }}:</b> {{ d.get('display') }}{% if dz.get('icd10') and not d.get('normal') %} (saran ICD-10 {{ dz.icd10 }}){% endif %} — keyakinan {{ '%.1f'|format(r.confidence * 100) }}%{% if d.get('location') and d.get('location') != '-' %}; area sorotan model: {{ d.location }}{% endif %}<br>
     {% if dz.get('about') and not d.get('normal') %}<span style="font-size:12px">{{ dz.about }} <i>{{ dz.advice }}</i></span><br>{% endif %}
     {% set mt = d.get('metrics', {}) %}{% set st = d.get('system_metrics', {}) %}
     <span style="font-size:11px;color:#6b818b">{{ d.get('model') }}{% if d.get('system') %} ({{ d.system }}){% endif %}, dilatih pada {{ d.get('dataset') }}
@@ -59,6 +59,9 @@
       {%- elif mt %}; kinerja test 3 seed: akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}.</span>
   </div>
   {% endfor %}
+  {% set note = labels.consistency_note(specs) %}
+  {% if note %}<div class="box ai"><b>Perhatian:</b> {{ note }}</div>{% endif %}
+  {% if primary and primary.heatmap_key %}<p style="font-size:11px;color:#6b818b">Heatmap dan area sorotan menandai bagian citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>{% endif %}
   {% if general and general.status == 'selesai' %}
   <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ general.summary }}</div></div>
   {% endif %}

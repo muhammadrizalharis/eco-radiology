@@ -9,7 +9,7 @@ Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnos
 | Menu | Fungsi |
 |---|---|
 | **Dashboard** | Statistik pasien, RS, analisis AI, CT/MRI (+ tren 30 hari), grafik CT vs MRI 7/30/90 hari, citra terbaru, analisis AI terbaru, berita |
-| **Diagnosa with AI** | Unggah CT/MRI (DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF) atau ambil foto kamera → analisis AI realtime → viewer slice (zoom/pan, kecerahan/kontras, invert, heatmap, kotak deteksi) → diagnosa dokter → laporan cetak/PDF |
+| **Diagnosa with AI** | Unggah CT/MRI (DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF) atau ambil foto kamera → analisis AI realtime → viewer slice (zoom/pan, kecerahan/kontras, invert, heatmap dan kotak area sorotan model) → diagnosa dokter → laporan cetak/PDF |
 | **Daftar Pasien** | Filter RS/modalitas/tanggal, profil, riwayat pemeriksaan, hasil CT/MRI, QR Code + kartu pasien (QR + barcode Code128) |
 | **Rujukan** | Rujukan masuk/keluar, urgensi, terima/tolak/selesai, surat rujukan cetak ber-QR. RS tujuan otomatis mendapat akses |
 | **Pindai QR Pasien** | Kamera (HTTPS), foto barcode, scanner barcode USB, atau ketik kode `ECO-XXXX-XXXX` → akses rekam pencitraan |
@@ -21,11 +21,31 @@ Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnos
 
 ## AI
 
-1. **AI Batu Ginjal**: CNN Autoencoder EfficientNet-B3 dari riset KK Desi Anggreani (varian `C_full`, seed 46, split grouped bebas duplikat). Hasil uji: akurasi 98,8%, AUC 0,999, sensitivitas 97,8%, spesifisitas 99,6%.
-   - Berjalan otomatis untuk **CT region ginjal/abdomen**: prediksi per slice, Grad-CAM, kotak lokasi, dan sisi ginjal (konvensi radiologis).
+1. **Model spesialis** (menyebut penyakit spesifik). Bobot dan metriknya berasal dari notebook paper `09_ekspor_model_ke_web.ipynb`.
+   - Arsitektur dan konfigurasi tiap pemeriksaan dipilih **hanya dengan data validasi**, lalu diuji satu kali pada data test.
+   - Split dibuat per grup: duplikat identik, citra nyaris identik, dan pasien yang sama tidak pernah terbagi antara data latih dan data uji.
+
+   | Pemeriksaan | Penyakit yang dikenali (saran ICD-10) | Konfigurasi terpasang | Akurasi uji per citra | Akurasi uji per pemeriksaan |
+   |---|---|---|---|---|
+   | CT kepala | Stroke hemoragik (I62.9), stroke iskemik (I63.9) | ConvNeXt-Tiny × 3 seed + CNN Autoencoder × 3 seed | 96,3% | 97,5% |
+   | MRI kepala | Glioma (C71.9), meningioma (D32.0), tumor hipofisis (D35.2) | ConvNeXt-Tiny × 3 seed + ViT-S/16 × 3 seed + TTA | 98,8% | 99,0% |
+   | CT thorax | Kanker paru: adenokarsinoma, karsinoma sel besar, karsinoma sel skuamosa (C34.9) | ViT-S/16 | 98,1% | 97,5% |
+   | CT thorax | Pneumonia COVID-19 (U07.1) | ViT-S/16 | 87,0% | 87,0% |
+   | CT ginjal/abdomen | Kista (N28.1), batu (N20.0), tumor/massa ginjal (D41.0) | ConvNeXt-Tiny + TTA | 93,1% | 97,4% |
+   | CT ginjal/abdomen | Batu ginjal (N20.0) | ConvNeXt-Tiny | 98,6% | 98,5% |
+
+   - Cakupannya **12 penyakit**, sama persis dengan paper.
+   - Tiap hasil menampilkan nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur untuk penyakit itu, skor per slice, dan heatmap Grad-CAM.
+   - Keterbatasan yang terukur ditampilkan apa adanya:
+     - Sensitivitas di bawah 90% untuk tumor ginjal (67,1%), pneumonia COVID-19 (72,7%), dan stroke iskemik (85,9%).
+     - Model ginjal tidak konsisten pada citra dari dataset lain (akurasi 42,6% dan 49,4% pada uji lintas-dataset). Karena itu web memberi peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
+     - Heatmap dan kotak hanya menandai **area sorotan model**, bukan lokasi lesi. Pada uji masker tumor, puncak Grad-CAM berada di dalam lesi paling banyak pada 37,4% slice.
+   - Pemeriksaan di luar enam jenis di atas tetap bisa diunggah dan dirujuk, tetapi hanya mendapat draf AI umum berlabel "belum divalidasi".
+   - Foto HP dari layar CT: orientasi EXIF dikoreksi dan area pemindaian dipotong otomatis sebelum dianalisis.
 2. **AI Radiologi Umum**: **MedGemma 1.5** (via Ollama) untuk **semua CT/MRI**.
    - Menulis draf TEMUAN/KESAN/REKOMENDASI, lalu diterjemahkan ke Bahasa Indonesia oleh **Gemma 4** (cadangan: Qwen 2.5) dengan glosarium radiologi.
    - Jika output rusak, sistem beralih ke `medgemma:4b`.
+   - Hanya menulis draf narasi. Label penyakit selalu berasal dari model spesialis, karena MedGemma tanpa pelatihan khusus hanya mencapai akurasi 25,0–56,5% pada uji paper.
 
 > Semua hasil AI berstatus **draf**. Diagnosa final hanya dapat ditetapkan oleh akun **dokter**.
 
@@ -34,7 +54,7 @@ Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnos
 ```
 Browser/PWA ──► app (FastAPI + Jinja2, :8096) ──► PostgreSQL (127.0.0.1:55446)
                      │                         └► MinIO S3 / cloud storage (127.0.0.1:59096)
-                     └─ antrean job ──► worker (konversi DICOM/NIfTI + AI ginjal CPU)
+                     └─ antrean job ──► worker (konversi DICOM/NIfTI + model spesialis, CPU)
                                            └► Ollama ollama-gpu1 (127.0.0.1:11436): MedGemma + Gemma 4
 ```
 
@@ -51,7 +71,7 @@ Browser/PWA ──► app (FastAPI + Jinja2, :8096) ──► PostgreSQL (127.0.
 ```bash
 # buat file .env (tidak disimpan di repo); daftar variabel ada di app/config.py
 docker compose up -d --build
-curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":true,"ai_ginjal":true}
+curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":true,"ai_spesialis":["brain_tumor_mri","covid_ct",...]}
 ```
 
 - Buka `http://<IP-SERVER>:8096`.
@@ -72,7 +92,7 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - Admin RS dan Super Admin (Mode RS) dapat **mengakhiri sesi** pengguna di Pengaturan → Pengguna. Sesi juga berakhir saat akun dinonaktifkan atau sandinya direset.
 - Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
 - `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
-- Bobot model ginjal ada di `models/kidney_stone_cae_seed46.pt`. Untuk membuat ulang dari folder riset, jalankan `scripts/export_kidney_model.py`.
+- Bobot model spesialis (17 berkas `.pt` + `registry.json`, sekitar 700 MB) dibuat oleh notebook paper `09_ekspor_model_ke_web.ipynb` dan harus ada di `models/specialist/` sebelum `docker compose up -d --build`. Tanpa bobot, web tetap berjalan dengan AI umum saja.
 
 Perintah operasional:
 
@@ -92,7 +112,7 @@ python3.11 -m venv .venv
 ```
 
 Tes mencakup:
-- konversi DICOM/NIfTI/ZIP/gambar dan model ginjal;
+- konversi DICOM/NIfTI/ZIP/gambar, model spesialis, foto layar HP, dan peringatan ketidaksepakatan model ginjal;
 - alur lengkap: daftar RS → pasien → unggah → AI → diagnosa dokter → scan barcode RS lain → rujukan → portal pasien;
 - penolakan akses, CSRF, dan modul berita.
 

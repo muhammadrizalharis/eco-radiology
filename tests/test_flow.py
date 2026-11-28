@@ -79,7 +79,7 @@ def test_full_referral_flow(make_client):
     assert results["medgemma"].status == "selesai"
 
     page = rs_a.get(f"/diagnosa/{study_id}")
-    assert page.status_code == 200 and "Detail Hasil" in page.text and "Lokasi Deteksi" in page.text and "Deteksi Batu Ginjal (CT)" in page.text
+    assert page.status_code == 200 and "Detail Hasil" in page.text and "Area Sorotan AI" in page.text and "bukan lokasi lesi yang tervalidasi" in page.text and "Deteksi Batu Ginjal (CT)" in page.text
     assert "ICD-10 N20.0" in page.text if spec.details["class"] == "Stone" else "Tidak tampak batu ginjal" in page.text
     assert "kinerja uji independen: akurasi 93.0% per citra · 97.0% per pemeriksaan" in page.text and "sensitivitas 90.0%" in page.text
     assert "Batu Ginjal (Nefrolitiasis) <i>N20.0</i>" in rs_a.get("/diagnosa").text

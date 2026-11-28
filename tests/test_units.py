@@ -189,3 +189,20 @@ def test_screen_photo_detection_crop_and_exif(tmp_path):
     Image.fromarray(photo).save(tmp_path / "layar.jpg", quality=95)
     result = convert_files([tmp_path / "layar.jpg"], "CT", "ginjal", tmp_path)
     assert result.meta.get("photo_cropped") == 1 and len(result.slices) == 1
+
+
+def test_kidney_models_disagreement_note():
+    from types import SimpleNamespace as NS
+
+    from app import labels
+
+    def res(task, cls, status="selesai"):
+        return NS(engine=f"spec:{task}", status=status, details={"class": cls, "title": task, "display": cls})
+
+    assert labels.consistency_note([res("kidney_ct4", "Stone"), res("kidney_stone_ct", "Stone")]) is None
+    assert labels.consistency_note([res("kidney_ct4", "Cyst"), res("kidney_stone_ct", "Non-Stone")]) is None
+    note = labels.consistency_note([res("kidney_ct4", "Normal"), res("kidney_stone_ct", "Stone")])
+    assert note and "berbeda" in note and "ditelaah dokter" in note
+    assert labels.consistency_note([res("kidney_ct4", "Stone"), res("kidney_stone_ct", "Non-Stone")])
+    assert labels.consistency_note([res("kidney_ct4", "Stone"), res("kidney_stone_ct", "Non-Stone", status="proses")]) is None
+    assert labels.consistency_note([res("stroke_ct", "Normal")]) is None
