@@ -101,13 +101,13 @@ def disease(cls: str) -> dict:
 def consistency_note(results) -> str | None:
     """Peringatan bila dua model ginjal menjawab berbeda untuk batu ginjal.
 
-    Pada uji lintas-dataset (notebook paper 06) model ginjal tidak konsisten pada citra dari sumber lain, sehingga ketidaksepakatan harus terlihat oleh dokter.
+    Pada uji lintas-dataset (notebook paper 06) akurasi model ginjal turun pada citra dari sumber lain, sehingga ketidaksepakatan harus terlihat oleh dokter.
     """
     done = {r.engine.split(":", 1)[-1]: r.details for r in results if r.status == "selesai" and r.details}
     a, b = done.get("kidney_ct4"), done.get("kidney_stone_ct")
     if a and b and (a.get("class") == "Stone") != (b.get("class") == "Stone"):
         return (f"Dua model ginjal memberi jawaban berbeda tentang batu ginjal ({a.get('title')}: {a.get('display')}; {b.get('title')}: {b.get('display')}). "
-                "Pada pengujian, kedua model tidak konsisten pada citra dari sumber lain; hasil ini wajib ditelaah dokter.")
+                "Pada pengujian, akurasi model ginjal turun pada citra dari sumber lain; hasil ini wajib ditelaah dokter.")
     return None
 
 

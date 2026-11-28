@@ -38,7 +38,7 @@ Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnos
    - Tiap hasil menampilkan nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur untuk penyakit itu, skor per slice, dan heatmap Grad-CAM.
    - Keterbatasan yang terukur ditampilkan apa adanya:
      - Sensitivitas di bawah 90% untuk tumor ginjal (67,1%), pneumonia COVID-19 (72,7%), dan stroke iskemik (85,9%).
-     - Model ginjal tidak konsisten pada citra dari dataset lain (akurasi 42,6% dan 49,4% pada uji lintas-dataset). Karena itu web memberi peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
+     - Akurasi model ginjal turun pada citra dari dataset lain: 77,2% dan 64,7% pada uji lintas-dataset, dibanding 98,7% dan 95,2% pada data uji internal. Karena itu web memberi peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
      - Heatmap dan kotak hanya menandai **area sorotan model**, bukan lokasi lesi. Pada uji masker tumor, puncak Grad-CAM berada di dalam lesi paling banyak pada 37,4% slice.
    - Pemeriksaan di luar enam jenis di atas tetap bisa diunggah dan dirujuk, tetapi hanya mendapat draf AI umum berlabel "belum divalidasi".
    - Foto HP dari layar CT: orientasi EXIF dikoreksi dan area pemindaian dipotong otomatis sebelum dianalisis.
