@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..deps import client_ip, current_user, flash, redirect, render
+from ..deps import WITA, client_ip, current_user, end_session, flash, redirect, render, require_user, session_active_elsewhere, start_session
 from ..labels import HOSPITAL_KINDS
 from ..models import Hospital, User
 from ..security import hash_password, login_limiter, password_problem, verify_csrf, verify_password
@@ -44,18 +44,23 @@ def _login_page(request: Request, admin: bool, status_code: int = 200, **context
                   status_code=status_code, **context)
 
 
+ENDED_INFO = "Sesi Anda berakhir karena akun ini dibuka di perangkat lain atau diakhiri oleh admin."
+
+
 @router.get(LOGIN_PATH)
-def login_page(request: Request, next: str = "", user=Depends(current_user)):
+def login_page(request: Request, next: str = "", sesi: str = "", user=Depends(current_user)):
     if user:
         return redirect(_safe_next(next))
-    return _login_page(request, False, next=next)
+    ended = request.session.pop("ended", None) or sesi == "berakhir"
+    return _login_page(request, False, next=next, info=ENDED_INFO if ended else None)
 
 
 @router.get(ADMIN_LOGIN_PATH, include_in_schema=False)
-def admin_login_page(request: Request, next: str = "", user=Depends(current_user)):
+def admin_login_page(request: Request, next: str = "", sesi: str = "", user=Depends(current_user)):
     if user and user.role == "superadmin":
         return redirect(_safe_next(next))
-    return _login_page(request, True, next=next)
+    ended = request.session.pop("ended", None) or sesi == "berakhir"
+    return _login_page(request, True, next=next, info=ENDED_INFO if ended else None)
 
 
 @router.post(LOGIN_PATH, dependencies=[Depends(verify_csrf)])
@@ -85,9 +90,17 @@ def _do_login(request: Request, db: Session, email: str, password: str, next: st
                            error="Rumah sakit Anda masih menunggu verifikasi admin ECO-RADIOLOGY.")
     if user.hospital and user.hospital.status == "suspended":
         return _login_page(request, admin, next=next, email=email, status_code=403, error="Akun rumah sakit dinonaktifkan.")
+    if session_active_elsewhere(user, request):
+        seen = user.session_seen_at if user.session_seen_at.tzinfo else user.session_seen_at.replace(tzinfo=timezone.utc)
+        audit(db, "login_ditolak_sesi_aktif", user, detail=f"aktif di {user.session_device}", ip=client_ip(request))
+        db.commit()
+        return _login_page(request, admin, next=next, email=email, status_code=409,
+                           error=(f"Akun ini sedang digunakan di perangkat lain ({user.session_device}, aktif terakhir "
+                                  f"{seen.astimezone(WITA):%H:%M} WITA). Keluar (logout) dulu dari perangkat tersebut. Jika perangkat itu "
+                                  f"tidak bisa diakses, sesi berakhir otomatis {get_settings().session_lock_minutes} menit setelah tidak ada "
+                                  "aktivitas, atau minta admin RS / Super Admin mengakhiri sesi."))
     login_limiter.reset(key)
-    request.session.clear()
-    request.session["uid"] = str(user.id)
+    start_session(request, user)
     user.last_login_at = datetime.now(timezone.utc)
     audit(db, "login", user, ip=client_ip(request))
     db.commit()
@@ -95,10 +108,20 @@ def _do_login(request: Request, db: Session, email: str, password: str, next: st
 
 
 @router.get("/keluar")
-def logout(request: Request, user=Depends(current_user)):
+def logout(request: Request, db: Session = Depends(get_db), user=Depends(current_user)):
     was_admin = bool(user and user.role == "superadmin")
+    if user is not None:
+        end_session(getattr(user, "real", user))  # akun langsung bebas dipakai di perangkat lain
+        audit(db, "logout", getattr(user, "real", user), ip=client_ip(request))
+        db.commit()
     request.session.clear()
     return redirect(ADMIN_LOGIN_PATH if was_admin else LOGIN_PATH)
+
+
+@router.get("/api/sesi")
+def session_heartbeat(user=Depends(require_user)):
+    """Dipanggil berkala oleh halaman yang terbuka: menjaga sesi tetap aktif dan mendeteksi bila sesi diambil alih."""
+    return {"ok": True}
 
 
 @router.get("/daftar")
@@ -153,8 +176,8 @@ def register(request: Request, db: Session = Depends(get_db),
     audit(db, "daftar_rs", admin, detail=f"{hospital.name} ({hospital.code})", ip=client_ip(request))
     db.commit()
     if hospital.status == "active":
-        request.session.clear()
-        request.session["uid"] = str(admin.id)
+        start_session(request, admin)
+        db.commit()
         flash(request, f"Selamat datang! {hospital.name} terdaftar dengan kode {hospital.code}.")
         return redirect("/dasbor")
     flash(request, "Pendaftaran terkirim. Akun aktif setelah diverifikasi admin ECO-RADIOLOGY.", "info")

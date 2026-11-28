@@ -46,6 +46,7 @@ class Settings:
     max_preview_slices: int
     session_https_only: bool
     session_hours: int
+    session_lock_minutes: int
 
 
 @lru_cache
@@ -80,4 +81,5 @@ def get_settings() -> Settings:
         max_preview_slices=int(os.environ.get("MAX_PREVIEW_SLICES", "600")),
         session_https_only=_bool("SESSION_HTTPS_ONLY", False),
         session_hours=int(os.environ.get("SESSION_HOURS", "12")),
+        session_lock_minutes=int(os.environ.get("SESSION_LOCK_MINUTES", "10")),
     )

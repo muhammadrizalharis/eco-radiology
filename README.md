@@ -65,6 +65,11 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - Super Admin hanya bisa masuk lewat **`/REDACTED`**; path ini bisa diubah dengan `ADMIN_LOGIN_PATH`.
   - Login di pintu yang salah ditolak dengan pesan umum yang sama, supaya alamat pintu admin tidak terungkap.
 - `PUBLIC_BASE_URL` dipakai untuk tautan QR kartu pasien dan pesan WhatsApp. Gunakan alamat HTTPS, karena pindai QR dengan kamera HP hanya berfungsi di HTTPS.
+- **Satu akun, satu perangkat** (berlaku untuk semua peran, termasuk Super Admin):
+  - Selama akun aktif di satu perangkat, login dari perangkat lain ditolak. Pesan penolakan menyebut jenis perangkat dan waktu aktif terakhir.
+  - Halaman yang terbuka mengirim sinyal aktif tiap 2 menit.
+  - Akun bebas lagi setelah logout, atau setelah `SESSION_LOCK_MINUTES` (default 10) menit tanpa aktivitas. Dalam kasus kedua, perangkat lama otomatis keluar.
+  - Admin RS dan Super Admin (Mode RS) dapat **mengakhiri sesi** pengguna di Pengaturan → Pengguna. Sesi juga berakhir saat akun dinonaktifkan atau sandinya direset.
 - Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
 - `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
 - Bobot model ginjal ada di `models/kidney_stone_cae_seed46.pt`. Untuk membuat ulang dari folder riset, jalankan `scripts/export_kidney_model.py`.

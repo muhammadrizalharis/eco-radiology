@@ -130,3 +130,18 @@ document.querySelectorAll("table.tbl").forEach((table) => {
     });
   });
 });
+
+// Satu akun satu perangkat: sinyal aktif berkala; bila sesi diambil alih / diakhiri admin, kembali ke halaman masuk.
+if (document.body.dataset.auth === "1") {
+  const ping = async () => {
+    try {
+      const res = await fetch("/api/sesi", { credentials: "same-origin", headers: { Accept: "application/json" }, cache: "no-store" });
+      if (res.status === 401) {
+        const info = await res.json().catch(() => ({}));
+        window.location.href = "/welcome?next=" + encodeURIComponent(location.pathname + location.search) + (info.ended_elsewhere ? "&sesi=berakhir" : "");
+      }
+    } catch (_) { /* jaringan putus: coba lagi pada interval berikutnya */ }
+  };
+  setInterval(ping, 120000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ping(); });
+}

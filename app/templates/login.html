@@ -9,6 +9,7 @@
   <h2>Selamat Datang</h2>
   <p class="muted">Masuk dengan akun rumah sakit Anda (admin RS, dokter, atau petugas radiologi).</p>
   {% endif %}
+  {% if info %}<div class="alert alert-info">{{ icon('info') }}<span>{{ info }}</span></div>{% endif %}
   {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
   <form method="post" action="{{ action }}">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">

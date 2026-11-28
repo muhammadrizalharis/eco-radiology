@@ -46,12 +46,17 @@
   <section class="card">
     <div class="section-title">{{ icon('users') }} Pengguna {{ user.hospital.name }}</div>
     <div class="table-wrap"><table class="tbl">
-      <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+      <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th>Sesi</th><th>Aksi</th></tr></thead>
       <tbody>
       {% for u in users %}
       <tr>
         <td>{{ u.name }}</td><td class="small">{{ u.email }}</td><td>{{ labels.ROLES[u.role] }}</td>
         <td>{{ badge(('Aktif', 'ok') if u.is_active else ('Nonaktif', 'muted')) }}</td>
+        <td class="small">{% if u.id == user.id %}<span class="muted">perangkat ini</span>
+          {% elif sessions.get(u.id) %}<span class="badge badge-info">Sedang dipakai</span><div class="tiny muted">{{ sessions[u.id] }}</div>
+            <form method="post" action="/pengaturan/pengguna/{{ u.id }}/akhiri-sesi" class="mt-1" data-confirm="Akhiri sesi {{ u.name }}? Pengguna akan keluar dari perangkatnya.">
+              <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm ghost">{{ icon('log-out') }} Akhiri sesi</button></form>
+          {% else %}<span class="muted">—</span>{% endif %}</td>
         <td>
           {% if u.id != user.id %}
           <div class="row" style="gap:.4rem">

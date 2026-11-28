@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import client_ip, flash, redirect, render, require_user
+from ..deps import WITA, client_ip, end_session, flash, redirect, render, require_user, session_active_elsewhere
 from ..labels import HOSPITAL_KINDS, ROLES
 from ..models import User
 from ..security import hash_password, password_problem, verify_csrf, verify_password
@@ -30,8 +31,13 @@ def settings_page(request: Request, tab: str = "akun", db: Session = Depends(get
         users = db.scalars(select(User).where(User.hospital_id == user.hospital_id).order_by(User.role, User.name)).all()
     if tab not in {"akun", "rs", "pengguna"} or (tab != "akun" and not (user.can("admin") and user.hospital_id)):
         tab = "akun"
+    sessions = {}
+    for u in users:
+        if session_active_elsewhere(u, request):
+            seen = u.session_seen_at if u.session_seen_at.tzinfo else u.session_seen_at.replace(tzinfo=timezone.utc)
+            sessions[u.id] = f"{u.session_device} · {seen.astimezone(WITA):%H:%M}"
     return render(request, "settings.html", db=db, user=user, tab=tab, users=users, kinds=HOSPITAL_KINDS,
-                  staff_roles={k: ROLES[k] for k in STAFF_ROLES})
+                  staff_roles={k: ROLES[k] for k in STAFF_ROLES}, sessions=sessions)
 
 
 @router.post("/pengaturan/akun", dependencies=[Depends(verify_csrf)])
@@ -113,6 +119,8 @@ def toggle_user(user_id: uuid.UUID, request: Request, db: Session = Depends(get_
     if target.id == user.id:
         raise HTTPException(400, "Anda tidak dapat menonaktifkan akun sendiri.")
     target.is_active = not target.is_active
+    if not target.is_active:
+        end_session(target)
     audit(db, "status_pengguna", user, detail=f"{target.email} aktif={target.is_active}", ip=client_ip(request))
     db.commit()
     flash(request, f"{target.name} {'diaktifkan' if target.is_active else 'dinonaktifkan'}.")
@@ -129,7 +137,20 @@ def reset_password(user_id: uuid.UUID, request: Request, password: str = Form(..
         flash(request, problem, "danger")
         return redirect("/pengaturan?tab=pengguna")
     target.password_hash = hash_password(password)
+    end_session(target)
     audit(db, "reset_sandi", user, detail=target.email, ip=client_ip(request))
     db.commit()
     flash(request, f"Kata sandi {target.name} direset.")
+    return redirect("/pengaturan?tab=pengguna")
+
+
+@router.post("/pengaturan/pengguna/{user_id}/akhiri-sesi", dependencies=[Depends(verify_csrf)])
+def force_logout(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Mengakhiri sesi aktif pengguna (mis. perangkat hilang) agar akun dapat dibuka di perangkat lain."""
+    _require_admin(user)
+    target = _staff(db, user, user_id)
+    end_session(target)
+    audit(db, "akhiri_sesi", user, detail=target.email, ip=client_ip(request))
+    db.commit()
+    flash(request, f"Sesi {target.name} diakhiri. Akun dapat dibuka di perangkat lain.")
     return redirect("/pengaturan?tab=pengguna")

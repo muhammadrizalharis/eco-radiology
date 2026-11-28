@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import re
+import secrets
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -90,7 +92,7 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
-templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="8")
+templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="9")
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)), wa_number=wa_number)
 
 
@@ -135,9 +137,47 @@ def acting_hospital(request: Request, db: Session) -> Hospital | None:
     return hospital
 
 
+# ---- Satu akun satu perangkat ----
+SEEN_WRITE_SECONDS = 60  # aktivitas terakhir ditulis paling sering sekali per menit
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
+
+
+def device_summary(request: Request) -> str:
+    ua = request.headers.get("user-agent", "")
+    os_name = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"),
+                                   ("Mac OS", "macOS"), ("CrOS", "ChromeOS"), ("Linux", "Linux")) if k in ua), "perangkat lain")
+    browser = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox/", "Firefox"),
+                                   ("Chrome/", "Chrome"), ("Safari/", "Safari")) if re.search(re.escape(k), ua)), "browser")
+    return f"{browser} di {os_name}"
+
+
+def session_active_elsewhere(user: User, request: Request) -> bool:
+    """True bila akun masih aktif di perangkat lain (token berbeda dan aktivitas terakhir dalam jendela kunci)."""
+    seen = _aware(user.session_seen_at)
+    if not user.session_token or seen is None or request.session.get("sid") == user.session_token:
+        return False
+    return datetime.now(timezone.utc) - seen < timedelta(minutes=get_settings().session_lock_minutes)
+
+
+def start_session(request: Request, user: User) -> None:
+    token = secrets.token_urlsafe(32)
+    user.session_token, user.session_seen_at, user.session_device = token, datetime.now(timezone.utc), device_summary(request)[:200]
+    request.session.clear()
+    request.session.update(uid=str(user.id), sid=token)
+
+
+def end_session(user: User) -> None:
+    user.session_token, user.session_seen_at = None, None
+
+
 def current_user(request: Request, db: Session = Depends(get_db)) -> User | None:
     raw = request.session.get("uid")
     if not raw:
+        if request.session.get("ended"):
+            request.state.session_ended = True
         return None
     try:
         user = db.get(User, uuid.UUID(raw))
@@ -149,6 +189,18 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
     if user.hospital and user.hospital.status != "active":
         request.session.pop("uid", None)
         return None
+    if not user.session_token or request.session.get("sid") != user.session_token:
+        # sesi diambil alih perangkat lain, diakhiri admin, atau dibuat sebelum aturan satu-perangkat
+        request.session.pop("uid", None)
+        request.session.pop("sid", None)
+        request.session["ended"] = 1  # tetap diingat sampai halaman masuk menampilkan pemberitahuan
+        request.state.session_ended = True
+        return None
+    now = datetime.now(timezone.utc)
+    seen = _aware(user.session_seen_at)
+    if seen is None or (now - seen).total_seconds() > SEEN_WRITE_SECONDS:
+        user.session_seen_at = now
+        db.commit()
     if user.role == "superadmin":
         hospital = acting_hospital(request, db)
         if hospital is not None:

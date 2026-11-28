@@ -50,6 +50,10 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Satu akun satu perangkat: token sesi aktif, waktu aktivitas terakhir, dan ringkasan perangkat
+    session_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    session_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    session_device: Mapped[str] = mapped_column(String(200), default="")
 
     hospital: Mapped[Hospital | None] = relationship(back_populates="users")
 

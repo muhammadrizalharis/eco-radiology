@@ -196,11 +196,13 @@ def test_csrf_and_auth_guards(make_client):
     assert res.status_code == 401
     assert rs.get("/keluar", follow_redirects=False).headers["location"] == "/welcome"
     login(rs, "admin@pintu.test", "PintuUji123")
+    rs.get("/keluar")
     login(client, "super@eco.test", "Super12345")
     assert client.get("/admin").status_code == 200
     assert client.get("/admin/audit").status_code == 200
     assert client.get("/REDACTED", follow_redirects=False).headers["location"] == "/dasbor"
     assert client.get("/healthz").json()["db"] is True
+    assert client.get("/keluar", follow_redirects=False).headers["location"] == "/REDACTED"
 
 
 def test_superadmin_opens_every_menu_and_feature(make_client):
@@ -273,6 +275,7 @@ def test_superadmin_opens_every_menu_and_feature(make_client):
 
         superadmin = db.scalar(select(User).where(User.email == "super@eco.test"))
         assert superadmin.hospital_id is None and superadmin.role == "superadmin"
+    sa.get("/keluar")
 
 
 def test_news_pages(make_client):
@@ -288,3 +291,48 @@ def test_news_pages(make_client):
                                             "category": "lainnya", "summary": "ringkas", "body": "Isi " * 30, "published": "on"},
                       follow_redirects=False)
     assert res.status_code == 303 and res.headers["location"] == "/berita/artikel-uji-coba-sistem"
+    client.get("/keluar")
+
+
+def test_one_account_one_device(make_client):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import User
+
+    phone, laptop, admin = make_client(), make_client(), make_client()
+    register(admin, "RS Satu Perangkat", "admin@satuperangkat.test", "SatuAkun123")
+    token = csrf_of(admin.get("/pengaturan?tab=pengguna").text)
+    admin.post("/pengaturan/pengguna", data={"csrf_token": token, "name": "dr. Satu", "email": "dokter@satuperangkat.test",
+                                             "role": "dokter", "password": "Dokter123"})
+    login(phone, "dokter@satuperangkat.test", "Dokter123")
+    assert phone.get("/api/sesi").json() == {"ok": True}
+
+    # Perangkat kedua ditolak selama sesi pertama masih aktif
+    page = laptop.get("/welcome")
+    res = laptop.post("/welcome", data={"csrf_token": csrf_of(page.text), "email": "dokter@satuperangkat.test", "password": "Dokter123"})
+    assert res.status_code == 409 and "sedang digunakan di perangkat lain" in res.text
+    assert "Sedang dipakai" in admin.get("/pengaturan?tab=pengguna").text
+
+    # Logout membebaskan akun → perangkat kedua bisa masuk
+    phone.get("/keluar")
+    login(laptop, "dokter@satuperangkat.test", "Dokter123")
+
+    # Sesi yang tidak aktif melewati batas boleh diambil alih; perangkat lama otomatis keluar
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.email == "dokter@satuperangkat.test"))
+        u.session_seen_at = datetime.now(timezone.utc) - timedelta(minutes=30)
+        db.commit()
+    login(phone, "dokter@satuperangkat.test", "Dokter123")
+    res = laptop.get("/pasien", follow_redirects=False)
+    assert res.status_code == 303 and "sesi=berakhir" in res.headers["location"]
+    assert laptop.get("/api/sesi").json()["ended_elsewhere"] is True
+    assert "dibuka di perangkat lain" in laptop.get("/welcome").text
+    assert "dibuka di perangkat lain" not in laptop.get("/welcome").text
+
+    # Admin RS mengakhiri sesi (mis. HP hilang) → akun langsung bisa dibuka di perangkat lain
+    with SessionLocal() as db:
+        uid = db.scalar(select(User.id).where(User.email == "dokter@satuperangkat.test"))
+    admin.post(f"/pengaturan/pengguna/{uid}/akhiri-sesi", data={"csrf_token": csrf_of(admin.get("/pengaturan?tab=pengguna").text)})
+    assert phone.get("/pasien", follow_redirects=False).status_code == 303
+    login(laptop, "dokter@satuperangkat.test", "Dokter123")
+    laptop.get("/keluar"); admin.get("/keluar")

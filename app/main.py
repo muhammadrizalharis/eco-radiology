@@ -96,11 +96,13 @@ def create_app() -> FastAPI:
     @app.exception_handler(LoginRequired)
     async def login_required(request: Request, _exc: LoginRequired):
         if request.url.path.startswith("/api/") or request.headers.get("accept", "").startswith("application/json"):
-            return JSONResponse({"detail": "Sesi berakhir, silakan masuk kembali."}, status_code=401)
+            return JSONResponse({"detail": "Sesi berakhir, silakan masuk kembali.",
+                                 "ended_elsewhere": bool(getattr(request.state, "session_ended", False))}, status_code=401)
         target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         from urllib.parse import quote
 
-        return redirect(f"/welcome?next={quote(target)}")
+        ended = "&sesi=berakhir" if getattr(request.state, "session_ended", False) else ""
+        return redirect(f"/welcome?next={quote(target)}{ended}")
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

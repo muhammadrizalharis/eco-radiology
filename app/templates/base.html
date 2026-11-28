@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 {% block head %}{% endblock %}
 </head>
-<body>
+<body data-auth="1">
 {% set hosp = user.hospital if user else None %}
 {% set nav_groups = [
   ('/dasbor', 'house', 'Dashboard', ['/dasbor', '/cari']),
