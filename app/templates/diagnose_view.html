@@ -146,6 +146,9 @@
       <label class="check" style="margin:0;color:#e7f3f5;font-weight:500"><input type="checkbox" data-invert> Invert</label>
     </div>
     {% endif %}
+    {% if kd.get('box') %}
+    <div class="viewer-controls" style="padding-top:0;color:#9fb6bf;font-size:.74rem">Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi.</div>
+    {% endif %}
     <div class="thumbs" data-thumbs></div>
   </section>
 
