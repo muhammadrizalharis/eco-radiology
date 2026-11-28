@@ -444,3 +444,35 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
 .warn-tag{background:#fff1dc;color:#9a5b00}
 .draft-note{display:flex;gap:.45rem;align-items:flex-start;font-size:.78rem;color:#9a5b00;background:#fff7ea;border:1px solid #f6dcb0;border-radius:10px;padding:.45rem .6rem;margin:.4rem 0 .7rem}
 .draft-note .ic{flex:none;margin-top:.1rem}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.wa:hover{background:#178f47;color:#fff}
+.wa-more{display:flex;flex-wrap:wrap;gap:.2rem .8rem;justify-content:center;margin-top:.5rem}
+.link-btn{display:inline-flex;align-items:center;gap:.3rem;background:none;border:0;padding:.2rem 0;font:inherit;font-size:.78rem;color:var(--teal-700);cursor:pointer}
+.link-btn .ic{width:14px;height:14px}
+.link-btn[hidden]{display:none}
+
+/* ---- Responsif HP: tidak ada konten yang perlu digeser horizontal ---- */
+.grid>*,.row>*,.diag-grid>*,.patients-grid>*,.ppanel-grid>*{min-width:0}
+.heatbox>img{flex:1 1 0;min-width:0}
+@media (max-width:760px){
+  .latest-row{flex-direction:column}.latest-row>img{width:100%!important}
+  .latest-row .btn{align-self:stretch!important;justify-content:center}
+  .tabs,.ppanel-body .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;overflow:visible}
+  .tabs a{white-space:normal;justify-content:center;text-align:center;border-radius:12px;padding:.6rem .5rem;font-size:.85rem;line-height:1.2}
+  .table-wrap{overflow:visible}
+  table.tbl.stack,table.tbl.stack tbody,table.tbl.stack tr,table.tbl.stack td{display:block;width:100%}
+  table.tbl.stack thead{display:none}
+  table.tbl.stack tr{border:1px solid var(--line);border-radius:14px;padding:.35rem .8rem;margin-bottom:.7rem;background:#fff}
+  table.tbl.stack tr:hover td{background:none}
+  table.tbl.stack td{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.45rem 0;border-bottom:1px dashed #e6f1f3;text-align:right;white-space:normal;overflow-wrap:anywhere}
+  table.tbl.stack td:last-child{border-bottom:0}
+  table.tbl.stack td::before{content:attr(data-label);flex:none;max-width:42%;text-align:left;font-weight:600;color:var(--muted);font-size:.8rem;font-family:"Inter",system-ui,sans-serif;letter-spacing:0}
+  table.tbl.stack td>.cell{min-width:0;flex:1;text-align:right}
+  table.tbl.stack td>.cell>.row{justify-content:flex-end;flex-wrap:wrap}
+  .stat-head{flex-wrap:wrap;row-gap:.6rem}.stat-head .chips{flex-wrap:nowrap}
+  table.tbl.stack td[data-label=""]::before{display:none}
+  table.tbl.stack td[data-label=""]{justify-content:flex-end}
+  table.tbl.stack td.center{justify-content:space-between}
+  table.tbl.stack td>.row{justify-content:flex-end;flex-wrap:wrap}
+  .wa-more{justify-content:flex-start}
+}

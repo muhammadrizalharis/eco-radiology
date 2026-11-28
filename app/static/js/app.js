@@ -96,3 +96,37 @@
     document.addEventListener("click", () => wrap.classList.remove("open"));
   });
 })();
+
+// Bagikan gambar kartu pasien (Web Share API: WhatsApp, dsb. di HP); tombol hanya tampil bila perangkat mendukung berbagi berkas.
+document.querySelectorAll("[data-share-card]").forEach((btn) => {
+  const probe = new File([new Blob()], "x.png", { type: "image/png" });
+  if (!(navigator.canShare && navigator.canShare({ files: [probe] }))) return;
+  btn.hidden = false;
+  btn.addEventListener("click", async () => {
+    try {
+      const res = await fetch(btn.dataset.shareCard, { credentials: "same-origin" });
+      const file = new File([await res.blob()], btn.dataset.shareName, { type: "image/png" });
+      await navigator.share({ files: [file], title: btn.dataset.shareName, text: btn.dataset.shareText });
+    } catch (err) {
+      if (err && err.name !== "AbortError") window.location.href = btn.dataset.shareCard + "?unduh=1";
+    }
+  });
+});
+
+// Tabel responsif: di layar HP setiap baris tampil sebagai kartu (label kolom diambil dari header) — tanpa geser horizontal.
+document.querySelectorAll("table.tbl").forEach((table) => {
+  const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+  if (!heads.length) return;
+  table.classList.add("stack");
+  table.querySelectorAll("tbody tr").forEach((tr) => {
+    [...tr.children].forEach((td, i) => {
+      if (td.hasAttribute("colspan")) { td.dataset.label = ""; return; }
+      if (!td.dataset.label) td.dataset.label = heads[i] || "";
+      if (!td.querySelector(":scope > .cell")) {  // isi sel dibungkus agar label kiri + isi kanan tetap rapi saat bertumpuk
+        const cell = document.createElement("div"); cell.className = "cell";
+        while (td.firstChild) cell.appendChild(td.firstChild);
+        td.appendChild(cell);
+      }
+    });
+  });
+});

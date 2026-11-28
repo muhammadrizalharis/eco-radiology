@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=8
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt constraints.txt ./
 RUN pip install --retries 10 torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu \

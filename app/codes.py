@@ -86,4 +86,10 @@ def code128_svg(data: str) -> str:
     code.write(buffer, options={"module_height": 12.0, "module_width": 0.28, "font_size": 8,
                                 "text_distance": 4.0, "quiet_zone": 2.0})
     svg = buffer.getvalue().decode()
-    return svg[svg.find("<svg"):]
+    svg = svg[svg.find("<svg"):]
+    # python-barcode tidak memberi viewBox; tanpa itu SVG terpotong (bukan diskalakan) bila tingginya diatur CSS
+    size = re.search(r'width="([\d.]+)mm" height="([\d.]+)mm"', svg)
+    if size:
+        w, h = (float(v) * 96 / 25.4 for v in size.groups())
+        svg = svg.replace("<svg ", f'<svg viewBox="0 0 {w:.2f} {h:.2f}" preserveAspectRatio="xMidYMid meet" ', 1)
+    return svg

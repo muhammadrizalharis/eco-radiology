@@ -3,7 +3,13 @@
 <title>Kartu Pasien {{ patient.patient_no }} · ECO-RADIOLOGY</title>
 <link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}"></head>
 <body>
-<div class="toolbar"><a href="/pasien?id={{ patient.id }}&tab=qr">← Kembali</a><button class="primary" onclick="window.print()">Cetak Kartu</button></div>
+<div class="toolbar"><a href="/pasien?id={{ patient.id }}&tab=qr">← Kembali</a>
+  <span class="actions">
+    <a class="wa" href="/pasien/{{ patient.id }}/kirim-wa" target="_blank" rel="noopener">Kirim via WhatsApp{{ ' (' ~ patient.phone ~ ')' if wa else '' }}</a>
+    <a href="/pasien/{{ patient.id }}/kartu.png?unduh=1">Unduh gambar kartu</a>
+    <button class="primary" onclick="window.print()">Cetak Kartu</button>
+  </span>
+</div>
 <div class="cards">
   <div class="idcard">
     <div class="l">

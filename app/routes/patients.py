@@ -3,13 +3,15 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import date
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import codes
+from ..card import card_png, wa_number
 from ..config import get_settings
 from ..db import get_db
 from ..deps import client_ip, flash, redirect, render, require_hospital_user
@@ -137,7 +139,7 @@ def new_patient(request: Request, name: str = Form(...), nik: str = Form(""), bi
                              nik=nik or None, birth_date=born, sex=sex, phone=phone.strip()[:40], address=address.strip()[:1000])
     audit(db, "pasien_baru", user, patient_id=patient.id, ip=client_ip(request))
     db.commit()
-    flash(request, f"Pasien {patient.name} terdaftar dengan ID {patient.patient_no}. Cetak kartu barcode untuk pasien.")
+    flash(request, f"Pasien {patient.name} terdaftar dengan ID {patient.patient_no}. Cetak kartu atau kirim kartu ke WhatsApp pasien.")
     return redirect(f"/pasien?id={patient.id}&tab=qr")
 
 
@@ -181,7 +183,41 @@ def patient_card(patient_id: uuid.UUID, request: Request, db: Session = Depends(
     audit(db, "cetak_kartu", user, patient_id=patient.id, ip=client_ip(request))
     db.commit()
     return render(request, "patient_card.html", db=db, user=user, patient=patient, qr=codes.qr_svg(patient_url(patient), box_size=6),
-                  barcode=codes.code128_svg(patient.eco_code), url=patient_url(patient))
+                  barcode=codes.code128_svg(patient.eco_code), url=patient_url(patient), wa=wa_number(patient.phone))
+
+
+def card_message(patient: Patient, hospital_name: str) -> str:
+    return (f"Halo {patient.name},\n\nBerikut Kartu Rekam Pencitraan ECO-RADIOLOGY Anda dari {hospital_name}.\n\n"
+            f"ID Pasien: {patient.patient_no}\nKode ECO: {patient.eco_code}\n"
+            f"Lihat hasil CT/MRI Anda: {patient_url(patient)}\n(verifikasi dengan tanggal lahir)\n\n"
+            "Tunjukkan kode atau QR ini saat berobat/dirujuk agar rumah sakit tujuan dapat langsung melihat citra dan diagnosa Anda. "
+            "Jaga kerahasiaan pesan ini.")
+
+
+@router.get("/pasien/{patient_id}/kartu.png")
+def patient_card_png(patient_id: uuid.UUID, request: Request, unduh: int = 0, db: Session = Depends(get_db),
+                     user: User = Depends(require_hospital_user)):
+    patient = get_patient(db, user, patient_id)
+    audit(db, "unduh_kartu", user, patient_id=patient.id, ip=client_ip(request))
+    db.commit()
+    data = card_png(name=patient.name, patient_no=patient.patient_no, birth=patient.birth_date.strftime("%d-%m-%Y"),
+                    sex="L" if patient.sex == "L" else "P", hospital=patient.created_by_hospital.name, eco_code=patient.eco_code,
+                    url=patient_url(patient))
+    headers = {"Cache-Control": "no-store"}
+    if unduh:
+        headers["Content-Disposition"] = f'attachment; filename="Kartu-{patient.patient_no}.png"'
+    return Response(data, media_type="image/png", headers=headers)
+
+
+@router.get("/pasien/{patient_id}/kirim-wa")
+def send_card_whatsapp(patient_id: uuid.UUID, request: Request, ke: str = "pasien", db: Session = Depends(get_db),
+                       user: User = Depends(require_hospital_user)):
+    patient = get_patient(db, user, patient_id)
+    number = wa_number(patient.phone) if ke == "pasien" else None
+    audit(db, "kirim_kartu_wa", user, patient_id=patient.id, detail=f"ke {'pasien' if number else 'kontak pilihan'}", ip=client_ip(request))
+    db.commit()
+    text = quote(card_message(patient, user.hospital.name if user.hospital else patient.created_by_hospital.name))
+    return RedirectResponse(f"https://wa.me/{number or ''}?text={text}", status_code=303)
 
 
 @router.get("/pasien/{patient_id}/qr.png")

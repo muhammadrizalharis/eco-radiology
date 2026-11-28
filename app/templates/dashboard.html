@@ -27,7 +27,7 @@
 
 <div class="grid grid-dash mt-3">
   <section class="card">
-    <div class="section-title">{{ icon('chart-column') }} Statistik Pemeriksaan
+    <div class="section-title stat-head">{{ icon('chart-column') }} Statistik Pemeriksaan
       <div class="chips" style="margin:0 0 0 auto" data-range>
         <button type="button" class="chip active" data-days="7">7 Hari</button>
         <button type="button" class="chip" data-days="30">30 Hari</button>
@@ -44,7 +44,7 @@
   <section class="card">
     <div class="section-title">{{ icon('image') }} Citra Medis Terbaru</div>
     {% if latest_image %}
-    <div class="row" style="align-items:stretch;gap:1rem">
+    <div class="row latest-row" style="align-items:stretch;gap:1rem">
       <img src="/pemeriksaan/{{ latest_image.id }}/thumb.jpg" alt="Citra terbaru" style="width:52%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:#000">
       <div class="card tint" style="flex:1;display:flex;flex-direction:column;gap:.5rem;box-shadow:none">
         <h3 style="font-size:1.15rem">{{ m.study_name(latest_image) }}</h3>

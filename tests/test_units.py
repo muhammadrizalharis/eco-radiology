@@ -137,3 +137,19 @@ def test_vlm_falls_back_to_next_ollama(monkeypatch):
     monkeypatch.setattr(vlm.httpx, "post", fake_post)
     assert vlm._chat("medgemma1.5:4b", [{"role": "user", "content": "x"}]) == "KESAN: normal"
     assert calls == ["http://primary/api/chat", "http://cadangan/api/chat"]
+
+
+def test_whatsapp_number_card_png_and_barcode_viewbox():
+    from PIL import Image
+
+    from app import codes
+    from app.card import card_png, wa_number
+
+    assert wa_number("0812-3456-7890") == "6281234567890" and wa_number("+62 812 3456 7890") == "6281234567890"
+    assert wa_number("81234567890") == "6281234567890" and wa_number("12") is None and wa_number(None) is None
+    data = card_png(name="Pasien Uji Kartu", patient_no="P-2026-0099", birth="01-01-1990", sex="P", hospital="RS Uji",
+                    eco_code="ECO-ABCD-EFGH", url="http://testserver/p/token")
+    image = Image.open(io.BytesIO(data))
+    assert image.format == "PNG" and image.size[0] > 1000 and image.size[1] > 1300
+    svg = codes.code128_svg("ECO-ABCD-EFGH")
+    assert 'viewBox="0 0 ' in svg and "ECO-ABCD-EFGH" in svg

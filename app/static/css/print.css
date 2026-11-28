@@ -4,6 +4,8 @@ body{margin:0;font-family:"Inter",system-ui,sans-serif;color:#0f2a37;background:
 .toolbar{position:sticky;top:0;display:flex;gap:.6rem;justify-content:center;padding:.8rem;background:#0b5560}
 .toolbar button,.toolbar a{font:inherit;font-weight:600;padding:.55rem 1.1rem;border-radius:10px;border:0;background:#fff;color:#0b5560;cursor:pointer;text-decoration:none}
 .toolbar button.primary{background:#2dc2bb;color:#06323a}
+.toolbar{flex-wrap:wrap;align-items:center}.toolbar .actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
+.toolbar a.wa{background:#1fa855;color:#fff}
 .sheet{width:210mm;min-height:297mm;margin:1.2rem auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 10px 40px rgba(0,0,0,.12)}
 .kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0b5560;padding-bottom:10px;margin-bottom:14px}
 .kop img{width:58px}
@@ -48,4 +50,15 @@ table.info td:first-child{width:150px;color:#4b6470}
   @page{size:A4;margin:8mm}
   .idcard{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .images img,.ai{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* Layar HP: lembar A4 mengikuti lebar layar (cetak tetap A4) */
+@media screen and (max-width:820px){
+  .sheet{width:auto;min-height:0;margin:.6rem;padding:5mm 4mm}
+  .kop{flex-wrap:wrap}.kop .right{margin-left:0;text-align:left;width:100%}
+  .images{grid-template-columns:repeat(2,1fr)}
+  .sign{flex-wrap:wrap;gap:1rem}.sign .ttd{width:100%}
+  table.info td:first-child{width:auto;min-width:96px}
+  table.info,table.info tbody,table.info tr{display:block}table.info tr{display:flex;flex-wrap:wrap}
+  .qrblock{flex-wrap:wrap}
+  .cards{padding:0 .5rem}
 }

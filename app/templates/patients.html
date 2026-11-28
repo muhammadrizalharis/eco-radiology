@@ -198,6 +198,13 @@
             <div class="code">{{ p.eco_code }}</div>
             <a class="btn sm block" href="/pasien/{{ p.id }}/qr.png">{{ icon('download') }} Download QR</a>
             <a class="btn sm outline block mt-1" href="/pasien/{{ p.id }}/kartu" target="_blank">{{ icon('printer') }} Cetak Kartu Pasien</a>
+            {% set wa_no = p.phone|wa_number %}
+            <a class="btn sm wa block mt-1" href="/pasien/{{ p.id }}/kirim-wa" target="_blank" rel="noopener" title="{{ 'Kirim ke ' ~ p.phone if wa_no else 'Nomor HP pasien belum diisi — pilih kontak di WhatsApp' }}">{{ icon('whatsapp') }} Kirim Kartu via WhatsApp</a>
+            <div class="wa-more">
+              <button type="button" class="link-btn" data-share-card="/pasien/{{ p.id }}/kartu.png" data-share-name="Kartu-{{ p.patient_no }}.png" data-share-text="Kartu Rekam Pencitraan ECO-RADIOLOGY {{ p.name }} ({{ p.eco_code }})" hidden>{{ icon('share-2') }} Bagikan gambar kartu</button>
+              <a class="link-btn" href="/pasien/{{ p.id }}/kartu.png?unduh=1">{{ icon('image') }} Unduh gambar kartu</a>
+              {% if wa_no %}<a class="link-btn" href="/pasien/{{ p.id }}/kirim-wa?ke=lain" target="_blank" rel="noopener">{{ icon('send') }} Kirim ke nomor lain</a>{% endif %}
+            </div>
             <p class="tiny muted mt-1">Scan QR untuk melihat data pasien dan hasil CT Scan di rumah sakit lain</p>
           </div>
           <div class="easy">

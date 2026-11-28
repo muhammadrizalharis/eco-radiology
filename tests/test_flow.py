@@ -156,6 +156,14 @@ def test_full_referral_flow(make_client):
         res = rs_a.get(url)
         assert res.status_code == 200, url
 
+    # Kartu pasien: gambar PNG dan kirim via WhatsApp (pasien tanpa nomor HP → pilih kontak)
+    card = rs_a.get(f"/pasien/{patient.id}/kartu.png?unduh=1")
+    assert card.headers["content-type"] == "image/png" and "attachment" in card.headers["content-disposition"]
+    res = rs_a.get(f"/pasien/{patient.id}/kirim-wa", follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"].startswith("https://wa.me/?text=")
+    assert patient.eco_code in __import__("urllib.parse").parse.unquote(res.headers["location"])
+    assert "Kirim Kartu via WhatsApp" in rs_a.get(f"/pasien?id={patient.id}&tab=qr").text
+
     # Ganti barcode: kode lama tidak berlaku
     old_code = patient.eco_code
     res = dokter_a.post(f"/pasien/{patient.id}/kode-baru", data={"csrf_token": token(dokter_a)}, follow_redirects=False)
@@ -206,11 +214,14 @@ def test_superadmin_opens_every_menu_and_feature(make_client):
 
     # Pasien + unggah CT + AI + diagnosa dokter + rujukan, semuanya oleh Super Admin
     res = sa.post("/pasien/baru", data={"csrf_token": token(sa, "/pasien/baru"), "name": "Budi Mode", "birth_date": "1985-05-05",
-                                       "sex": "L"}, follow_redirects=False)
+                                       "sex": "L", "phone": "0812 1111 2222"}, follow_redirects=False)
     assert res.status_code == 303
     with SessionLocal() as db:
         patient = db.scalar(select(Patient).where(Patient.name == "Budi Mode"))
         assert patient.created_by_hospital_id == own_id
+    res = sa.get(f"/pasien/{patient.id}/kirim-wa", follow_redirects=False)
+    assert res.headers["location"].startswith("https://wa.me/6281211112222?text=")
+    assert sa.get(f"/pasien/{patient.id}/kirim-wa?ke=lain", follow_redirects=False).headers["location"].startswith("https://wa.me/?text=")
     headers = {"X-CSRF-Token": token(sa, "/diagnosa"), "Accept": "application/json"}
     res = sa.post("/api/pemeriksaan", headers=headers, data={"patient_id": str(patient.id), "modality": "CT", "region": "ginjal",
                                                              "mode": "deteksi", "study_date": date.today().isoformat()})
