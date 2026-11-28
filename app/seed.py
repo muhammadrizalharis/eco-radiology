@@ -151,7 +151,7 @@ Artikel ini untuk edukasi dan tidak menggantikan konsultasi dengan dokter.""",
 CT Scan abdomen tanpa kontras merupakan pemeriksaan paling akurat untuk menemukan batu ginjal, menentukan ukuran dan lokasinya, serta menilai sumbatan (hidronefrosis).
 
 ## Peran AI di ECO-RADIOLOGY
-ECO-RADIOLOGY memakai model AI hasil riset KK Desi Anggreani (CNN Autoencoder berbasis EfficientNet-B3) yang dilatih pada citra CT aksial ginjal. Pada data uji yang terpisah, model mencapai akurasi sekitar 98,8%. Hasil AI ditampilkan lengkap dengan heatmap Grad-CAM sebagai alat bantu skrining; keputusan akhir tetap berada pada dokter radiologi.
+ECO-RADIOLOGY memakai model AI hasil riset KK Desi Anggreani (ConvNeXt-Tiny) yang dilatih pada citra CT aksial ginjal. Pada data uji yang terpisah, model deteksi batu ginjal mencapai akurasi 98,6% per citra. Hasil AI ditampilkan bersama heatmap Grad-CAM, yang menandai area sorotan model dan bukan lokasi batu yang tervalidasi, sebagai alat bantu skrining; keputusan akhir tetap berada pada dokter radiologi.
 
 ## Pencegahan
 Minum air putih cukup, batasi garam dan protein hewani berlebih, serta kontrol rutin bila pernah mengalami batu ginjal.
@@ -197,7 +197,7 @@ def seed_demo(db: Session) -> None:
     password = hash_password(settings.demo_password)
     users = [
         User(hospital_id=origin.id, name="Admin RSUD Demo", email="admin@rsud-demo.id", role="admin", password_hash=password),
-        User(hospital_id=origin.id, name="dr. Desi Anggreani, Sp.Rad", email="dokter@rsud-demo.id", role="dokter", password_hash=password),
+        User(hospital_id=origin.id, name="dr. Radiolog Demo, Sp.Rad", email="dokter@rsud-demo.id", role="dokter", password_hash=password),
         User(hospital_id=origin.id, name="Petugas Radiologi", email="petugas@rsud-demo.id", role="petugas", password_hash=password),
         User(hospital_id=target.id, name="Admin RS Rujukan", email="admin@rs-rujukan-demo.id", role="admin", password_hash=password),
         User(hospital_id=target.id, name="dr. Radiolog Rujukan, Sp.Rad", email="dokter@rs-rujukan-demo.id", role="dokter", password_hash=password),
