@@ -432,3 +432,12 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
 .search{min-width:0}
 .search:focus-within{border-color:var(--teal-400);box-shadow:0 0 0 4px rgba(20,163,160,.12)}
 @media (max-width:760px){.topbar .search{flex:1;padding:.55rem .8rem}.top-actions{gap:.4rem}}
+.disease-chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.4rem}
+.dchip{font-size:.72rem;background:var(--teal-50);border:1px solid var(--teal-100);color:var(--teal-800);border-radius:999px;padding:.12rem .55rem}
+.dchip i{font-style:normal;color:var(--muted);font-weight:600}
+.disease-card{border:1px solid var(--teal-100);background:var(--teal-50);border-radius:14px;padding:.8rem .95rem;margin:.9rem 0 .2rem}
+.disease-card p{margin:.35rem 0 0}
+.disease-card .advice{display:flex;gap:.45rem;align-items:flex-start;color:var(--teal-800);font-weight:500}
+.disease-card .advice .ic{flex:none;margin-top:.1rem}
+.disease-card.urgent{border-color:#f5c2c0;background:#fff5f4}
+.disease-card.urgent .advice{color:#b42318}

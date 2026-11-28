@@ -41,6 +41,7 @@
     set("impression", useAi.dataset.impression);
     set("recommendation", useAi.dataset.reco);
     set("diagnosis", useAi.dataset.dx);
+    set("icd10", useAi.dataset.icd);
     form.elements.impression.focus();
   });
 

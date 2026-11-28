@@ -29,6 +29,7 @@ class Settings:
     s3_region: str
     local_storage_dir: Path
     ollama_url: str
+    ollama_fallback_urls: tuple[str, ...]
     vlm_enabled: bool
     vlm_model: str
     vlm_fallback_model: str
@@ -61,6 +62,7 @@ def get_settings() -> Settings:
         s3_region=os.environ.get("S3_REGION", "us-east-1"),
         local_storage_dir=Path(os.environ.get("LOCAL_STORAGE_DIR", str(BASE_DIR / "storage"))),
         ollama_url=os.environ.get("OLLAMA_URL", "http://127.0.0.1:11436").rstrip("/"),
+        ollama_fallback_urls=tuple(u.strip().rstrip("/") for u in os.environ.get("OLLAMA_FALLBACK_URLS", "").split(",") if u.strip()),
         vlm_enabled=_bool("VLM_ENABLED", True),
         vlm_model=os.environ.get("VLM_MODEL", "medgemma1.5:4b"),
         vlm_fallback_model=os.environ.get("VLM_FALLBACK_MODEL", "medgemma:4b"),

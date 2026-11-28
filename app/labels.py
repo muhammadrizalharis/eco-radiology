@@ -44,6 +44,59 @@ SPECIALIST_TASKS = {
     ("CT", "abdomen"): ["kidney_ct4", "kidney_stone_ct"],
 }
 
+# Penyakit spesifik per kelas model spesialis. Kode ICD-10 (WHO) = saran awal; kode final ditetapkan dokter.
+DISEASES = {
+    "Hemorrhagic": {"name": "Stroke Hemoragik (Perdarahan Intrakranial)", "icd10": "I62.9", "organ": "Otak",
+                    "about": "Pecahnya pembuluh darah di dalam rongga kepala sehingga darah menumpuk dan menekan jaringan otak. "
+                             "Pada CT tanpa kontras tampak sebagai area hiperdens (lebih terang).",
+                    "advice": "Kegawatdaruratan neurologis: segera konsultasi spesialis saraf/bedah saraf dan kendalikan tekanan darah.",
+                    "urgent": True},
+    "Ischemic": {"name": "Stroke Iskemik (Infark Serebri)", "icd10": "I63.9", "organ": "Otak",
+                 "about": "Sumbatan aliran darah ke sebagian otak sehingga jaringan otak mengalami infark. Pada CT tampak area hipodens "
+                          "(lebih gelap); pada jam-jam awal CT dapat masih tampak normal.",
+                 "advice": "Kegawatdaruratan neurologis: evaluasi segera oleh spesialis saraf (pertimbangan terapi reperfusi sesuai onset).",
+                 "urgent": True},
+    "Glioma": {"name": "Tumor Otak — Glioma", "icd10": "C71.9", "organ": "Otak",
+               "about": "Tumor yang berasal dari sel glia jaringan otak; derajat keganasannya bervariasi dari derajat rendah hingga glioblastoma.",
+               "advice": "Rujuk ke bedah saraf/onkologi; konfirmasi dengan MRI kontras dan pemeriksaan histopatologi."},
+    "Meningioma": {"name": "Tumor Otak — Meningioma", "icd10": "D32.0", "organ": "Otak",
+                   "about": "Tumor yang tumbuh dari selaput pembungkus otak (meningen); umumnya jinak dan tumbuh lambat.",
+                   "advice": "Konsultasi bedah saraf untuk observasi berkala atau tindakan sesuai ukuran dan gejala."},
+    "Pituitary": {"name": "Tumor Hipofisis (Adenoma Pituitari)", "icd10": "D35.2", "organ": "Otak",
+                  "about": "Tumor, umumnya jinak, pada kelenjar hipofisis di dasar otak; dapat mengganggu produksi hormon atau menekan saraf penglihatan.",
+                  "advice": "Konsultasi bedah saraf dan endokrinologi; periksa kadar hormon dan lapang pandang."},
+    "Adenocarcinoma": {"name": "Kanker Paru — Adenokarsinoma", "icd10": "C34.9", "organ": "Paru",
+                       "about": "Jenis kanker paru bukan sel kecil (NSCLC) yang paling sering; umumnya tumbuh di bagian tepi (perifer) paru.",
+                       "advice": "Rujuk ke spesialis paru/onkologi; konfirmasi dengan biopsi dan lakukan staging."},
+    "Large cell carcinoma": {"name": "Kanker Paru — Karsinoma Sel Besar", "icd10": "C34.9", "organ": "Paru",
+                             "about": "Kanker paru bukan sel kecil yang cenderung tumbuh cepat dan dapat muncul di bagian mana pun dari paru.",
+                             "advice": "Rujuk ke spesialis paru/onkologi; konfirmasi dengan biopsi dan lakukan staging."},
+    "Squamous cell carcinoma": {"name": "Kanker Paru — Karsinoma Sel Skuamosa", "icd10": "C34.9", "organ": "Paru",
+                                "about": "Kanker paru bukan sel kecil yang sering berada di dekat saluran napas utama (sentral); berkaitan erat dengan merokok.",
+                                "advice": "Rujuk ke spesialis paru/onkologi; konfirmasi dengan bronkoskopi/biopsi dan lakukan staging."},
+    "COVID": {"name": "Pneumonia COVID-19", "icd10": "U07.1", "organ": "Paru",
+              "about": "Peradangan paru akibat infeksi SARS-CoV-2; pada CT khas berupa ground-glass opacity bilateral di bagian tepi paru.",
+              "advice": "Konfirmasi dengan RT-PCR/antigen; tata laksana dan isolasi sesuai derajat klinis."},
+    "Cyst": {"name": "Kista Ginjal", "icd10": "N28.1", "organ": "Ginjal",
+             "about": "Kantong berisi cairan pada ginjal; sebagian besar berupa kista sederhana yang jinak.",
+             "advice": "Radiolog menilai klasifikasi Bosniak; kista sederhana umumnya cukup dipantau."},
+    "Stone": {"name": "Batu Ginjal (Nefrolitiasis)", "icd10": "N20.0", "organ": "Ginjal",
+              "about": "Endapan mineral padat di dalam ginjal; tampak hiperdens (sangat terang) pada CT.",
+              "advice": "Konsultasi urologi; tata laksana bergantung pada ukuran dan lokasi batu."},
+    "Tumor": {"name": "Tumor / Massa Ginjal", "icd10": "D41.0", "organ": "Ginjal",
+              "about": "Massa padat pada ginjal yang dapat jinak maupun ganas (misalnya karsinoma sel ginjal).",
+              "advice": "Rujuk ke urologi; karakterisasi dengan CT/MRI kontras multifase."},
+}
+NORMAL_NAMES = {"Normal": "Normal (tidak tampak kelainan)", "No tumor": "Tidak tampak tumor otak",
+                "Non-COVID": "Tidak tampak pola pneumonia COVID-19", "Non-Stone": "Tidak tampak batu ginjal"}
+
+
+def disease(cls: str) -> dict:
+    """Info penyakit spesifik untuk satu kelas model; kelas normal → {'normal': True}."""
+    if cls in DISEASES:
+        return {"class": cls, "normal": False, **DISEASES[cls]}
+    return {"class": cls, "normal": True, "name": NORMAL_NAMES.get(cls, cls), "icd10": "", "about": "", "advice": ""}
+
 
 def exam_label(modality: str, region: str) -> str:
     names = EXAM_NAMES.get(region)

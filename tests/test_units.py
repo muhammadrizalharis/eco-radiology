@@ -91,6 +91,22 @@ def test_specialist_analyze_and_location():
     assert specialist.describe_location("kidney_ct4", {"cx": 0.7, "cy": 0.7}) == "Ginjal kiri"
     assert specialist.sample_indices(1000, 10)[-1] == 999
     assert specialist.catalog()[0]["title"] == "Deteksi Batu Ginjal (CT)"
+    entry = specialist.catalog()[0]
+    assert entry["acc"] == 0.93 and entry["diseases"] == [{"name": "Batu Ginjal (Nefrolitiasis)", "icd10": "N20.0", "sensitivity": 0.9}]
+    spec = specialist.get("kidney_stone_ct")
+    assert len(spec.models) == 2 and spec.tta and spec.heavy
+    assert out["display_map"] == {"Non-Stone": "Tidak tampak batu ginjal", "Stone": "Batu Ginjal (Nefrolitiasis)"}
+    assert out["class_metrics"]["sensitivity"] == 0.9 and out["system_metrics"]["accuracy"] == 0.93
+    if out["class"] == "Stone":
+        assert out["disease"]["icd10"] == "N20.0" and out["disease"]["about"]
+    # Volume besar: penyaringan model pertama lalu ensemble+TTA pada slice teratas
+    many = specialist.analyze("kidney_stone_ct", [image] * (specialist.SCREEN_TOPK + 3), list(range(specialist.SCREEN_TOPK + 3)))
+    assert many["slices_analyzed"] == specialist.SCREEN_TOPK + 3
+    import numpy as _np
+    full = spec.predict([image])[0]
+    assert _np.allclose(list(many["probabilities"].values()), full, atol=1e-4)
+    from app import labels
+    assert labels.disease("Ischemic")["icd10"] == "I63.9" and labels.disease("No tumor")["normal"]
 
 
 def test_png_roundtrip():
@@ -98,3 +114,26 @@ def test_png_roundtrip():
 
     data = to_png(np.zeros((4, 4), dtype=np.uint8))
     assert io.BytesIO(data).read(4) == b"\x89PNG"
+
+
+def test_vlm_falls_back_to_next_ollama(monkeypatch):
+    import httpx
+
+    from app.ai import vlm
+    from app.config import get_settings
+
+    import dataclasses
+
+    settings = dataclasses.replace(get_settings(), ollama_url="http://primary", ollama_fallback_urls=("http://cadangan",))
+    monkeypatch.setattr(vlm, "get_settings", lambda: settings)
+    calls = []
+
+    def fake_post(url, json, timeout):
+        calls.append(url)
+        if url.startswith("http://primary"):
+            raise httpx.ReadTimeout("timed out")
+        return httpx.Response(200, json={"message": {"content": "KESAN: normal"}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(vlm.httpx, "post", fake_post)
+    assert vlm._chat("medgemma1.5:4b", [{"role": "user", "content": "x"}]) == "KESAN: normal"
+    assert calls == ["http://primary/api/chat", "http://cadangan/api/chat"]

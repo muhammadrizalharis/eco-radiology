@@ -108,7 +108,8 @@ def run_specialist(db, study: Study, result: AIResult) -> int | None:
         result.summary = (f"{out['title']}: tidak ditemukan pola kelainan pada {out['slices_analyzed']} slice yang dianalisis "
                           f"(kelas '{out['display']}', keyakinan {out['confidence']:.1%}).")
     else:
-        result.summary = (f"{out['title']}: terindikasi {out['display']} dengan keyakinan {out['confidence']:.1%} "
+        icd = out.get("disease", {}).get("icd10")
+        result.summary = (f"{out['title']}: terindikasi {out['display']}{f' (ICD-10 {icd})' if icd else ''} dengan keyakinan {out['confidence']:.1%} "
                           f"pada slice {out['slice'] + 1}; {out['slices_abnormal']} dari {out['slices_analyzed']} slice berpola abnormal. "
                           f"Lokasi aktivasi: {out['location']}.")
     result.details = {k: v for k, v in out.items()}

@@ -61,6 +61,7 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - Kata sandi semuanya = `DEMO_PASSWORD`.
 - Superadmin: `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD`.
 - Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
+- `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
 - Bobot model ginjal ada di `models/kidney_stone_cae_seed46.pt`. Untuk membuat ulang dari folder riset, jalankan `scripts/export_kidney_model.py`.
 
 Perintah operasional:

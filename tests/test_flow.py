@@ -79,6 +79,9 @@ def test_full_referral_flow(make_client):
 
     page = rs_a.get(f"/diagnosa/{study_id}")
     assert page.status_code == 200 and "Detail Hasil" in page.text and "Lokasi Deteksi" in page.text and "Deteksi Batu Ginjal (CT)" in page.text
+    assert "ICD-10 N20.0" in page.text if spec.details["class"] == "Stone" else "Tidak tampak batu ginjal" in page.text
+    assert "kinerja uji independen: akurasi 93.0% per citra · 97.0% per pemeriksaan" in page.text and "sensitivitas 90.0%" in page.text
+    assert "Batu Ginjal (Nefrolitiasis) <i>N20.0</i>" in rs_a.get("/diagnosa").text
     assert rs_a.get(f"/pemeriksaan/{study_id}/slice/0.png").headers["content-type"] == "image/png"
     assert rs_a.get(f"/pemeriksaan/{study_id}/heatmap/{spec.id}.png").status_code == 200
     assert rs_a.get(f"/pemeriksaan/{study_id}/slice/5.png").status_code == 404

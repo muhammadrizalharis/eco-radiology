@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import re
 from collections import Counter
 
@@ -12,6 +13,8 @@ from PIL import Image
 
 from ..config import get_settings
 from ..labels import REGIONS_EN
+
+log = logging.getLogger(__name__)
 
 SECTION_EN = ("FINDINGS", "IMPRESSION", "RECOMMENDATION")
 SECTION_ID = ("TEMUAN", "KESAN", "REKOMENDASI")
@@ -76,12 +79,16 @@ def _chat(model: str, messages: list[dict], max_tokens: int = 700, think: bool |
         body["think"] = think
     if settings.ollama_keep_alive:
         body["keep_alive"] = settings.ollama_keep_alive
-    try:
-        response = httpx.post(f"{settings.ollama_url}/api/chat", json=body, timeout=settings.vlm_timeout)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise VLMError(f"Layanan AI umum tidak dapat dihubungi: {exc}") from exc
-    return clean_output(response.json().get("message", {}).get("content", ""))
+    error: Exception | None = None
+    for url in (settings.ollama_url, *settings.ollama_fallback_urls):  # instance cadangan bila GPU utama penuh/timeout
+        try:
+            response = httpx.post(f"{url}/api/chat", json=body, timeout=settings.vlm_timeout)
+            response.raise_for_status()
+            return clean_output(response.json().get("message", {}).get("content", ""))
+        except httpx.HTTPError as exc:
+            log.warning("Ollama %s gagal (%s); mencoba instance berikutnya", url, exc)
+            error = exc
+    raise VLMError(f"Layanan AI umum tidak dapat dihubungi: {error}") from error
 
 
 def has_sections(text: str, headings: tuple[str, ...]) -> bool:

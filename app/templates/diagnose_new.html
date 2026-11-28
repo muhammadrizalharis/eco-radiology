@@ -106,8 +106,9 @@
       <h4>Model AI yang tersedia</h4>
       {% for c in catalog %}
       <div class="model-row">
-        <div class="row between"><strong class="small">{{ c.title }}</strong>{% if c.f1 %}<span class="tag">F1 {{ '%.1f'|format(c.f1 * 100) }}%</span>{% endif %}</div>
-        <div class="tiny muted">{{ c.model }} · {{ c.dataset }}{% if c.acc %} · akurasi {{ '%.1f'|format(c.acc * 100) }}% · AUC {{ '%.3f'|format(c.auc) }}{% endif %}</div>
+        <div class="row between"><strong class="small">{{ c.title }}</strong>{% if c.acc %}<span class="tag" title="Akurasi uji independen{% if c.acc_study %}: {{ '%.1f'|format(c.acc * 100) }}% per citra, {{ '%.1f'|format(c.acc_study * 100) }}% per pemeriksaan{% endif %}">Akurasi {{ '%.1f'|format((c.acc_study or c.acc) * 100) }}%</span>{% endif %}</div>
+        <div class="tiny muted">{{ c.model }}{% if c.system %} ({{ c.system }}){% endif %} · {{ c.dataset }}{% if c.f1 %} · akurasi per citra {{ '%.1f'|format(c.acc * 100) }}%{% if c.acc_study %}, per pemeriksaan {{ '%.1f'|format(c.acc_study * 100) }}%{% endif %} · macro-F1 {{ '%.1f'|format(c.f1 * 100) }}% · AUC {{ '%.3f'|format(c.auc) }}{% endif %}</div>
+        {% if c.diseases %}<div class="disease-chips">{% for d in c.diseases %}<span class="dchip" title="{% if d.sensitivity %}Sensitivitas uji {{ '%.1f'|format(d.sensitivity * 100) }}%{% endif %}">{{ d.name }}{% if d.icd10 %} <i>{{ d.icd10 }}</i>{% endif %}</span>{% endfor %}</div>{% endif %}
       </div>
       {% else %}
       <p class="small muted">Model spesialis sedang disiapkan.</p>
