@@ -8,6 +8,10 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEST=${1:-$ROOT/models/specialist}
 REPO=${MODEL_REPO:-$(git -C "$ROOT" remote get-url origin | sed -E 's#^(git@github\.com:|https://([^@/]*@)?github\.com/)##; s#\.git$##')}
 mkdir -p "$DEST"
-gh release download "$TAG" --repo "$REPO" --dir "$DEST" --clobber
-(cd "$DEST" && sha256sum -c SHA256SUMS)
+# Unduh ke folder sementara di sebelah tujuan, verifikasi, baru dipindahkan (berkas lama hanya ditimpa bila unduhan utuh).
+TMP=$(mktemp -d "$(dirname "$DEST")/.unduh-model.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+gh release download "$TAG" --repo "$REPO" --dir "$TMP"
+(cd "$TMP" && sha256sum -c SHA256SUMS)
+mv -f "$TMP"/* "$DEST"/
 echo "Bobot model $TAG siap di $DEST"
