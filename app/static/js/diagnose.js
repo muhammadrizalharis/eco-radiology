@@ -79,23 +79,23 @@
     const select = document.getElementById("region");
     const exams = JSON.parse(select.dataset.exams)[form.modality.value];
     const keep = select.value;
-    select.innerHTML = exams.map(([key, label, ai]) => `<option value="${key}">${label}${ai ? "" : " (AI umum)"}</option>`).join("");
+    select.innerHTML = exams.map(([key, label, ai]) => `<option value="${key}">${label}${ai ? "" : " — draf AI umum"}</option>`).join("");
     select.value = exams.some((e) => e[0] === keep) ? keep : exams[0][0];
     updateHint();
   }));
 
   const HINTS = {
-    "CT:kepala": "AI spesialis stroke (hemoragik / iskemik / normal) + draf laporan MedGemma.",
-    "MRI:kepala": "AI spesialis tumor otak (glioma / meningioma / pituitari / tanpa tumor) + draf laporan MedGemma.",
-    "CT:thorax": "AI spesialis kanker paru (4 kelas) dan COVID-19 + draf laporan MedGemma.",
-    "CT:ginjal": "AI spesialis ginjal (normal / kista / batu / tumor) + AI batu ginjal + draf laporan MedGemma.",
-    "CT:abdomen": "AI spesialis ginjal (normal / kista / batu / tumor) + AI batu ginjal + draf laporan MedGemma.",
+    "CT:kepala": "AI spesialis tervalidasi: stroke hemoragik, stroke iskemik, atau normal + draf laporan MedGemma.",
+    "MRI:kepala": "AI spesialis tervalidasi: glioma, meningioma, adenoma hipofisis, atau tanpa tumor + draf laporan MedGemma.",
+    "CT:thorax": "AI spesialis tervalidasi: kanker paru (adenokarsinoma, karsinoma sel besar, karsinoma sel skuamosa) dan pneumonia COVID-19 + draf laporan MedGemma.",
+    "CT:ginjal": "AI spesialis tervalidasi: kista ginjal, batu ginjal, tumor/massa ginjal, atau normal + draf laporan MedGemma.",
+    "CT:abdomen": "AI spesialis tervalidasi (ginjal): kista ginjal, batu ginjal, tumor/massa ginjal, atau normal + draf laporan MedGemma.",
   };
   function updateHint() {
     const key = `${form.modality.value}:${form.region.value}`;
     const hint = document.getElementById("mode-hint");
-    hint.textContent = form.mode.value === "deskripsi" ? "Hanya draf laporan temuan dari AI radiologi umum (MedGemma)."
-      : HINTS[key] || "Belum ada model spesialis untuk jenis ini; hasil berupa draf laporan AI radiologi umum (MedGemma).";
+    hint.textContent = form.mode.value === "deskripsi" ? "Hanya draf laporan AI radiologi umum (MedGemma) — belum divalidasi untuk diagnosis."
+      : HINTS[key] || "Belum ada model spesialis tervalidasi untuk jenis ini: hasil hanya draf laporan AI umum (MedGemma) yang belum divalidasi. Citra tetap tersimpan dan dapat dirujuk.";
   }
   form.region.addEventListener("change", updateHint);
   form.mode.addEventListener("change", updateHint);

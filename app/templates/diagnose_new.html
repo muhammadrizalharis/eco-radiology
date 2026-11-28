@@ -41,7 +41,7 @@
       <div class="field">
         <label for="region">Jenis Pemeriksaan</label>
         <select name="region" id="region" data-exams='{{ {"CT": labels.exam_options("CT"), "MRI": labels.exam_options("MRI")}|tojson }}'>
-          {% for key, label, ai in labels.exam_options("CT") %}<option value="{{ key }}" {{ 'selected' if key == 'kepala' }}>{{ label }}{{ '' if ai else ' (AI umum)' }}</option>{% endfor %}
+          {% for key, label, ai in labels.exam_options("CT") %}<option value="{{ key }}" {{ 'selected' if key == 'kepala' }}>{{ label }}{{ '' if ai else ' — draf AI umum' }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
@@ -114,8 +114,8 @@
       <p class="small muted">Model spesialis sedang disiapkan.</p>
       {% endfor %}
       <div class="model-row">
-        <div class="row between"><strong class="small">AI Radiologi Umum (semua CT/MRI)</strong><span class="tag">draf laporan</span></div>
-        <div class="tiny muted">MedGemma 1.5 (Google) — menyusun draf temuan, kesan, dan rekomendasi</div>
+        <div class="row between"><strong class="small">AI Radiologi Umum (semua CT/MRI)</strong><span class="tag warn-tag">draf — belum divalidasi</span></div>
+        <div class="tiny muted">MedGemma 1.5 (Google) — menyusun draf temuan, kesan, dan rekomendasi. Bukan diagnosis tervalidasi; untuk jenis pemeriksaan tanpa model spesialis, hanya draf ini yang tersedia.</div>
       </div>
       <div class="ai-note">{{ icon('triangle-alert') }}<span>Hasil AI adalah alat bantu skrining, bukan diagnosis final. Wajib diverifikasi dokter radiologi.</span></div>
     </div>

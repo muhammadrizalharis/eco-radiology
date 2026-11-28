@@ -60,7 +60,7 @@
   </div>
   {% endfor %}
   {% if general and general.status == 'selesai' %}
-  <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }})</b><div class="pre">{{ general.summary }}</div></div>
+  <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ general.summary }}</div></div>
   {% endif %}
   {% if not (specs | selectattr('status', 'equalto', 'selesai') | list) and not (general and general.status == 'selesai') %}<div class="box">Belum ada hasil AI.</div>{% endif %}
 

@@ -441,3 +441,6 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
 .disease-card .advice .ic{flex:none;margin-top:.1rem}
 .disease-card.urgent{border-color:#f5c2c0;background:#fff5f4}
 .disease-card.urgent .advice{color:#b42318}
+.warn-tag{background:#fff1dc;color:#9a5b00}
+.draft-note{display:flex;gap:.45rem;align-items:flex-start;font-size:.78rem;color:#9a5b00;background:#fff7ea;border:1px solid #f6dcb0;border-radius:10px;padding:.45rem .6rem;margin:.4rem 0 .7rem}
+.draft-note .ic{flex:none;margin-top:.1rem}

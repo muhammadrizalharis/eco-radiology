@@ -206,7 +206,7 @@ def api_status(study_id: uuid.UUID, db: Session = Depends(get_db), user: User = 
         "status": study.status, "status_label": STUDY_STATUS.get(study.status, (study.status,))[0],
         "num_slices": study.num_slices, "error": study.processing_error, "queue_position": queue,
         "ai": [{"engine": r.engine, "status": r.status, "status_label": AI_STATUS.get(r.status, (r.status,))[0],
-                "label": r.label, "confidence": r.confidence} for r in study.ai_results],
+                "label": r.label, "class": (r.details or {}).get("class"), "confidence": r.confidence} for r in study.ai_results],
     }
 
 
