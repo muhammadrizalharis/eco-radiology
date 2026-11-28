@@ -60,6 +60,11 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - `admin@rs-rujukan-demo.id`, `dokter@rs-rujukan-demo.id`
   - Kata sandi semuanya = `DEMO_PASSWORD`.
 - Superadmin: `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD`.
+- Halaman login terpisah:
+  - Akun rumah sakit (admin RS, dokter, petugas) masuk lewat **`/welcome`**. `/` dan `/masuk` dialihkan ke sana.
+  - Super Admin hanya bisa masuk lewat **`/REDACTED`**; path ini bisa diubah dengan `ADMIN_LOGIN_PATH`.
+  - Login di pintu yang salah ditolak dengan pesan umum yang sama, supaya alamat pintu admin tidak terungkap.
+- `PUBLIC_BASE_URL` dipakai untuk tautan QR kartu pasien dan pesan WhatsApp. Gunakan alamat HTTPS, karena pindai QR dengan kamera HP hanya berfungsi di HTTPS.
 - Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
 - `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
 - Bobot model ginjal ada di `models/kidney_stone_cae_seed46.pt`. Untuk membuat ulang dari folder riset, jalankan `scripts/export_kidney_model.py`.

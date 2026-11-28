@@ -38,6 +38,7 @@ class Settings:
     ollama_keep_alive: str
     rs_auto_approve: bool
     superadmin_email: str
+    admin_login_path: str
     superadmin_password: str
     seed_demo: bool
     demo_password: str
@@ -71,6 +72,7 @@ def get_settings() -> Settings:
         ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
         rs_auto_approve=_bool("RS_AUTO_APPROVE", True),
         superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
+        admin_login_path="/" + os.environ.get("ADMIN_LOGIN_PATH", "REDACTED").strip("/"),
         superadmin_password=os.environ.get("SUPERADMIN_PASSWORD", ""),
         seed_demo=_bool("SEED_DEMO", False),
         demo_password=os.environ.get("DEMO_PASSWORD", ""),

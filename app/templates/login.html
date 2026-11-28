@@ -1,11 +1,16 @@
 {% extends "auth_base.html" %}
-{% block title %}Masuk{% endblock %}
+{% block title %}{{ 'Masuk Super Admin' if admin_login else 'Selamat Datang' }}{% endblock %}
 {% block content %}
 <div class="card" style="padding:2rem">
-  <h2>Masuk</h2>
-  <p class="muted">Gunakan akun rumah sakit Anda.</p>
+  {% if admin_login %}
+  <h2>{{ icon('shield-check') }} Masuk Super Admin</h2>
+  <p class="muted">Khusus pengelola platform ECO-RADIOLOGY.</p>
+  {% else %}
+  <h2>Selamat Datang</h2>
+  <p class="muted">Masuk dengan akun rumah sakit Anda (admin RS, dokter, atau petugas radiologi).</p>
+  {% endif %}
   {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
-  <form method="post" action="/masuk">
+  <form method="post" action="{{ action }}">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     <input type="hidden" name="next" value="{{ next }}">
     <div class="field">
@@ -18,8 +23,10 @@
     </div>
     <button class="btn lg block" type="submit">{{ icon('log-out') }} Masuk</button>
   </form>
+  {% if not admin_login %}
   <div class="or">belum punya akun?</div>
   <a class="btn outline block" href="/daftar">{{ icon('building-2') }} Daftarkan Rumah Sakit</a>
   <p class="small muted mt-2">Pasien: pindai QR pada kartu ECO-RADIOLOGY dengan kamera HP untuk melihat hasil pemeriksaan Anda.</p>
+  {% endif %}
 </div>
 {% endblock %}

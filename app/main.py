@@ -100,7 +100,7 @@ def create_app() -> FastAPI:
         target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         from urllib.parse import quote
 
-        return redirect(f"/masuk?next={quote(target)}")
+        return redirect(f"/welcome?next={quote(target)}")
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

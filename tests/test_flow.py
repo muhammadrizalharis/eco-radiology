@@ -18,9 +18,10 @@ def register(client, name, email, password="Rahasia123"):
     assert res.status_code == 303 and res.headers["location"] == "/dasbor", res.text[:500]
 
 
-def login(client, email, password):
-    page = client.get("/masuk")
-    res = client.post("/masuk", data={"csrf_token": csrf_of(page.text), "email": email, "password": password}, follow_redirects=False)
+def login(client, email, password, path=None):
+    path = path or ("/REDACTED" if email == "super@eco.test" else "/welcome")
+    page = client.get(path)
+    res = client.post(path, data={"csrf_token": csrf_of(page.text), "email": email, "password": password}, follow_redirects=False)
     assert res.status_code == 303, res.text[:300]
 
 
@@ -174,15 +175,31 @@ def test_full_referral_flow(make_client):
 
 def test_csrf_and_auth_guards(make_client):
     client = make_client()
-    assert client.get("/dasbor", follow_redirects=False).headers["location"].startswith("/masuk")
-    assert client.post("/masuk", data={"email": "x@y.z", "password": "x"}).status_code == 403
-    login_page = client.get("/masuk")
-    res = client.post("/masuk", data={"csrf_token": csrf_of(login_page.text), "email": "nobody@x.test", "password": "salah123"})
+    assert client.get("/dasbor", follow_redirects=False).headers["location"].startswith("/welcome")
+    assert client.get("/", follow_redirects=False).headers["location"] == "/welcome"
+    assert client.get("/masuk?next=/pasien", follow_redirects=False).headers["location"] == "/welcome?next=/pasien"
+    assert client.post("/welcome", data={"email": "x@y.z", "password": "x"}).status_code == 403
+    login_page = client.get("/welcome")
+    assert "Selamat Datang" in login_page.text and "Super Admin" not in login_page.text
+    res = client.post("/welcome", data={"csrf_token": csrf_of(login_page.text), "email": "nobody@x.test", "password": "salah123"})
     assert res.status_code == 401
-    assert client.get("/masuk?next=//evil.example").status_code == 200
+    assert client.get("/welcome?next=//evil.example").status_code == 200
+    # Super Admin hanya lewat /REDACTED; akun RS hanya lewat /welcome (pesan sama agar pintu admin tidak terungkap)
+    page = client.get("/welcome")
+    res = client.post("/welcome", data={"csrf_token": csrf_of(page.text), "email": "super@eco.test", "password": "Super12345"})
+    assert res.status_code == 401 and "Email atau kata sandi salah" in res.text
+    rs = make_client()
+    register(rs, "RS Uji Pintu", "admin@pintu.test", "PintuUji123")
+    page = client.get("/REDACTED")
+    assert "Masuk Super Admin" in page.text and "Daftarkan Rumah Sakit" not in page.text
+    res = client.post("/REDACTED", data={"csrf_token": csrf_of(page.text), "email": "admin@pintu.test", "password": "PintuUji123"})
+    assert res.status_code == 401
+    assert rs.get("/keluar", follow_redirects=False).headers["location"] == "/welcome"
+    login(rs, "admin@pintu.test", "PintuUji123")
     login(client, "super@eco.test", "Super12345")
     assert client.get("/admin").status_code == 200
     assert client.get("/admin/audit").status_code == 200
+    assert client.get("/REDACTED", follow_redirects=False).headers["location"] == "/dasbor"
     assert client.get("/healthz").json()["db"] is True
 
 
