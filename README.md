@@ -125,3 +125,4 @@ Tes mencakup:
 - **Kamera langsung & instalasi PWA** butuh HTTPS. Di `http://<IP-SERVER>` gunakan **Foto Barcode** (membuka kamera HP), scanner USB, atau ketik kode. Aktifkan HTTPS (domain/reverse proxy) untuk produksi, lalu set `SESSION_HTTPS_ONLY=true`.
 - Contoh citra di `samples/` berasal dari dataset riset KK Desi. Lisensi sumber dataset masih perlu diverifikasi, jadi jangan dipublikasikan.
 - Desain UI/UX mengikuti mockup ECO-RADIOLOGY (Dashboard, Diagnosa with AI, Daftar Pasien, Berita & Informasi Penyakit).
+- Keterbatasan yang diketahui dan pekerjaan berikutnya dicatat di [docs/KETERBATASAN.md](docs/KETERBATASAN.md).
