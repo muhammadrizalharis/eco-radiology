@@ -54,6 +54,22 @@
         {% if search_action == '/berita' and kategori is defined and kategori %}<input type="hidden" name="kategori" value="{{ kategori }}">{% endif %}
       </form>
       <div class="top-actions">
+        {% if user.role == 'superadmin' and acting_options %}
+        <div class="dropdown mode-rs" data-dropdown>
+          <button class="mode-chip" type="button" data-dropdown-toggle title="Mode RS: buka semua fitur sebagai rumah sakit terpilih">
+            {{ icon('hospital-solid') }}<span class="txt"><small>Mode RS</small><strong>{{ hosp.name if hosp else '-' }}</strong></span>{{ icon('chevron-down') }}
+          </button>
+          <div class="dropdown-menu">
+            <div class="head">Mode RS (Super Admin)<div class="tiny muted" style="font-weight:500">Semua menu dibuka atas nama RS terpilih. Aktivitas tetap tercatat atas nama Anda.</div></div>
+            {% for h in acting_options %}
+            <form method="post" action="/admin/mode-rs">
+              <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="hospital_id" value="{{ h.id }}"><input type="hidden" name="next" value="{{ path }}{{ ('?' ~ request.url.query) if request.url.query }}">
+              <button type="submit" class="{{ 'on' if hosp and h.id == hosp.id }}">{{ icon('check-solid' if hosp and h.id == hosp.id else 'hospital') }}<span>{{ h.name }}<span class="tiny muted" style="display:block">{{ h.city or h.code }}</span></span></button>
+            </form>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
         <div class="dropdown" data-dropdown>
           <button class="icon-btn" type="button" aria-label="Notifikasi" data-dropdown-toggle>
             {{ icon('bell') }}{% if notifications %}<span class="dot">{{ notifications|length }}</span>{% endif %}
@@ -75,11 +91,11 @@
             {{ icon('chevron-down') }}
           </button>
           <div class="dropdown-menu">
-            <div class="head">{{ user.name }}<div class="tiny muted" style="font-weight:500">{{ labels.ROLES[user.role] }} · {{ hosp.name if hosp else 'Platform ECO-RADIOLOGY' }}</div></div>
+            <div class="head">{{ user.name }}<div class="tiny muted" style="font-weight:500">{{ labels.ROLES[user.role] }} · {{ ('Mode RS: ' ~ hosp.name) if user.acting else (hosp.name if hosp else 'Platform ECO-RADIOLOGY') }}</div></div>
             <a href="/pengaturan">{{ icon('user') }} Akun saya</a>
             {% if hosp %}<a href="/pindai">{{ icon('scan-line') }} Pindai QR pasien</a>
             <a href="/rujukan">{{ icon('send') }} Rujukan</a>{% endif %}
-            {% if user.role == 'admin' %}<a href="/pengaturan?tab=pengguna">{{ icon('user-plus') }} Kelola pengguna</a>{% endif %}
+            {% if user.can('admin') and hosp %}<a href="/pengaturan?tab=pengguna">{{ icon('user-plus') }} Kelola pengguna</a>{% endif %}
             {% if user.role == 'superadmin' %}<a href="/admin">{{ icon('shield-check') }} Verifikasi RS</a><a href="/pengaturan/audit">{{ icon('clipboard-list') }} Audit log</a>{% endif %}
             <a href="/keluar">{{ icon('log-out') }} Keluar</a>
           </div>

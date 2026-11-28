@@ -44,7 +44,7 @@ def get_study(db: Session, user: User, study_id: uuid.UUID) -> Study:
 
 
 def _own(study: Study, user: User) -> None:
-    if study.hospital_id != user.hospital_id:
+    if study.hospital_id != user.hospital_id and user.role != "superadmin":
         raise HTTPException(403, "Hanya RS pelaksana pemeriksaan yang dapat melakukan tindakan ini.")
 
 
@@ -217,7 +217,7 @@ def study_page(study_id: uuid.UUID, request: Request, db: Session = Depends(get_
     db.commit()
     specs, primary, general = _ai_parts(study)
     return render(request, "diagnose_view.html", db=db, user=user, study=study, specs=specs, primary=primary, general=general,
-                  own=study.hospital_id == user.hospital_id,
+                  own=study.hospital_id == user.hospital_id or user.role == "superadmin",
                   patients=_patients_for(db, user) if study.patient_id is None else [])
 
 
@@ -277,7 +277,7 @@ def add_diagnosis(study_id: uuid.UUID, request: Request, findings: str = Form(""
                   diagnosis: str = Form(""), icd10: str = Form(""), recommendation: str = Form(""),
                   ai_agreement: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     study = get_study(db, user, study_id)
-    if user.role != "dokter":
+    if not user.can("dokter"):
         raise HTTPException(403, "Hanya dokter/radiolog yang dapat menetapkan diagnosa.")
     if not impression.strip():
         flash(request, "Kesan (impression) wajib diisi.", "danger")
@@ -334,7 +334,7 @@ def attach_patient(study_id: uuid.UUID, request: Request, patient_id: str = Form
 def delete_study(study_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     study = get_study(db, user, study_id)
     _own(study, user)
-    if user.role not in {"admin", "dokter"}:
+    if not user.can("admin", "dokter"):
         raise HTTPException(403, "Hanya admin RS atau dokter yang dapat menghapus pemeriksaan.")
     if study.diagnoses:
         raise HTTPException(409, "Pemeriksaan yang sudah memiliki diagnosa dokter tidak dapat dihapus (rekam medis).")
@@ -362,7 +362,9 @@ def delete_study(study_id: uuid.UUID, request: Request, db: Session = Depends(ge
 @router.get("/pemeriksaan")
 def study_list(request: Request, status: str = "", modalitas: str = "", page: int = 1, db: Session = Depends(get_db),
                user: User = Depends(require_hospital_user)):
-    stmt = select(Study).where(Study.hospital_id == user.hospital_id, Study.status != "unggah")
+    stmt = select(Study).where(Study.status != "unggah")
+    if user.role != "superadmin":
+        stmt = stmt.where(Study.hospital_id == user.hospital_id)
     if status in STUDY_STATUS:
         stmt = stmt.where(Study.status == status)
     if modalitas in MODALITIES:

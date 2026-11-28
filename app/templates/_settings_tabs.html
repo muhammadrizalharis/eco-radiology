@@ -1,6 +1,6 @@
 <nav class="tabs">
   <a href="/pengaturan?tab=akun" class="{{ 'active' if path == '/pengaturan' and (tab is not defined or tab == 'akun') }}">{{ icon('user') }} Akun Saya</a>
-  {% if user.role == 'admin' %}
+  {% if user.can('admin') and user.hospital_id %}
   <a href="/pengaturan?tab=rs" class="{{ 'active' if tab is defined and tab == 'rs' }}">{{ icon('hospital-solid') }} Profil Rumah Sakit</a>
   <a href="/pengaturan?tab=pengguna" class="{{ 'active' if tab is defined and tab == 'pengguna' }}">{{ icon('users-solid') }} Pengguna</a>
   {% endif %}

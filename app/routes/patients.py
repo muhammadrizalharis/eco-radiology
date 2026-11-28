@@ -148,7 +148,7 @@ def edit_patient_page(patient_id: uuid.UUID, request: Request, db: Session = Dep
     form = {"name": patient.name, "nik": patient.nik or "", "birth_date": patient.birth_date.isoformat(), "sex": patient.sex,
             "phone": patient.phone, "address": patient.address, "mrn": access.mrn if access else ""}
     return render(request, "patient_form.html", db=db, user=user, form=form, patient=patient,
-                  identity_locked=patient.created_by_hospital_id != user.hospital_id)
+                  identity_locked=patient.created_by_hospital_id != user.hospital_id and user.role != "superadmin")
 
 
 @router.post("/pasien/{patient_id}/ubah", dependencies=[Depends(verify_csrf)])
@@ -157,7 +157,7 @@ def edit_patient(patient_id: uuid.UUID, request: Request, name: str = Form(""), 
                  db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
     access = db.scalar(select(PatientAccess).where(PatientAccess.patient_id == patient.id, PatientAccess.hospital_id == user.hospital_id))
-    if patient.created_by_hospital_id == user.hospital_id:
+    if patient.created_by_hospital_id == user.hospital_id or user.role == "superadmin":
         nik = nik.strip()
         error, born = _validate(name, nik, birth_date, sex)
         if not error and nik and db.scalar(select(Patient.id).where(Patient.nik == nik, Patient.id != patient.id)):
@@ -195,7 +195,7 @@ def patient_qr_png(patient_id: uuid.UUID, db: Session = Depends(get_db), user: U
 @router.post("/pasien/{patient_id}/kode-baru", dependencies=[Depends(verify_csrf)])
 def regenerate_codes(patient_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
-    if patient.created_by_hospital_id != user.hospital_id or user.role not in {"admin", "dokter"}:
+    if user.role != "superadmin" and (patient.created_by_hospital_id != user.hospital_id or user.role not in {"admin", "dokter"}):
         raise HTTPException(403, "Hanya admin/dokter RS pendaftar yang dapat mengganti barcode pasien.")
     patient.eco_code = unique_code(db, Patient.eco_code, codes.new_eco_code)
     patient.qr_token = unique_code(db, Patient.qr_token, codes.new_qr_token)

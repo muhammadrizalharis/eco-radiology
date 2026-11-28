@@ -50,7 +50,7 @@ def scan_submit(request: Request, code: str = Form(...), db: Session = Depends(g
         patient = db.scalar(select(Patient).where(Patient.eco_code == parsed[1]))
     elif parsed and parsed[0] == "referral":
         referral = db.scalar(select(Referral).where(Referral.code == parsed[1]))
-        if referral and user.hospital_id in {referral.from_hospital_id, referral.to_hospital_id}:
+        if referral and (user.role == "superadmin" or user.hospital_id in {referral.from_hospital_id, referral.to_hospital_id}):
             return redirect(f"/rujukan/{referral.id}")
     if patient is None:
         scan_limiter.hit(key)

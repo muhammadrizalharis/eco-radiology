@@ -22,7 +22,7 @@ router = APIRouter()
 
 def get_referral(db: Session, user: User, referral_id: uuid.UUID) -> Referral:
     referral = db.get(Referral, referral_id)
-    if referral is None or user.hospital_id not in {referral.from_hospital_id, referral.to_hospital_id}:
+    if referral is None or (user.role != "superadmin" and user.hospital_id not in {referral.from_hospital_id, referral.to_hospital_id}):
         raise HTTPException(404, "Rujukan tidak ditemukan.")
     return referral
 

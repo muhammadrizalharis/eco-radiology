@@ -20,6 +20,8 @@ def audit(db: Session, action: str, user: User | None = None, *, patient_id=None
 
 
 def has_patient_access(db: Session, user: User, patient_id: uuid.UUID) -> bool:
+    if user.role == "superadmin":
+        return True
     if user.hospital_id is None:
         return False
     return db.scalar(select(PatientAccess.id).where(
@@ -27,6 +29,8 @@ def has_patient_access(db: Session, user: User, patient_id: uuid.UUID) -> bool:
 
 
 def can_view_study(db: Session, user: User, study: Study) -> bool:
+    if user.role == "superadmin":
+        return True
     if user.hospital_id is None:
         return False
     if study.hospital_id == user.hospital_id:

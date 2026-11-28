@@ -48,6 +48,23 @@ def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = 
     return redirect("/admin")
 
 
+@router.post("/admin/mode-rs", dependencies=[Depends(verify_csrf)])
+def switch_acting_hospital(request: Request, hospital_id: str = Form(...), next: str = Form("/dasbor"),
+                           db: Session = Depends(get_db), user: User = Depends(superadmin)):
+    try:
+        hospital = db.get(Hospital, uuid.UUID(hospital_id))
+    except ValueError:
+        hospital = None
+    if hospital is None or hospital.status != "active":
+        raise HTTPException(404, "Rumah sakit aktif tidak ditemukan.")
+    request.session["act_hid"] = str(hospital.id)
+    audit(db, "mode_rs", user, hospital_id=hospital.id, detail=hospital.name, ip=client_ip(request))
+    db.commit()
+    flash(request, f"Mode RS: semua menu kini dibuka sebagai {hospital.name}.", "info")
+    target = next if next.startswith("/") and not next.startswith(("//", "/\\")) else "/dasbor"
+    return redirect(target)
+
+
 @router.get("/admin/audit")
 def audit_redirect():
     return redirect("/pengaturan/audit", 301)

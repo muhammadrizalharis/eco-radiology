@@ -19,16 +19,16 @@ STAFF_ROLES = ("admin", "dokter", "petugas")
 
 
 def _require_admin(user: User) -> None:
-    if user.role != "admin" or user.hospital_id is None:
+    if not user.can("admin") or user.hospital_id is None:
         raise HTTPException(403, "Hanya admin RS yang dapat mengubah pengaturan ini.")
 
 
 @router.get("/pengaturan")
 def settings_page(request: Request, tab: str = "akun", db: Session = Depends(get_db), user: User = Depends(require_user)):
     users = []
-    if user.role == "admin" and user.hospital_id:
+    if user.can("admin") and user.hospital_id:
         users = db.scalars(select(User).where(User.hospital_id == user.hospital_id).order_by(User.role, User.name)).all()
-    if tab not in {"akun", "rs", "pengguna"} or (tab != "akun" and user.role != "admin"):
+    if tab not in {"akun", "rs", "pengguna"} or (tab != "akun" and not (user.can("admin") and user.hospital_id)):
         tab = "akun"
     return render(request, "settings.html", db=db, user=user, tab=tab, users=users, kinds=HOSPITAL_KINDS,
                   staff_roles={k: ROLES[k] for k in STAFF_ROLES})

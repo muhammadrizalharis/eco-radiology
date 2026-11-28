@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-head">
   <span class="big-icon">{{ icon('brain') }}</span>
-  <div><h1>Analisis AI</h1><p>Seluruh pemeriksaan CT Scan &amp; MRI di {{ user.hospital.name }}</p></div>
+  <div><h1>Analisis AI</h1><p>Seluruh pemeriksaan CT Scan &amp; MRI di {{ 'seluruh rumah sakit (Super Admin)' if user.role == 'superadmin' else user.hospital.name }}</p></div>
   <div class="actions"><a class="btn" href="/diagnosa">{{ icon('plus') }} Analisis Baru</a></div>
 </div>
 <section class="card">
@@ -19,7 +19,7 @@
     <tbody>
     {% for s in studies %}
       {% set ai = s.ai_results|selectattr('status', 'equalto', 'selesai')|list %}
-      <tr><td class="mono small">{{ s.accession }}</td>
+      <tr><td class="mono small">{{ s.accession }}{% if user.role == 'superadmin' %}<div class="tiny muted">{{ s.hospital.name }}</div>{% endif %}</td>
         <td>{% if s.patient %}{{ s.patient.name }}<div class="tiny muted">{{ s.patient.patient_no }}</div>{% else %}<span class="badge badge-warn">Analisis cepat</span>{% endif %}</td>
         <td>{{ m.study_name(s) }}</td><td class="nowrap">{{ s.study_date|tgl }}</td>
         <td class="small">{{ ai[0].label|truncate(60) if ai else '-' }}</td><td>{{ m.study_status(s) }}</td>

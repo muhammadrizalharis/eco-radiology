@@ -26,11 +26,15 @@
       <td><strong>{{ h.name }}</strong><div class="tiny muted">{{ h.kind }} · {{ h.email }}</div></td>
       <td class="mono">{{ h.code }}</td><td>{{ h.city }}</td><td>{{ user_counts.get(h.id, 0) }}</td><td class="nowrap">{{ h.created_at|tgl }}</td>
       <td>{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</td>
-      <td><form method="post" action="/admin/rs/{{ h.id }}/status">
+      <td><div class="row wrap" style="gap:.4rem"><form method="post" action="/admin/rs/{{ h.id }}/status">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         {% if h.status != 'active' %}<button class="btn sm" name="status" value="active">{{ icon('circle-check') }} Aktifkan</button>
         {% else %}<button class="btn sm ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
-      </form></td>
+      </form>
+      {% if h.status == 'active' %}<form method="post" action="/admin/mode-rs">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="hospital_id" value="{{ h.id }}"><input type="hidden" name="next" value="/dasbor">
+        <button class="btn sm outline" {{ 'disabled' if user.hospital_id == h.id }}>{{ icon('eye') }} {{ 'Mode RS aktif' if user.hospital_id == h.id else 'Buka sebagai RS' }}</button>
+      </form>{% endif %}</div></td>
     </tr>
     {% else %}<tr><td colspan="7" class="center muted">Tidak ada data.</td></tr>{% endfor %}
     </tbody>

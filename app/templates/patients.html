@@ -157,7 +157,7 @@
             <table class="tbl"><thead><tr><th>Rumah Sakit</th><th>Melalui</th><th>Sejak</th></tr></thead><tbody>
             {% for a in detail.accesses %}<tr><td>{{ a.hospital.name }}</td><td>{{ labels.ACCESS_VIA.get(a.via, a.via) }}</td><td class="nowrap">{{ a.created_at|tgl }}</td></tr>{% endfor %}
             </tbody></table>
-            {% if p.created_by_hospital_id == user.hospital_id and user.role in ('admin', 'dokter') %}
+            {% if user.role == 'superadmin' or (p.created_by_hospital_id == user.hospital_id and user.role in ('admin', 'dokter')) %}
             <form method="post" action="/pasien/{{ p.id }}/kode-baru" class="mt-2" data-confirm="Buat barcode baru? Kartu lama tidak akan berlaku lagi.">
               {{ m.hidden_csrf() }}<button class="btn sm ghost" type="submit">{{ icon('refresh-cw') }} Ganti barcode (kartu hilang)</button>
             </form>

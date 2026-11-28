@@ -172,8 +172,76 @@ def test_csrf_and_auth_guards(make_client):
     login(client, "super@eco.test", "Super12345")
     assert client.get("/admin").status_code == 200
     assert client.get("/admin/audit").status_code == 200
-    assert client.get("/pasien").status_code == 403
     assert client.get("/healthz").json()["db"] is True
+
+
+def test_superadmin_opens_every_menu_and_feature(make_client):
+    """Super Admin (pengembang) dapat membuka semua menu & menjalankan semua fitur RS melalui Mode RS."""
+    owner, other, sa = make_client(), make_client(), make_client()
+    register(owner, "RS Mode Uji", "admin@modeuji.test")
+    register(other, "RS Lain Uji", "admin@lainuji.test")
+    login(sa, "super@eco.test", "Super12345")
+    with SessionLocal() as db:
+        from app.models import Hospital
+
+        own_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Mode Uji"))
+        other_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Lain Uji"))
+
+    res = sa.post("/admin/mode-rs", data={"csrf_token": token(sa), "hospital_id": str(own_id), "next": "/diagnosa"},
+                  follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"] == "/diagnosa"
+    assert sa.post("/admin/mode-rs", data={"csrf_token": token(sa), "hospital_id": str(own_id), "next": "//evil.example"},
+                   follow_redirects=False).headers["location"] == "/dasbor"
+    page = sa.get("/diagnosa")
+    assert page.status_code == 200 and "Mode RS" in page.text and "RS Mode Uji" in page.text
+
+    for url in ("/dasbor", "/diagnosa", "/pasien", "/pasien/baru", "/pemeriksaan", "/rumah-sakit", "/rujukan?tab=masuk",
+                "/rujukan?tab=keluar", "/pindai", "/berita", "/berita/tulis", "/cari?q=rs", "/pengaturan", "/pengaturan?tab=rs",
+                "/pengaturan?tab=pengguna", "/pengaturan/audit", "/admin", "/api/statistik?hari=7"):
+        assert sa.get(url).status_code == 200, url
+    assert "Profil Rumah Sakit" in sa.get("/pengaturan?tab=rs").text
+
+    # Pasien + unggah CT + AI + diagnosa dokter + rujukan, semuanya oleh Super Admin
+    res = sa.post("/pasien/baru", data={"csrf_token": token(sa, "/pasien/baru"), "name": "Budi Mode", "birth_date": "1985-05-05",
+                                       "sex": "L"}, follow_redirects=False)
+    assert res.status_code == 303
+    with SessionLocal() as db:
+        patient = db.scalar(select(Patient).where(Patient.name == "Budi Mode"))
+        assert patient.created_by_hospital_id == own_id
+    headers = {"X-CSRF-Token": token(sa, "/diagnosa"), "Accept": "application/json"}
+    res = sa.post("/api/pemeriksaan", headers=headers, data={"patient_id": str(patient.id), "modality": "CT", "region": "ginjal",
+                                                             "mode": "deteksi", "study_date": date.today().isoformat()})
+    assert res.status_code == 200, res.text
+    study_id = res.json()["id"]
+    with (SAMPLES / "ct-ginjal-stone.jpg").open("rb") as handle:
+        assert sa.post(f"/api/pemeriksaan/{study_id}/berkas", headers=headers,
+                       files=[("files", ("ct.jpg", handle, "image/jpeg"))]).json()["stored"] == 1
+    assert sa.post(f"/api/pemeriksaan/{study_id}/proses", headers=headers).status_code == 200
+    run_pending()
+    page = sa.get(f"/diagnosa/{study_id}")
+    assert page.status_code == 200 and 'name="impression"' in page.text
+    res = sa.post(f"/pemeriksaan/{study_id}/diagnosa", data={"csrf_token": token(sa), "impression": "Uji Super Admin"},
+                  follow_redirects=False)
+    assert res.status_code == 303
+    res = sa.post(f"/pasien/{patient.id}/rujuk", data={"csrf_token": token(sa, f"/pasien/{patient.id}/rujuk"),
+                                                       "to_hospital_id": str(other_id), "urgency": "biasa",
+                                                       "reason": "Uji rujukan super admin", "study_ids": [study_id]},
+                  follow_redirects=False)
+    assert res.status_code == 303
+    referral_url = res.headers["location"]
+    assert "Buka sebagai RS Lain Uji" in sa.get(referral_url).text
+    sa.post("/admin/mode-rs", data={"csrf_token": token(sa), "hospital_id": str(other_id), "next": referral_url})
+    res = sa.post(f"{referral_url}/tanggapi", data={"csrf_token": token(sa), "action": "diterima"}, follow_redirects=False)
+    assert res.status_code == 303
+    # Dalam Mode RS lain pun data RS mana pun tetap bisa dibuka & dikelola
+    assert sa.get(f"/diagnosa/{study_id}").status_code == 200
+    assert sa.post(f"/pemeriksaan/{study_id}/ai-ulang", data={"csrf_token": token(sa)}, follow_redirects=False).status_code == 303
+    assert sa.post(f"/pasien/{patient.id}/kode-baru", data={"csrf_token": token(sa)}, follow_redirects=False).status_code == 303
+    with SessionLocal() as db:
+        from app.models import User
+
+        superadmin = db.scalar(select(User).where(User.email == "super@eco.test"))
+        assert superadmin.hospital_id is None and superadmin.role == "superadmin"
 
 
 def test_news_pages(make_client):

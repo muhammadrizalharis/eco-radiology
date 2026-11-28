@@ -62,7 +62,7 @@
         {% if own and study.num_slices and not processing %}
         <form method="post" action="/pemeriksaan/{{ study.id }}/ai-ulang">{{ m.hidden_csrf() }}<button class="btn sm soft" type="submit">{{ icon('refresh-cw') }} Analisis ulang</button></form>
         {% endif %}
-        {% if own and not study.diagnoses and not processing and user.role in ('admin', 'dokter') %}
+        {% if own and not study.diagnoses and not processing and user.can('admin', 'dokter') %}
         <form method="post" action="/pemeriksaan/{{ study.id }}/hapus" data-confirm="Hapus pemeriksaan ini beserta semua citranya?">{{ m.hidden_csrf() }}<button class="btn sm ghost" type="submit">{{ icon('trash-2') }} Hapus</button></form>
         {% endif %}
       </div>
@@ -80,9 +80,9 @@
         {% if d.recommendation %}<div class="mt-1"><strong>Rekomendasi:</strong><div class="report-text">{{ d.recommendation }}</div></div>{% endif %}
       </div>
       {% else %}
-      <p class="muted small">Belum ada diagnosa dokter.{% if user.role != 'dokter' %} Diagnosa ditetapkan oleh akun dokter/radiolog.{% endif %}</p>
+      <p class="muted small">Belum ada diagnosa dokter.{% if not user.can('dokter') %} Diagnosa ditetapkan oleh akun dokter/radiolog.{% endif %}</p>
       {% endfor %}
-      {% if user.role == 'dokter' and not processing %}
+      {% if user.can('dokter') and not processing %}
       <form method="post" action="/pemeriksaan/{{ study.id }}/diagnosa" id="dx-form">
         {{ m.hidden_csrf() }}
         {% if (general and general.status == 'selesai') or kd %}

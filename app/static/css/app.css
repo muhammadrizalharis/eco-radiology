@@ -56,6 +56,14 @@ p{margin:0 0 .75em}
 .icon-btn .ic{width:1.5em;height:1.5em}
 .icon-btn .dot{position:absolute;top:4px;right:4px;min-width:19px;height:19px;border-radius:999px;background:#ef4444;color:#fff;font-size:.7rem;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid var(--bg)}
 .vsep{width:1px;height:34px;background:var(--line)}
+.mode-chip{display:flex;align-items:center;gap:.55rem;border:1px solid var(--line);background:var(--teal-50);color:var(--ink);font:inherit;padding:.38rem .7rem;border-radius:12px;cursor:pointer;max-width:270px}
+.mode-chip .ic{flex:none;color:var(--teal-700)}
+.mode-chip .txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;min-width:0}
+.mode-chip .txt small{font-size:.68rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.mode-chip .txt strong{font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.mode-rs .dropdown-menu{min-width:300px;max-height:420px;overflow:auto}
+.mode-rs .dropdown-menu form{margin:0}
+.mode-rs .dropdown-menu button.on{background:var(--teal-50);font-weight:600}
 .user-chip{display:flex;align-items:center;gap:.65rem;cursor:pointer;border:0;background:transparent;font:inherit;color:var(--ink);padding:.2rem .4rem;border-radius:12px}
 .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--teal-800);color:#fff;font-weight:700;font-size:.95rem;flex:none}
 .avatar.lg{width:96px;height:96px;font-size:2rem}
@@ -396,6 +404,8 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
 @media (max-width:760px){
   .content{padding:1rem}.topbar{padding:.7rem 1rem}.footer-note{margin:1rem}
   .user-chip .who{display:none}.vsep{display:none}
+  .mode-chip .txt,.mode-chip>.ic:last-child{display:none}.mode-chip{padding:.45rem}
+  .mode-rs .dropdown-menu{position:fixed;left:.75rem;right:.75rem;top:64px;min-width:0}
   .diag-grid,.grid-2,.grid-4,.filters,.health-bar{grid-template-columns:1fr}
   .page-head h1{font-size:1.7rem}.page-head .big-icon,.page-head .big-icon .ic{width:52px;height:52px}
   .hero-pill{margin-left:0;width:100%}

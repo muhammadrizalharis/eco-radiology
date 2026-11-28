@@ -14,10 +14,15 @@ from ..models import AIResult, Article, Hospital, Patient, PatientAccess, Study,
 router = APIRouter()
 
 
+def _scope_hid(user: User):
+    """Dasbor Super Admin = statistik seluruh platform; akun RS = RS sendiri."""
+    return None if user.role == "superadmin" else user.hospital_id
+
+
 def _scope_studies(user: User):
     stmt = select(Study).where(Study.status != "unggah")
-    if user.hospital_id:
-        stmt = stmt.where(Study.hospital_id == user.hospital_id)
+    if _scope_hid(user):
+        stmt = stmt.where(Study.hospital_id == _scope_hid(user))
     return stmt
 
 
@@ -49,7 +54,7 @@ def _card(title: str, total: int, created: list[datetime], icon: str) -> dict:
 
 @router.get("/dasbor")
 def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    if user.hospital_id:
+    if _scope_hid(user):
         patient_dates = db.scalars(select(PatientAccess.created_at).where(PatientAccess.hospital_id == user.hospital_id)).all()
         ai_dates = db.scalars(select(AIResult.created_at).join(Study).where(
             Study.hospital_id == user.hospital_id, AIResult.status == "selesai")).all()

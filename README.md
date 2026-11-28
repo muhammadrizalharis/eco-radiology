@@ -17,6 +17,7 @@ Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnos
 | **Berita & Informasi Penyakit** | Artikel edukasi per kategori, artikel utama, editor untuk admin |
 | **Portal pasien** | Pasien memindai QR dengan HP → verifikasi tanggal lahir → melihat hasil sendiri (30 menit) |
 | **Pengaturan / Admin** | Profil RS, pengguna (admin/dokter/petugas), verifikasi RS oleh superadmin, audit log |
+| **Super Admin (Mode RS)** | Super Admin memiliki semua hak admin/dokter/petugas dan dapat membuka **semua menu & fitur tanpa kecuali**. Pemilih **Mode RS** di topbar (atau tombol *Buka sebagai RS* di Verifikasi RS) menentukan RS yang dipakai untuk fitur operasional; dasbor dan daftar analisis menampilkan seluruh platform. Aktivitas tetap tercatat atas nama Super Admin di audit log |
 
 ## AI
 

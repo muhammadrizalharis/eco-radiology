@@ -63,6 +63,12 @@
           {% endif %}
         </div>
       </form>
+      {% elif user.role == 'superadmin' and r.status in ('dikirim', 'diterima') %}
+      <form method="post" action="/admin/mode-rs" class="mt-2">
+        {{ m.hidden_csrf() }}<input type="hidden" name="hospital_id" value="{{ r.to_hospital_id }}"><input type="hidden" name="next" value="/rujukan/{{ r.id }}">
+        <p class="small muted">Tanggapan rujukan dilakukan oleh RS tujuan.</p>
+        <button class="btn outline sm">{{ icon('refresh-cw') }} Buka sebagai {{ r.to_hospital.name }}</button>
+      </form>
       {% endif %}
     </section>
     <section class="card">

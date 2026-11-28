@@ -53,6 +53,10 @@ class User(Base):
 
     hospital: Mapped[Hospital | None] = relationship(back_populates="users")
 
+    def can(self, *roles: str) -> bool:
+        """Super Admin (pengembang platform) memiliki semua hak peran RS."""
+        return self.role == "superadmin" or self.role in roles
+
 
 class Patient(Base):
     __tablename__ = "patients"

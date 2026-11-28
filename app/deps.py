@@ -89,8 +89,49 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
-templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="3")
+templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="5")
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)))
+
+
+class ActingUser:
+    """Super Admin yang membuka fitur RS atas nama satu rumah sakit ("Mode RS").
+
+    Hanya `hospital`/`hospital_id` yang diganti; atribut lain (id, nama, peran, sandi) diteruskan ke akun asli,
+    sehingga jejak audit tetap tercatat atas nama Super Admin."""
+
+    _LOCAL = frozenset({"real", "hospital", "hospital_id", "acting"})
+
+    def __init__(self, real: User, hospital: Hospital):
+        self.__dict__.update(real=real, hospital=hospital, hospital_id=hospital.id, acting=True)
+
+    def __getattr__(self, name: str):
+        return getattr(self.__dict__["real"], name)
+
+    def __setattr__(self, name: str, value) -> None:
+        if name in self._LOCAL:
+            raise AttributeError(f"{name} tidak dapat diubah dalam Mode RS")
+        setattr(self.__dict__["real"], name, value)
+
+
+def active_hospitals(db: Session) -> list[Hospital]:
+    return list(db.scalars(select(Hospital).where(Hospital.status == "active").order_by(Hospital.created_at, Hospital.name)).all())
+
+
+def acting_hospital(request: Request, db: Session) -> Hospital | None:
+    hospital = None
+    raw = request.session.get("act_hid")
+    if raw:
+        try:
+            hospital = db.get(Hospital, uuid.UUID(raw))
+        except ValueError:
+            hospital = None
+    if hospital is None or hospital.status != "active":
+        hospital = next(iter(active_hospitals(db)), None)
+        if hospital is not None:
+            request.session["act_hid"] = str(hospital.id)
+        else:
+            request.session.pop("act_hid", None)
+    return hospital
 
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User | None:
@@ -107,6 +148,10 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
     if user.hospital and user.hospital.status != "active":
         request.session.pop("uid", None)
         return None
+    if user.role == "superadmin":
+        hospital = acting_hospital(request, db)
+        if hospital is not None:
+            return ActingUser(user, hospital)  # type: ignore[return-value]
     return user
 
 
@@ -118,8 +163,10 @@ def require_user(user: User | None = Depends(current_user)) -> User:
 
 def require_hospital_user(user: User = Depends(require_user)) -> User:
     if user.hospital_id is None:
-        raise HTTPException(403, "Menu ini digunakan oleh akun rumah sakit (admin, dokter, petugas). Sebagai Super Admin, "
-                                 "kelola platform melalui Daftar Rumah Sakit → Verifikasi Rumah Sakit dan Pengaturan → Audit Log.")
+        if user.role == "superadmin":
+            raise HTTPException(403, "Belum ada rumah sakit aktif. Verifikasi minimal satu rumah sakit melalui "
+                                     "Daftar Rumah Sakit → Verifikasi Rumah Sakit agar menu ini dapat dibuka dalam Mode RS.")
+        raise HTTPException(403, "Menu ini hanya untuk akun rumah sakit.")
     return user
 
 
@@ -148,18 +195,18 @@ def client_ip(request: Request) -> str:
 
 
 def notifications(db: Session, user: User | None) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if user and user.role == "superadmin":
+        pending = db.scalar(select(func.count(Hospital.id)).where(Hospital.status == "pending")) or 0
+        if pending:
+            items.append({"text": f"{pending} rumah sakit menunggu verifikasi", "url": "/admin", "icon": "building"})
     if not user or not user.hospital_id:
-        if user and user.role == "superadmin":
-            pending = db.scalar(select(func.count(Hospital.id)).where(Hospital.status == "pending")) or 0
-            if pending:
-                return [{"text": f"{pending} rumah sakit menunggu verifikasi", "url": "/admin", "icon": "building"}]
-        return []
-    items = []
+        return items
     referrals = db.scalars(select(Referral).where(Referral.to_hospital_id == user.hospital_id, Referral.status == "dikirim")
                            .order_by(Referral.created_at.desc()).limit(5)).all()
     for ref in referrals:
         items.append({"text": f"Rujukan masuk {ref.code} dari {ref.from_hospital.name}", "url": f"/rujukan/{ref.id}", "icon": "send"})
-    if user.role in {"dokter", "admin"}:
+    if user.can("dokter", "admin"):
         waiting = db.scalars(select(Study).where(Study.hospital_id == user.hospital_id, Study.status == "menunggu_diagnosa")
                              .order_by(Study.created_at.desc()).limit(5)).all()
         for study in waiting:
@@ -173,6 +220,7 @@ def render(request: Request, template: str, db: Session | None = None, user: Use
         "request": request, "user": user, "csrf": csrf_token(request), "flashes": flashes,
         "notifications": notifications(db, user) if db is not None and user is not None else [],
         "path": request.url.path,
+        "acting_options": active_hospitals(db) if db is not None and user is not None and user.role == "superadmin" else [],
     }
     base.update(context)
     return templates.TemplateResponse(request, template, base, status_code=status_code)
