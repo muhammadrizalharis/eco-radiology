@@ -45,8 +45,13 @@ def tgl_panjang(value: date | None) -> str:
     return f"{value.day} {labels.MONTHS_ID_LONG[value.month - 1]} {value.year}"
 
 
+TITLES = {"dr", "drg", "prof", "ir", "h", "hj", "ns", "apt", "bd"}
+
+
 def initials(name: str) -> str:
-    parts = [p for p in (name or "").replace(".", " ").split() if p and p[0].isalpha()]
+    base = (name or "").split(",")[0]  # buang gelar di belakang koma (Sp.Rad, M.Kes, ...)
+    words = [w.strip(".") for w in base.split()]
+    parts = [w for w in words if w and w[0].isalpha() and w.lower() not in TITLES]
     return ("".join(p[0] for p in parts[:2]) or "?").upper()
 
 
@@ -84,7 +89,7 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
-templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="1")
+templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="3")
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)))
 
 
@@ -113,7 +118,8 @@ def require_user(user: User | None = Depends(current_user)) -> User:
 
 def require_hospital_user(user: User = Depends(require_user)) -> User:
     if user.hospital_id is None:
-        raise HTTPException(403, "Fitur ini khusus akun rumah sakit.")
+        raise HTTPException(403, "Menu ini digunakan oleh akun rumah sakit (admin, dokter, petugas). Sebagai Super Admin, "
+                                 "kelola platform melalui Daftar Rumah Sakit → Verifikasi Rumah Sakit dan Pengaturan → Audit Log.")
     return user
 
 

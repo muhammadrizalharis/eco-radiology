@@ -35,8 +35,6 @@ class Settings:
     vlm_timeout: int
     translate_models: tuple[str, ...]
     ollama_keep_alive: str
-    kidney_model_path: Path
-    kidney_threshold: float
     rs_auto_approve: bool
     superadmin_email: str
     superadmin_password: str
@@ -69,8 +67,6 @@ def get_settings() -> Settings:
         vlm_timeout=int(os.environ.get("VLM_TIMEOUT", "300")),
         translate_models=tuple(m.strip() for m in os.environ.get("TRANSLATE_MODELS", "gemma4:latest,qwen2.5:7b-instruct").split(",") if m.strip()),
         ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
-        kidney_model_path=Path(os.environ.get("KIDNEY_MODEL_PATH", str(BASE_DIR / "models" / "kidney_stone_cae_seed46.pt"))),
-        kidney_threshold=float(os.environ.get("KIDNEY_THRESHOLD", "0.5")),
         rs_auto_approve=_bool("RS_AUTO_APPROVE", True),
         superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
         superadmin_password=os.environ.get("SUPERADMIN_PASSWORD", ""),

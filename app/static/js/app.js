@@ -76,4 +76,23 @@
   if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+
+  // Rentang tanggal (satu kolom "Rentang Tanggal" seperti desain)
+  $$("[data-date-range]").forEach((box) => {
+    const label = box.querySelector("[data-date-range-label]");
+    const [from, to] = box.querySelectorAll('input[type="date"]');
+    const fmt = (v) => (v ? new Date(v + "T00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "…");
+    const sync = () => { label.textContent = from.value || to.value ? `${fmt(from.value)} – ${fmt(to.value)}` : "Rentang Tanggal"; };
+    box.querySelector("[data-date-range-toggle]").addEventListener("click", (e) => { e.stopPropagation(); box.classList.toggle("open"); });
+    box.querySelector("[data-date-range-clear]").addEventListener("click", () => { from.value = ""; to.value = ""; sync(); });
+    [from, to].forEach((el) => el.addEventListener("change", sync));
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) box.classList.remove("open"); });
+    sync();
+  });
+
+  // Dropdown chip kategori "Lainnya"
+  $$("[data-chip-more]").forEach((wrap) => {
+    wrap.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); wrap.classList.toggle("open"); });
+    document.addEventListener("click", () => wrap.classList.remove("open"));
+  });
 })();

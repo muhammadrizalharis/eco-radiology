@@ -3,7 +3,7 @@
 {% block title %}Buat Rujukan{% endblock %}
 {% block content %}
 <div class="page-head">
-  <span class="big-icon">{{ icon('send') }}</span>
+  <span class="big-icon">{{ icon('hospital-solid') }}</span>
   <div><h1>Buat Rujukan</h1><p>{{ patient.name }} · {{ patient.patient_no }}</p></div>
 </div>
 <form method="post" action="/pasien/{{ patient.id }}/rujuk" class="grid grid-dash">

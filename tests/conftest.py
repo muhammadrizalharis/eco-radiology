@@ -47,6 +47,41 @@ def make_client():
         client.__exit__(None, None, None)
 
 
+@pytest.fixture(scope="session")
+def specialist_dir():
+    """Paket model spesialis uji (bobot acak) agar alur web teruji tanpa bergantung pada hasil pelatihan."""
+    import json
+
+    import torch
+
+    from app.ai import archs
+
+    folder = _TMP / "specialist"
+    folder.mkdir(parents=True, exist_ok=True)
+    classes = ["Non-Stone", "Stone"]
+    torch.manual_seed(0)
+    model = archs.build("effnet_b3", len(classes))
+    meta = {"task": "kidney_stone_ct", "title": "Deteksi Batu Ginjal (CT)", "arch": "effnet_b3", "arch_label": "EfficientNet-B3",
+            "classes": classes, "display": {"Non-Stone": "Tidak tampak batu ginjal", "Stone": "Batu Ginjal (Nefrolitiasis)"},
+            "short": {"Stone": "Batu"}, "normal": ["Non-Stone"], "dataset": "D1 Kidney stone CT", "source": "uji",
+            "n_test": 10, "test_mean_sd_3seeds": {k: {"mean": 0.9, "sd": 0.01} for k in ("accuracy", "f1_macro", "auc_macro")}}
+    torch.save({"state_dict": model.state_dict(), "meta": meta}, folder / "kidney_stone_ct.pt")
+    (folder / "registry.json").write_text(json.dumps({"kidney_stone_ct": meta}))
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def use_specialists(monkeypatch, specialist_dir):
+    from app.ai import specialist
+
+    monkeypatch.setattr(specialist, "SPECIALIST_DIR", specialist_dir)
+    specialist.registry.cache_clear()
+    specialist.get.cache_clear()
+    yield
+    specialist.registry.cache_clear()
+    specialist.get.cache_clear()
+
+
 @pytest.fixture(autouse=True)
 def fake_vlm(monkeypatch):
     def analyze(images, modality, region, contrast, clinical):

@@ -22,7 +22,20 @@
 {%- endmacro %}
 
 {% macro study_name(study) -%}
-{{ 'CT Scan' if study.modality == 'CT' else 'MRI' }} {{ labels.REGIONS.get(study.region, study.region) }}
+{{ labels.exam_label(study.modality, study.region) }}
+{%- endmacro %}
+
+{% macro ai_status(study) -%}
+{% set results = study.ai_results %}
+{% if study.status in ('diproses', 'analisis_ai') or results | selectattr('status', 'in', ['antri', 'proses']) | list %}
+<span class="badge badge-warn badge-ic">{{ icon('hourglass-solid') }} Diproses</span>
+{% elif study.status == 'gagal' %}
+<span class="badge badge-danger badge-ic">{{ icon('circle-x') }} Gagal</span>
+{% elif results | selectattr('status', 'equalto', 'selesai') | list %}
+<span class="badge badge-ok badge-ic">{{ icon('check-solid') }} Selesai</span>
+{% else %}
+<span class="badge badge-muted badge-ic">{{ icon('clock') }} Menunggu</span>
+{% endif %}
 {%- endmacro %}
 
 {% macro pager(page, has_next, base) -%}

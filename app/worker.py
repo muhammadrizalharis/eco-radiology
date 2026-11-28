@@ -16,13 +16,12 @@ from PIL import Image
 from .config import get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .imaging import convert_files, to_png, to_thumbnail
-from .labels import KIDNEY_REGIONS
+from .labels import SPECIALIST_TASKS
 from .models import AIResult, Job, Study
 from .services import claim_job, enqueue, requeue_stale_jobs
 from .storage import get_storage
 
 log = logging.getLogger("eco.worker")
-_kidney_model = None
 _running = True
 
 
@@ -89,61 +88,35 @@ def _load_slice(study_id, index: int) -> np.ndarray:
     return np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
 
 
-def kidney_model():
-    global _kidney_model
-    if _kidney_model is None:
-        from .ai.kidney import KidneyStoneModel
+def run_specialist(db, study: Study, result: AIResult) -> int | None:
+    from .ai import specialist
 
-        _kidney_model = KidneyStoneModel(get_settings().kidney_model_path)
-    return _kidney_model
-
-
-def run_kidney(db, study: Study, result: AIResult) -> int | None:
-    from .ai.kidney import gradcam_overlay_png, heat_box, side_label
-
-    settings = get_settings()
-    model = kidney_model()
+    task = result.engine.split(":", 1)[1]
     result.status = "proses"
     db.commit()
-    images = [_load_slice(study.id, i) for i in range(study.num_slices)]
-    probabilities = model.predict(images)
-    top = int(np.argmax(probabilities))
-    top_prob = float(probabilities[top])
-    positive = top_prob >= settings.kidney_threshold
-    cam = model.gradcam(images[top], target=1)
-    box = heat_box(cam) if positive else None
-    heat_key = f"studies/{study.id}/ai/{result.id}_heatmap.png"
-    get_storage().put_bytes(heat_key, gradcam_overlay_png(images[top], cam), "image/png")
-    order = np.argsort(-probabilities)[:5]
-    result.heatmap_key = heat_key
-    result.label = "Terindikasi batu ginjal (nefrolitiasis)" if positive else "Tidak terdeteksi batu ginjal"
-    result.confidence = top_prob if positive else 1.0 - top_prob
-    location = side_label(box["cx"]) if box else "-"
-    count_positive = int((probabilities >= settings.kidney_threshold).sum())
-    if positive:
-        result.summary = (
-            f"Model mendeteksi pola batu ginjal pada {count_positive} dari {len(images)} slice "
-            f"(probabilitas tertinggi {top_prob:.1%} pada slice {top + 1}). Lokasi aktivasi: {location}."
-        )
+    indices = specialist.sample_indices(study.num_slices)
+    images = [_load_slice(study.id, i) for i in indices]
+    out = specialist.analyze(task, images, indices)
+    cam = out.pop("cam")
+    if cam is not None:
+        key = f"studies/{study.id}/ai/{result.id}_heatmap.png"
+        get_storage().put_bytes(key, specialist.overlay_png(_load_slice(study.id, out["slice"]), cam), "image/png")
+        result.heatmap_key = key
+    result.label = out["display"] if not out["normal"] else f"Tidak terdeteksi kelainan — {out['display']}"
+    result.confidence = out["confidence"]
+    if out["normal"]:
+        result.summary = (f"{out['title']}: tidak ditemukan pola kelainan pada {out['slices_analyzed']} slice yang dianalisis "
+                          f"(kelas '{out['display']}', keyakinan {out['confidence']:.1%}).")
     else:
-        result.summary = (
-            f"Tidak ditemukan pola batu ginjal pada {len(images)} slice yang dianalisis "
-            f"(probabilitas tertinggi {top_prob:.1%}, ambang {settings.kidney_threshold:.0%})."
-        )
-    result.details = {
-        "disease": "Batu ginjal (Nefrolitiasis)" if positive else "Tidak ada batu ginjal terdeteksi",
-        "probabilities": [round(float(p), 4) for p in probabilities],
-        "top_slice": top, "top_probability": round(top_prob, 4),
-        "top_slices": [{"index": int(i), "probability": round(float(probabilities[i]), 4)} for i in order],
-        "positive_slices": count_positive, "threshold": settings.kidney_threshold,
-        "box": box, "location": location,
-        "validation": model.test_metrics, "source": model.source,
-    }
-    result.model_name = "CNN Autoencoder EfficientNet-B3 (KK Desi, seed 46)"
+        result.summary = (f"{out['title']}: terindikasi {out['display']} dengan keyakinan {out['confidence']:.1%} "
+                          f"pada slice {out['slice'] + 1}; {out['slices_abnormal']} dari {out['slices_analyzed']} slice berpola abnormal. "
+                          f"Lokasi aktivasi: {out['location']}.")
+    result.details = {k: v for k, v in out.items()}
+    result.model_name = f"{out['model']} — dilatih pada {out['dataset']}"
     result.status = "selesai"
     result.finished_at = _now()
     db.commit()
-    return top
+    return None if out["normal"] else out["slice"]
 
 
 def _representative(study: Study, prefer: int | None) -> list[int]:
@@ -190,9 +163,11 @@ def run_ai(db, study: Study) -> None:
         db.delete(old)
     db.commit()
     mode = (study.meta or {}).get("mode", "deteksi")
+    from .ai import specialist
+
     planned = []
-    if study.modality == "CT" and study.region in KIDNEY_REGIONS and mode == "deteksi" and settings.kidney_model_path.exists():
-        planned.append("kidney_cae")
+    if mode == "deteksi":
+        planned += [f"spec:{t}" for t in SPECIALIST_TASKS.get((study.modality, study.region), []) if specialist.available(t)]
     planned.append("medgemma")
     results = {}
     for engine in planned:
@@ -205,13 +180,17 @@ def run_ai(db, study: Study) -> None:
     db.commit()
 
     prefer = None
-    if "kidney_cae" in results:
+    for engine, item in results.items():
+        if not engine.startswith("spec:"):
+            continue
         try:
-            prefer = run_kidney(db, study, results["kidney_cae"])
+            found = run_specialist(db, study, item)
+            prefer = prefer if prefer is not None else found
         except Exception as exc:
-            log.exception("AI ginjal gagal")
+            log.exception("AI spesialis %s gagal", engine)
             db.rollback()
-            results["kidney_cae"].status, results["kidney_cae"].error = "gagal", str(exc)[:1000]
+            item.status, item.error = "gagal", str(exc)[:1000]
+            item.finished_at = _now()
             db.commit()
     vlm_result = results["medgemma"]
     if vlm_result.status != "dilewati":

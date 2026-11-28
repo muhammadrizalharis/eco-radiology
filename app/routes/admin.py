@@ -49,6 +49,11 @@ def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = 
 
 
 @router.get("/admin/audit")
+def audit_redirect():
+    return redirect("/pengaturan/audit", 301)
+
+
+@router.get("/pengaturan/audit")
 def audit_log(request: Request, page: int = 1, aksi: str = "", db: Session = Depends(get_db), user: User = Depends(superadmin)):
     stmt = select(AuditLog)
     if aksi:

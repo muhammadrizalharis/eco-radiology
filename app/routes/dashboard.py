@@ -59,10 +59,10 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     hospital_dates = db.scalars(select(Hospital.created_at).where(Hospital.status == "active")).all()
     study_dates = db.scalars(_scope_studies(user).with_only_columns(Study.created_at)).all()
     cards = [
-        _card("Total Pasien", len(patient_dates), list(patient_dates), "users"),
-        _card("Rumah Sakit", len(hospital_dates), list(hospital_dates), "building"),
-        _card("Analisis AI", len(ai_dates), list(ai_dates), "brain"),
-        _card("CT Scan & MRI", len(study_dates), list(study_dates), "scan"),
+        _card("Total Pasien", len(patient_dates), list(patient_dates), "users-solid"),
+        _card("Rumah Sakit", len(hospital_dates), list(hospital_dates), "hospital-solid"),
+        _card("Analisis AI", len(ai_dates), list(ai_dates), "brain-solid"),
+        _card("CT Scan & MRI", len(study_dates), list(study_dates), "ct-machine"),
     ]
     latest_image = None
     if user.hospital_id:

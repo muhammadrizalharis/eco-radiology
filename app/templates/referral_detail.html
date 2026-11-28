@@ -4,7 +4,7 @@
 {% block content %}
 {% set r = referral %}
 <div class="page-head">
-  <span class="big-icon">{{ icon('send') }}</span>
+  <span class="big-icon">{{ icon('hospital-solid') }}</span>
   <div><h1>Rujukan <span class="mono">{{ r.code }}</span></h1>
     <p>{{ r.from_hospital.name }} → {{ r.to_hospital.name }} · {{ badge(labels.REFERRAL_STATUS[r.status]) }} {{ badge(labels.URGENCY[r.urgency]) }}</p></div>
   <div class="actions">

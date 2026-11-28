@@ -17,8 +17,8 @@
     <div>
       <div class="label">{{ c.title }}</div>
       <div class="value">{{ '{:,}'.format(c.total).replace(',', '.') }}</div>
-      {% if c.growth is not none %}<div class="growth {{ 'down' if c.growth < 0 }}">{{ '↑' if c.growth >= 0 else '↓' }} {{ c.growth|abs }}% <span class="tiny muted">30 hari</span></div>
-      {% else %}<div class="growth muted tiny">belum ada data</div>{% endif %}
+      {% if c.growth is not none %}<div class="growth {{ 'down' if c.growth < 0 }}" title="Perubahan 30 hari terakhir dibanding 30 hari sebelumnya">{{ '↑' if c.growth >= 0 else '↓' }} {{ c.growth|abs }}%</div>
+      {% else %}<div class="growth" title="Belum ada data pembanding">↑ 0%</div>{% endif %}
     </div>
     <svg class="spark" data-spark="{{ c.spark|join(',') }}" viewBox="0 0 96 36" preserveAspectRatio="none" aria-hidden="true"></svg>
   </div>
@@ -50,8 +50,7 @@
         <h3 style="font-size:1.15rem">{{ m.study_name(latest_image) }}</h3>
         <div class="small">ID Pasien : <strong>{{ latest_image.patient.patient_no if latest_image.patient else 'Analisis cepat' }}</strong></div>
         <div class="small">Tanggal : <strong>{{ latest_image.study_date|tgl }}</strong></div>
-        <div>{{ m.study_status(latest_image) }}</div>
-        <a class="btn mt-1" href="/diagnosa/{{ latest_image.id }}" style="margin-top:auto">{{ icon('image') }} Lihat Detail {{ icon('arrow-right') }}</a>
+        <a class="btn mt-1" href="/diagnosa/{{ latest_image.id }}" style="margin-top:auto;align-self:flex-start">{{ icon('image') }} Lihat Detail {{ icon('arrow-right') }}</a>
       </div>
     </div>
     {% else %}
@@ -62,7 +61,7 @@
 
 <div class="grid grid-dash mt-3">
   <section class="card">
-    <div class="section-title">{{ icon('brain') }} Analisis AI Terbaru {% if user.hospital_id %}<a class="link" href="/pemeriksaan">Lihat Semua {{ icon('arrow-right') }}</a>{% endif %}</div>
+    <div class="section-title"><span class="ai-chip">AI</span> Analisis AI Terbaru {% if user.hospital_id %}<a class="link" href="/pemeriksaan">Lihat Semua {{ icon('arrow-right') }}</a>{% endif %}</div>
     <div class="table-wrap">
       <table class="tbl">
         <thead><tr><th>No</th><th>ID Pasien</th><th>Modalitas</th><th>Tanggal</th><th>Status</th><th class="center">Aksi</th></tr></thead>
@@ -73,7 +72,7 @@
             <td>{{ s.patient.patient_no if s.patient else '—' }}</td>
             <td>{{ 'CT Scan' if s.modality == 'CT' else 'MRI' }}</td>
             <td class="nowrap">{{ s.study_date|tgl }}</td>
-            <td>{{ m.study_status(s) }}</td>
+            <td>{{ m.ai_status(s) }}</td>
             <td class="center">{% if user.hospital_id %}<a class="eye" href="/diagnosa/{{ s.id }}" title="Lihat">{{ icon('eye') }}</a>{% endif %}</td>
           </tr>
         {% else %}

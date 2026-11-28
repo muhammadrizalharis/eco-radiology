@@ -26,6 +26,37 @@ REGIONS_EN = {
 
 KIDNEY_REGIONS = {"ginjal", "abdomen"}
 
+# Nama "Jenis Pemeriksaan" seperti di desain (Brain CT Scan, ...), per modalitas & region.
+EXAM_NAMES = {
+    "kepala": ("Brain CT Scan", "Brain MRI"), "leher": ("Neck CT Scan", "Neck MRI"), "thorax": ("Chest CT Scan", "Chest MRI"),
+    "jantung": ("Cardiac CT Scan", "Cardiac MRI"), "abdomen": ("Abdomen CT Scan", "Abdomen MRI"),
+    "ginjal": ("Kidney CT Scan", "Kidney MRI"), "hati": ("Liver CT Scan", "Liver MRI"), "pankreas": ("Pancreas CT Scan", "Pancreas MRI"),
+    "pelvis": ("Pelvis CT Scan", "Pelvis MRI"), "tulang_belakang": ("Spine CT Scan", "Spine MRI"),
+    "muskuloskeletal": ("Musculoskeletal CT Scan", "Musculoskeletal MRI"), "lainnya": ("CT Scan (region lain)", "MRI (region lain)"),
+}
+
+# Model spesialis per (modalitas, region); urutan = utama → pendukung.
+SPECIALIST_TASKS = {
+    ("CT", "kepala"): ["stroke_ct"],
+    ("MRI", "kepala"): ["brain_tumor_mri"],
+    ("CT", "thorax"): ["lung_cancer_ct", "covid_ct"],
+    ("CT", "ginjal"): ["kidney_ct4", "kidney_stone_ct"],
+    ("CT", "abdomen"): ["kidney_ct4", "kidney_stone_ct"],
+}
+
+
+def exam_label(modality: str, region: str) -> str:
+    names = EXAM_NAMES.get(region)
+    if not names:
+        return f"{MODALITIES.get(modality, modality)} {REGIONS.get(region, region)}"
+    return names[1] if modality == "MRI" else names[0]
+
+
+def exam_options(modality: str) -> list[tuple[str, str, bool]]:
+    """[(region, label, ada_model_spesialis)] — region dengan model spesialis ditampilkan lebih dulu."""
+    rows = [(r, exam_label(modality, r), (modality, r) in SPECIALIST_TASKS) for r in REGIONS]
+    return sorted(rows, key=lambda x: (not x[2], list(REGIONS).index(x[0])))
+
 ANALYSIS_MODES = {
     "deteksi": "Deteksi Penyakit (AI spesialis + AI umum)",
     "deskripsi": "Deskripsi Temuan (AI umum saja)",
@@ -49,7 +80,6 @@ AI_STATUS = {
 }
 
 AI_ENGINES = {
-    "kidney_cae": "AI Batu Ginjal (CNN Autoencoder – riset KK Desi)",
     "medgemma": "AI Radiologi Umum (MedGemma)",
 }
 

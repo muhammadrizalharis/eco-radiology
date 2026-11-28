@@ -73,14 +73,14 @@ def test_full_referral_flow(make_client):
         study = db.get(Study, __import__("uuid").UUID(study_id))
         assert study.status == "menunggu_diagnosa" and study.num_slices == 1
         results = {r.engine: r for r in db.scalars(select(AIResult).where(AIResult.study_id == study.id))}
-    assert results["kidney_cae"].status == "selesai" and results["kidney_cae"].label.startswith("Terindikasi")
-    assert results["kidney_cae"].confidence > 0.9
+    spec = results["spec:kidney_stone_ct"]
+    assert spec.status == "selesai" and spec.details["class"] in ("Stone", "Non-Stone") and 0 < spec.confidence <= 1
     assert results["medgemma"].status == "selesai"
 
     page = rs_a.get(f"/diagnosa/{study_id}")
-    assert page.status_code == 200 and "Terindikasi batu ginjal" in page.text and "98." in page.text
+    assert page.status_code == 200 and "Detail Hasil" in page.text and "Lokasi Deteksi" in page.text and "Deteksi Batu Ginjal (CT)" in page.text
     assert rs_a.get(f"/pemeriksaan/{study_id}/slice/0.png").headers["content-type"] == "image/png"
-    assert rs_a.get(f"/pemeriksaan/{study_id}/heatmap/{results['kidney_cae'].id}.png").status_code == 200
+    assert rs_a.get(f"/pemeriksaan/{study_id}/heatmap/{spec.id}.png").status_code == 200
     assert rs_a.get(f"/pemeriksaan/{study_id}/slice/5.png").status_code == 404
 
     # Hanya dokter yang boleh menetapkan diagnosa

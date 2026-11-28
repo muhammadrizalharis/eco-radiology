@@ -29,6 +29,8 @@
       this.boxEl.className = "box";
       this.boxEl.hidden = true;
       this.boxEl.innerHTML = "<span></span>";
+      this.img.hidden = true;
+      this.heat.hidden = true;
       this.layer.append(this.img, this.heat, this.boxEl);
       this.stage.tabIndex = 0;
       this.img.addEventListener("load", () => this.placeBox());
@@ -59,6 +61,7 @@
       if (!n) return;
       this.index = Math.max(0, Math.min(n - 1, i | 0));
       this.img.src = this.urlFor(this.index);
+      this.img.hidden = false;
       if (this.slider) this.slider.value = this.index;
       const atBox = this.opts.boxIndex !== null && this.opts.boxIndex === this.index;
       if (this.opts.heat && atBox) { if (!this.heat.src) this.heat.src = this.opts.heat; this.heat.hidden = false; }

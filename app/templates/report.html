@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}"></head>
 <body>
 <div class="toolbar"><a href="/diagnosa/{{ study.id }}">← Kembali</a><button class="primary" onclick="window.print()">Cetak / Simpan PDF</button></div>
-{% set kd = kidney.details if kidney else {} %}
+{% set kd = primary.details if primary and primary.status == 'selesai' else {} %}
 <div class="sheet">
   <div class="kop">
     <img src="/static/icons/logo-dark.svg" alt="">
@@ -28,9 +28,9 @@
   {% if study.num_slices %}
   <h2>Citra</h2>
   <div class="images">
-    {% set picks = [kd.get('top_slice')] if kd.get('top_slice') is not none else [] %}
+    {% set picks = [kd.get('slice')] if kd.get('slice') is not none else [] %}
     {% for i in (picks + [study.num_slices // 4, study.num_slices // 2, (study.num_slices * 3) // 4])|unique|list %}{% if loop.index <= 3 %}<img src="/pemeriksaan/{{ study.id }}/slice/{{ i }}.png" alt="">{% endif %}{% endfor %}
-    {% if kidney and kidney.heatmap_key %}<img src="/pemeriksaan/{{ study.id }}/heatmap/{{ kidney.id }}.png" alt="Heatmap">{% endif %}
+    {% if primary and primary.heatmap_key %}<img src="/pemeriksaan/{{ study.id }}/heatmap/{{ primary.id }}.png" alt="Heatmap">{% endif %}
   </div>
   {% endif %}
 
@@ -47,17 +47,18 @@
   {% endfor %}
 
   <h2>Hasil Analisis AI <span class="badge">alat bantu skrining</span></h2>
-  {% if kidney and kidney.status == 'selesai' %}
+  {% for r in specs if r.status == 'selesai' %}
+  {% set d = r.details %}
   <div class="box ai">
-    <b>{{ kidney.label }}</b> — keyakinan {{ '%.1f'|format(kidney.confidence * 100) }}%<br>
-    Lokasi aktivasi: {{ kd.get('location', '-') }} · slice positif {{ kd.get('positive_slices', 0) }}/{{ kd.get('probabilities', [])|length }}<br>
-    <span style="font-size:11px;color:#6b818b">{{ kidney.model_name }}; validasi uji akurasi {{ '%.1f'|format(kd.get('validation', {}).get('accuracy', 0) * 100) }}%.</span>
+    <b>{{ d.get('title') }}:</b> {{ d.get('display') }} — keyakinan {{ '%.1f'|format(r.confidence * 100) }}%{% if d.get('location') and d.get('location') != '-' %}; lokasi: {{ d.location }}{% endif %}<br>
+    {% set mt = d.get('metrics', {}) %}
+    <span style="font-size:11px;color:#6b818b">{{ d.get('model') }}, dilatih pada {{ d.get('dataset') }}{% if mt %}; kinerja test 3 seed: akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}.</span>
   </div>
-  {% endif %}
+  {% endfor %}
   {% if general and general.status == 'selesai' %}
   <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }})</b><div class="pre">{{ general.summary }}</div></div>
   {% endif %}
-  {% if not (kidney and kidney.status == 'selesai') and not (general and general.status == 'selesai') %}<div class="box">Belum ada hasil AI.</div>{% endif %}
+  {% if not (specs | selectattr('status', 'equalto', 'selesai') | list) and not (general and general.status == 'selesai') %}<div class="box">Belum ada hasil AI.</div>{% endif %}
 
   <div class="sign">
     {% if qr %}<div class="qrblock">{{ qr|safe }}<div>Pindai untuk membuka rekam pencitraan<br>pasien di ECO-RADIOLOGY<br><b>{{ study.patient.eco_code }}</b></div></div>{% else %}<div></div>{% endif %}

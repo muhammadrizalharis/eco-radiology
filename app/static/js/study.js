@@ -20,12 +20,13 @@
 
   document.querySelectorAll("svg[data-probs]").forEach((svg) => {
     const probs = svg.dataset.probs.split(",").map(Number);
+    const sliceOf = svg.dataset.index ? svg.dataset.index.split(",").map(Number) : probs.map((_, i) => i);
     const thr = +svg.dataset.threshold || 0.5;
     const n = probs.length, w = 300 / n;
     let out = `<line x1="0" x2="300" y1="${68 - thr * 64}" y2="${68 - thr * 64}" stroke="#e5484d" stroke-dasharray="4 3"/>`;
     probs.forEach((p, i) => {
       const h = Math.max(1, p * 64);
-      out += `<rect x="${i * w + 0.5}" y="${68 - h}" width="${Math.max(w - 1, 1)}" height="${h}" fill="${p >= thr ? "#e5484d" : "#2dc2bb"}" data-i="${i}"><title>Slice ${i + 1}: ${(p * 100).toFixed(1)}%</title></rect>`;
+      out += `<rect x="${i * w + 0.5}" y="${68 - h}" width="${Math.max(w - 1, 1)}" height="${h}" fill="${p >= thr ? "#e5484d" : "#2dc2bb"}" data-i="${sliceOf[i]}"><title>Slice ${sliceOf[i] + 1}: ${(p * 100).toFixed(1)}%</title></rect>`;
     });
     svg.innerHTML = out;
     svg.style.cursor = "pointer";

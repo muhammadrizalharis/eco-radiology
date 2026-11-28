@@ -3,9 +3,10 @@
 {% block title %}Audit Log{% endblock %}
 {% block content %}
 <div class="page-head">
-  <span class="big-icon">{{ icon('clipboard-list') }}</span>
-  <div><h1>Audit Log</h1><p>Jejak akses dan perubahan data (siapa, kapan, dari RS mana)</p></div>
+  <span class="big-icon">{{ icon('settings') }}</span>
+  <div><h1>Pengaturan</h1><p>Audit log: jejak akses dan perubahan data (siapa, kapan, dari RS mana)</p></div>
 </div>
+{% include "_settings_tabs.html" %}
 <section class="card">
   <form method="get" class="row mb-2" style="max-width:420px">
     <select name="aksi" onchange="this.form.submit()"><option value="">Semua aksi</option>{% for a in actions %}<option {{ 'selected' if a == aksi }}>{{ a }}</option>{% endfor %}</select>
@@ -20,6 +21,6 @@
     {% else %}<tr><td colspan="7" class="center muted">Belum ada catatan.</td></tr>{% endfor %}
     </tbody>
   </table></div>
-  {{ m.pager(page, has_next, '/admin/audit?aksi=' ~ aksi ~ '&') }}
+  {{ m.pager(page, has_next, '/pengaturan/audit?aksi=' ~ aksi ~ '&') }}
 </section>
 {% endblock %}

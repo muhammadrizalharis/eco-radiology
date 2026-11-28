@@ -2,10 +2,11 @@
 {% block title %}Verifikasi Rumah Sakit{% endblock %}
 {% block content %}
 <div class="page-head">
-  <span class="big-icon">{{ icon('shield-check') }}</span>
-  <div><h1>Admin Platform</h1><p>Verifikasi rumah sakit dan pantau penggunaan ECO-RADIOLOGY</p></div>
-  <div class="actions"><a class="btn outline" href="/admin/audit">{{ icon('clipboard-list') }} Audit Log</a></div>
+  <span class="big-icon">{{ icon('hospital-solid') }}</span>
+  <div><h1>Daftar Rumah Sakit</h1><p>Verifikasi rumah sakit dan pantau penggunaan ECO-RADIOLOGY</p></div>
+  <div class="actions"><a class="btn outline" href="/pengaturan/audit">{{ icon('clipboard-list') }} Audit Log</a></div>
 </div>
+{% include "_rs_tabs.html" %}
 <div class="grid grid-4">
   <div class="stat">{{ icon('building-2', 'big') }}<div><div class="label">Rumah Sakit</div><div class="value">{{ stats.hospitals }}</div><div class="growth">{{ stats.pending }} menunggu</div></div></div>
   <div class="stat">{{ icon('users', 'big') }}<div><div class="label">Pasien</div><div class="value">{{ stats.patients }}</div><div class="growth">{{ stats.users }} pengguna</div></div></div>

@@ -11,7 +11,6 @@ x-app-env: &app-env
     S3_ENDPOINT: http://127.0.0.1:59096
     S3_BUCKET: eco-radiology
     OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11436}
-    KIDNEY_MODEL_PATH: /app/models/kidney_stone_cae_seed46.pt
   restart: unless-stopped
   depends_on:
     db:

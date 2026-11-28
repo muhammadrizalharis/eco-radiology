@@ -6,15 +6,25 @@
 <div class="page-head">
   <span class="big-icon">{{ icon('newspaper') }}</span>
   <div><h1>Berita &amp; Informasi Penyakit</h1><p>Informasi terpercaya seputar penyakit yang dapat dideteksi dengan CT Scan dan MRI</p></div>
-  <div class="hero-pill"><div><strong style="font-style:italic;color:var(--teal-700)">Kenali Penyakit, Jaga Kesehatan Lebih Baik</strong></div>{{ icon('stethoscope') }}</div>
+  <div class="hero-pill news-pill"><strong>Kenali Penyakit, Jaga<br>Kesehatan Lebih Baik</strong>
+    <svg class="ekg" aria-hidden="true"><use href="/static/icons/sprite.svg#ekg"></use></svg>{{ icon('stethoscope') }}</div>
 </div>
 
-<div class="chips">
+{% set primary = ['tumor_otak', 'stroke', 'kanker_paru', 'tulang_belakang', 'jantung', 'pneumonia'] %}
+<div class="chips chips-row">
   <a class="chip {{ 'active' if not kategori }}" href="/berita">{{ icon('layers') }} Semua</a>
-  {% for key, label in labels.ARTICLE_CATEGORIES.items() %}
-  <a class="chip {{ 'active' if kategori == key }}" href="/berita?kategori={{ key }}">{{ icon(cat_icons.get(key, 'book-open')) }} {{ label }}</a>
+  {% for key in primary %}
+  <a class="chip {{ 'active' if kategori == key }}" href="/berita?kategori={{ key }}">{{ icon(cat_icons.get(key, 'book-open')) }} {{ labels.ARTICLE_CATEGORIES[key] }}</a>
   {% endfor %}
-  {% if editor %}<a class="chip" style="margin-left:auto" href="/berita/tulis">{{ icon('pencil') }} Tulis Artikel</a>{% endif %}
+  <div class="chip-more" data-chip-more>
+    <button type="button" class="chip {{ 'active' if kategori and kategori not in primary }}">Lainnya {{ icon('chevron-down') }}</button>
+    <div class="dropdown-menu">
+      {% for key, label in labels.ARTICLE_CATEGORIES.items() if key not in primary %}
+      <a href="/berita?kategori={{ key }}">{{ icon(cat_icons.get(key, 'book-open')) }} {{ label }}</a>
+      {% endfor %}
+      {% if editor %}<a href="/berita/tulis">{{ icon('pencil') }} Tulis artikel</a>{% endif %}
+    </div>
+  </div>
 </div>
 
 {% if featured %}
@@ -36,7 +46,7 @@
 
 <div class="row between mt-3 mb-2">
   <div class="page-head" style="margin:0"><span class="bar"></span><h2 style="font-size:1.5rem">Artikel Terbaru</h2></div>
-  <form method="get" class="search" style="max-width:320px;box-shadow:none">{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Cari artikel…">{% if kategori %}<input type="hidden" name="kategori" value="{{ kategori }}">{% endif %}</form>
+  <a class="link-more" href="{{ '/berita?kategori=' ~ kategori ~ '&page=' ~ (page + 1) if has_next else '/berita' ~ ('?kategori=' ~ kategori if kategori else '') }}">Lainnya {{ icon('arrow-right') }}</a>
 </div>
 <div class="grid grid-4">
   {% for a in articles %}
@@ -46,7 +56,7 @@
       <h3><a href="/berita/{{ a.slug }}">{{ a.title }}</a></h3>
       <p class="small muted" style="margin:0">{{ a.summary|truncate(110) }}</p>
       <div class="meta">{{ icon('calendar') }} {{ a.created_at|tgl }} • {{ icon('eye') }} {{ a.views }}
-        <a class="btn sm soft pill" href="/berita/{{ a.slug }}" style="margin-left:auto">Baca {{ icon('arrow-right') }}</a></div>
+        <a class="btn sm soft pill" href="/berita/{{ a.slug }}" style="margin-left:auto">Baca Selengkapnya {{ icon('arrow-right') }}</a></div>
     </div>
   </article>
   {% else %}
@@ -64,7 +74,7 @@
   <div>{{ icon('shield-check') }}<span><strong style="font-size:1.05rem">Informasi Kesehatan</strong><br>Edukasi kesehatan untuk hidup lebih sehat dan memahami pentingnya pemeriksaan radiologi.</span></div>
   <div>{{ icon('book-open') }}<span>Tips Sehat<br>dan Pencegahan</span></div>
   <div>{{ icon('stethoscope') }}<span>Pahami Hasil<br>Pemeriksaan</span></div>
-  <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span></div>
+  <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span><svg class="ekg" aria-hidden="true" style="margin-left:auto;width:120px;height:30px;color:var(--teal-600)"><use href="/static/icons/sprite.svg#ekg"></use></svg></div>
 </div>
 {% endblock %}
 {% block scripts %}

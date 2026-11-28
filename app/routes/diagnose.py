@@ -27,6 +27,15 @@ router = APIRouter()
 MAX_FILES_PER_REQUEST = 300
 
 
+def _ai_parts(study: Study):
+    """(hasil spesialis berurutan, hasil utama, hasil MedGemma). Utama = spesialis pertama yang selesai & abnormal, atau pertama yang selesai."""
+    specs = [r for r in study.ai_results if r.engine.startswith("spec:")]
+    done = [r for r in specs if r.status == "selesai"]
+    primary = next((r for r in done if not r.details.get("normal")), done[0] if done else (specs[0] if specs else None))
+    general = next((r for r in study.ai_results if r.engine == "medgemma"), None)
+    return specs, primary, general
+
+
 def get_study(db: Session, user: User, study_id: uuid.UUID) -> Study:
     study = db.get(Study, study_id)
     if study is None or not can_view_study(db, user, study):
@@ -118,8 +127,10 @@ async def _store_files(db: Session, study: Study, files: list[UploadFile]) -> in
 
 @router.get("/diagnosa")
 def new_analysis(request: Request, pasien: str = "", db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
+    from ..ai import specialist
+
     return render(request, "diagnose_new.html", db=db, user=user, patients=_patients_for(db, user), selected=pasien,
-                  today=date.today().isoformat())
+                  today=date.today().isoformat(), catalog=specialist.catalog())
 
 
 @router.post("/diagnosa", dependencies=[Depends(verify_csrf)])
@@ -204,9 +215,8 @@ def study_page(study_id: uuid.UUID, request: Request, db: Session = Depends(get_
     study = get_study(db, user, study_id)
     audit(db, "lihat_pemeriksaan", user, patient_id=study.patient_id, study_id=study.id, ip=client_ip(request))
     db.commit()
-    kidney = next((r for r in study.ai_results if r.engine == "kidney_cae"), None)
-    general = next((r for r in study.ai_results if r.engine == "medgemma"), None)
-    return render(request, "diagnose_view.html", db=db, user=user, study=study, kidney=kidney, general=general,
+    specs, primary, general = _ai_parts(study)
+    return render(request, "diagnose_view.html", db=db, user=user, study=study, specs=specs, primary=primary, general=general,
                   own=study.hospital_id == user.hospital_id,
                   patients=_patients_for(db, user) if study.patient_id is None else [])
 
@@ -368,12 +378,11 @@ def report(study_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
     study = get_study(db, user, study_id)
     audit(db, "cetak_laporan", user, patient_id=study.patient_id, study_id=study.id, ip=client_ip(request))
     db.commit()
-    kidney = next((r for r in study.ai_results if r.engine == "kidney_cae"), None)
-    general = next((r for r in study.ai_results if r.engine == "medgemma"), None)
+    specs, primary, general = _ai_parts(study)
     qr = None
     if study.patient:
         qr = codes.qr_svg(f"{get_settings().public_base_url}/p/{study.patient.qr_token}", box_size=4)
-    return render(request, "report.html", db=db, user=user, study=study, kidney=kidney, general=general, qr=qr,
+    return render(request, "report.html", db=db, user=user, study=study, specs=specs, primary=primary, general=general, qr=qr,
                   printed=date.today())
 
 

@@ -1,0 +1,12 @@
+{% set ref_in = notifications | selectattr('icon', 'equalto', 'send') | list | length %}
+{% set tab_q = request.query_params.get('tab', 'masuk') %}
+<nav class="subnav" aria-label="Sub menu rumah sakit">
+  <a href="/rumah-sakit" class="{{ 'active' if path.startswith('/rumah-sakit') }}">{{ icon('hospital-solid') }} Direktori Rumah Sakit</a>
+  {% if user.hospital_id %}
+  <a href="/rujukan?tab=masuk" class="{{ 'active' if path.startswith('/rujukan') and tab_q != 'keluar' }}">{{ icon('download') }} Rujukan Masuk {% if ref_in %}<span class="count">{{ ref_in }}</span>{% endif %}</a>
+  <a href="/rujukan?tab=keluar" class="{{ 'active' if path.startswith('/rujukan') and tab_q == 'keluar' }}">{{ icon('send') }} Rujukan Keluar</a>
+  {% endif %}
+  {% if user.role == 'superadmin' %}
+  <a href="/admin" class="{{ 'active' if path == '/admin' }}">{{ icon('shield-check') }} Verifikasi Rumah Sakit</a>
+  {% endif %}
+</nav>

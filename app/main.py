@@ -71,7 +71,10 @@ def create_app() -> FastAPI:
         from .ai import vlm
         from .storage import get_storage
 
-        status = {"db": False, "storage": False, "ai_umum": False, "ai_ginjal": settings.kidney_model_path.exists()}
+        from .ai import specialist
+
+        status = {"db": False, "storage": False, "ai_umum": False,
+                  "ai_spesialis": sorted(t for t in specialist.registry() if specialist.available(t))}
         try:
             with SessionLocal() as db:
                 db.execute(text("select 1"))

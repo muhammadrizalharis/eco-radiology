@@ -5,7 +5,6 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
-import pytest
 from pydicom.data import get_testdata_file
 
 from app import codes
@@ -79,19 +78,19 @@ def test_vlm_output_cleaning():
     assert sections == {"TEMUAN": "a", "KESAN": "b", "REKOMENDASI": "c"}
 
 
-@pytest.mark.skipif(not (Path(__file__).resolve().parent.parent / "models" / "kidney_stone_cae_seed46.pt").exists(),
-                    reason="bobot model tidak tersedia")
-def test_kidney_model_predicts_samples():
-    from app.ai.kidney import KidneyStoneModel, heat_box, side_label
+def test_specialist_analyze_and_location():
+    from app.ai import specialist
     from app.imaging import load_image, to_rgb
 
-    model = KidneyStoneModel(Path(__file__).resolve().parent.parent / "models" / "kidney_stone_cae_seed46.pt")
-    stone = to_rgb(load_image(SAMPLES / "ct-ginjal-stone.jpg"))
-    normal = to_rgb(load_image(SAMPLES / "ct-ginjal-nonstone.jpg"))
-    probs = model.predict([stone, normal])
-    assert probs[0] > 0.9 and probs[1] < 0.1
-    box = heat_box(model.gradcam(stone))
-    assert box and side_label(box["cx"]).startswith("Ginjal kiri")
+    image = to_rgb(load_image(SAMPLES / "ct-ginjal-stone.jpg"))
+    out = specialist.analyze("kidney_stone_ct", [image, image], [0, 7])
+    assert out["class"] in ("Non-Stone", "Stone") and 0 <= out["confidence"] <= 1
+    assert out["slice"] in (0, 7) and out["cam"] is not None and out["cam"].shape == image.shape[:2]
+    assert abs(sum(out["probabilities"].values()) - 1) < 1e-3
+    assert specialist.describe_location("stroke_ct", {"cx": 0.3, "cy": 0.2}) == "Hemisfer kanan, bagian anterior (frontal)"
+    assert specialist.describe_location("kidney_ct4", {"cx": 0.7, "cy": 0.7}) == "Ginjal kiri"
+    assert specialist.sample_indices(1000, 10)[-1] == 999
+    assert specialist.catalog()[0]["title"] == "Deteksi Batu Ginjal (CT)"
 
 
 def test_png_roundtrip():

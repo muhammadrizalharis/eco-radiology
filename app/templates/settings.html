@@ -5,13 +5,7 @@
   <span class="big-icon">{{ icon('settings') }}</span>
   <div><h1>Pengaturan</h1><p>{{ user.hospital.name if user.hospital else 'Platform ECO-RADIOLOGY' }}</p></div>
 </div>
-<nav class="tabs">
-  <a href="/pengaturan?tab=akun" class="{{ 'active' if tab == 'akun' }}">{{ icon('user') }} Akun Saya</a>
-  {% if user.role == 'admin' %}
-  <a href="/pengaturan?tab=rs" class="{{ 'active' if tab == 'rs' }}">{{ icon('building-2') }} Profil Rumah Sakit</a>
-  <a href="/pengaturan?tab=pengguna" class="{{ 'active' if tab == 'pengguna' }}">{{ icon('users') }} Pengguna</a>
-  {% endif %}
-</nav>
+{% include "_settings_tabs.html" %}
 
 {% if tab == 'akun' %}
 <section class="card" style="max-width:640px">

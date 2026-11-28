@@ -76,10 +76,30 @@
   form.querySelectorAll('input[name="modality"]').forEach((r) => r.addEventListener("change", () => {
     const mri = form.modality.value === "MRI";
     document.getElementById("viewer-title").textContent = mri ? "Citra MRI" : "Citra CT Scan";
-    document.getElementById("mode-hint").textContent = mri
-      ? "MRI: AI radiologi umum (MedGemma) menyusun draf temuan untuk diverifikasi dokter."
-      : "CT ginjal/abdomen: AI batu ginjal (riset KK Desi) + AI radiologi umum (MedGemma). Region lain: AI radiologi umum.";
+    const select = document.getElementById("region");
+    const exams = JSON.parse(select.dataset.exams)[form.modality.value];
+    const keep = select.value;
+    select.innerHTML = exams.map(([key, label, ai]) => `<option value="${key}">${label}${ai ? "" : " (AI umum)"}</option>`).join("");
+    select.value = exams.some((e) => e[0] === keep) ? keep : exams[0][0];
+    updateHint();
   }));
+
+  const HINTS = {
+    "CT:kepala": "AI spesialis stroke (hemoragik / iskemik / normal) + draf laporan MedGemma.",
+    "MRI:kepala": "AI spesialis tumor otak (glioma / meningioma / pituitari / tanpa tumor) + draf laporan MedGemma.",
+    "CT:thorax": "AI spesialis kanker paru (4 kelas) dan COVID-19 + draf laporan MedGemma.",
+    "CT:ginjal": "AI spesialis ginjal (normal / kista / batu / tumor) + AI batu ginjal + draf laporan MedGemma.",
+    "CT:abdomen": "AI spesialis ginjal (normal / kista / batu / tumor) + AI batu ginjal + draf laporan MedGemma.",
+  };
+  function updateHint() {
+    const key = `${form.modality.value}:${form.region.value}`;
+    const hint = document.getElementById("mode-hint");
+    hint.textContent = form.mode.value === "deskripsi" ? "Hanya draf laporan temuan dari AI radiologi umum (MedGemma)."
+      : HINTS[key] || "Belum ada model spesialis untuk jenis ini; hasil berupa draf laporan AI radiologi umum (MedGemma).";
+  }
+  form.region.addEventListener("change", updateHint);
+  form.mode.addEventListener("change", updateHint);
+  updateHint();
 
   // Kamera: getUserMedia butuh HTTPS/localhost; jika tidak tersedia pakai input kamera bawaan HP.
   const camInput = document.getElementById("camera-input");

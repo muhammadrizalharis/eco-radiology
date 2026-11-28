@@ -14,7 +14,20 @@
 </head>
 <body>
 {% set hosp = user.hospital if user else None %}
-{% set ref_count = notifications | selectattr('icon', 'equalto', 'send') | list | length %}
+{% set nav_groups = [
+  ('/dasbor', 'house', 'Dashboard', ['/dasbor', '/cari']),
+  ('/diagnosa', 'brain-solid', 'Diagnosa with AI', ['/diagnosa', '/pemeriksaan']),
+  ('/rumah-sakit', 'hospital-solid', 'Daftar Rumah Sakit', ['/rumah-sakit', '/rujukan', '/admin']),
+  ('/pasien', 'users-solid', 'Daftar Pasien', ['/pasien', '/pindai']),
+  ('/berita', 'newspaper', 'Berita & Informasi Penyakit', ['/berita']),
+] %}
+{% if path.startswith('/pasien') or path.startswith('/pindai') %}
+  {% set search_action, search_hint = '/pasien', 'Cari nama pasien, No. RM, atau ID Pasien...' %}
+{% elif path.startswith('/berita') %}
+  {% set search_action, search_hint = '/berita', 'Cari berita, penyakit, atau topik kesehatan...' %}
+{% else %}
+  {% set search_action, search_hint = '/cari', 'Cari pasien, rumah sakit, atau informasi ...' %}
+{% endif %}
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <a class="brand" href="/dasbor">
@@ -23,38 +36,24 @@
       <span>AI-Powered Radiology Platform</span>
     </a>
     <nav class="nav">
-      {% macro navlink(href, ic, text, extra='') -%}
-        <a href="{{ href }}" class="{{ 'active' if path == href or (href != '/dasbor' and path.startswith(href)) or (extra and path.startswith(extra)) }}">{{ icon(ic) }}<span>{{ text }}</span>{{ caller() if caller is defined }}</a>
-      {%- endmacro %}
-      {{ navlink('/dasbor', 'house', 'Dashboard') }}
-      {% if user.role == 'superadmin' %}
-        {{ navlink('/admin', 'shield-check', 'Verifikasi RS') }}
-        {{ navlink('/rumah-sakit', 'building-2', 'Daftar Rumah Sakit') }}
-        {{ navlink('/berita', 'newspaper', 'Berita & Informasi Penyakit') }}
-      {% else %}
-        {{ navlink('/diagnosa', 'brain', 'Diagnosa with AI', '/pemeriksaan') }}
-        {{ navlink('/rumah-sakit', 'building-2', 'Daftar Rumah Sakit') }}
-        {{ navlink('/pasien', 'users', 'Daftar Pasien') }}
-        {% call navlink('/rujukan', 'send', 'Rujukan') %}{% if ref_count %}<span class="count">{{ ref_count }}</span>{% endif %}{% endcall %}
-        {{ navlink('/pindai', 'scan-line', 'Pindai QR Pasien') }}
-        {{ navlink('/berita', 'newspaper', 'Berita & Informasi Penyakit') }}
-      {% endif %}
+      {% for href, ic, text, prefixes in nav_groups %}
+        {% set ns = namespace(on=false) %}{% for pre in prefixes %}{% if path.startswith(pre) %}{% set ns.on = true %}{% endif %}{% endfor %}
+        <a href="{{ href }}" class="{{ 'active' if ns.on }}">{{ icon(ic) }}<span>{{ text }}</span></a>
+      {% endfor %}
       <hr>
-      {{ navlink('/pengaturan', 'settings', 'Pengaturan') }}
+      <a href="/pengaturan" class="{{ 'active' if path.startswith('/pengaturan') }}">{{ icon('settings') }}<span>Pengaturan</span></a>
     </nav>
   </aside>
 
   <div class="main">
     <header class="topbar">
       <button class="icon-btn menu-btn" type="button" data-toggle-nav aria-label="Menu">{{ icon('menu') }}</button>
-      <form class="search" action="/cari" method="get" role="search">
+      <form class="search" action="{{ search_action }}" method="get" role="search">
         {{ icon('search') }}
-        <input type="search" name="q" value="{{ q if q is defined else '' }}" placeholder="Cari pasien, rumah sakit, atau informasi ..." aria-label="Cari">
+        <input type="search" name="q" value="{{ (q if q is defined else (filters.q if filters is defined and filters.q is defined else '')) or '' }}" placeholder="{{ search_hint }}" aria-label="Cari">
+        {% if search_action == '/berita' and kategori is defined and kategori %}<input type="hidden" name="kategori" value="{{ kategori }}">{% endif %}
       </form>
       <div class="top-actions">
-        {% if user and user.hospital_id %}
-        <a class="icon-btn" href="/pindai" title="Pindai QR pasien">{{ icon('qr-code') }}</a>
-        {% endif %}
         <div class="dropdown" data-dropdown>
           <button class="icon-btn" type="button" aria-label="Notifikasi" data-dropdown-toggle>
             {{ icon('bell') }}{% if notifications %}<span class="dot">{{ notifications|length }}</span>{% endif %}
@@ -72,14 +71,16 @@
         <div class="dropdown" data-dropdown>
           <button class="user-chip" type="button" data-dropdown-toggle>
             <span class="avatar">{{ initials(user.name) }}</span>
-            <span class="who"><strong>{{ user.name }}</strong><small>{{ labels.ROLES[user.role] }}{% if hosp %} · {{ hosp.code }}{% endif %}</small></span>
+            <span class="who"><strong>{{ user.name }}</strong></span>
             {{ icon('chevron-down') }}
           </button>
           <div class="dropdown-menu">
-            <div class="head">{{ hosp.name if hosp else 'Platform ECO-RADIOLOGY' }}</div>
+            <div class="head">{{ user.name }}<div class="tiny muted" style="font-weight:500">{{ labels.ROLES[user.role] }} · {{ hosp.name if hosp else 'Platform ECO-RADIOLOGY' }}</div></div>
             <a href="/pengaturan">{{ icon('user') }} Akun saya</a>
+            {% if hosp %}<a href="/pindai">{{ icon('scan-line') }} Pindai QR pasien</a>
+            <a href="/rujukan">{{ icon('send') }} Rujukan</a>{% endif %}
             {% if user.role == 'admin' %}<a href="/pengaturan?tab=pengguna">{{ icon('user-plus') }} Kelola pengguna</a>{% endif %}
-            {% if user.role == 'superadmin' %}<a href="/admin/audit">{{ icon('clipboard-list') }} Audit log</a>{% endif %}
+            {% if user.role == 'superadmin' %}<a href="/admin">{{ icon('shield-check') }} Verifikasi RS</a><a href="/pengaturan/audit">{{ icon('clipboard-list') }} Audit log</a>{% endif %}
             <a href="/keluar">{{ icon('log-out') }} Keluar</a>
           </div>
         </div>
