@@ -70,6 +70,7 @@ Browser/PWA ──► app (FastAPI + Jinja2, :8096) ──► PostgreSQL (127.0.
 
 ```bash
 # buat file .env (tidak disimpan di repo); daftar variabel ada di app/config.py
+./scripts/unduh_model.sh           # bobot model spesialis dari GitHub Release
 docker compose up -d --build
 curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":true,"ai_spesialis":["brain_tumor_mri","covid_ct",...]}
 ```
@@ -92,7 +93,10 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - Admin RS dan Super Admin (Mode RS) dapat **mengakhiri sesi** pengguna di Pengaturan → Pengguna. Sesi juga berakhir saat akun dinonaktifkan atau sandinya direset.
 - Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
 - `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
-- Bobot model spesialis (17 berkas `.pt` + `registry.json`, sekitar 700 MB) dibuat oleh notebook paper `09_ekspor_model_ke_web.ipynb` dan harus ada di `models/specialist/` sebelum `docker compose up -d --build`. Tanpa bobot, web tetap berjalan dengan AI umum saja.
+- Bobot model spesialis (16 berkas `.pt` + `registry.json`, sekitar 700 MB) tidak disimpan di riwayat Git, melainkan sebagai GitHub Release `model-v1` di repo ini:
+  - Unduh dengan `./scripts/unduh_model.sh` (butuh GitHub CLI yang sudah `gh auth login`). Skrip menaruh berkas di `models/specialist/` dan memverifikasi SHA-256.
+  - Jalankan sebelum `docker compose up -d --build`, karena bobot ikut dimasukkan ke image. Tanpa bobot, web tetap berjalan dengan AI umum saja.
+  - Bobot dibuat oleh notebook paper `09_ekspor_model_ke_web.ipynb`.
 
 Perintah operasional:
 
