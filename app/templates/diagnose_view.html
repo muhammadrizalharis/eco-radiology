@@ -29,6 +29,7 @@
         <dt>RS Pelaksana</dt><dd>{{ study.hospital.name }}</dd>
         <dt>Diunggah</dt><dd>{{ study.uploaded_by.name }}<br><span class="muted tiny">{{ study.created_at|tgl(true) }}</span></dd>
         <dt>Jumlah slice</dt><dd>{{ study.num_slices }}{% if study.meta.get('sampled') %} <span class="muted tiny">(dari {{ study.meta.original_slices }})</span>{% endif %}</dd>
+        {% if study.meta.get('photo_cropped') %}<dt>Foto layar</dt><dd class="small">{{ study.meta.photo_cropped }} foto kamera terdeteksi — dipotong otomatis ke area pemindaian{% if study.meta.get('photo_no_scan') %}; <span class="text-warn">{{ study.meta.photo_no_scan }} foto tanpa area pemindaian yang jelas (periksa ulang foto)</span>{% endif %}</dd>{% endif %}
         {% if study.clinical_info %}<dt>Info klinis</dt><dd>{{ study.clinical_info }}</dd>{% endif %}
       </dl>
       {% if study.meta.get('dicom') %}

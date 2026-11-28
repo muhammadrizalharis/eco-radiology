@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
+
+from .photo import prepare_photo
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 MAX_ZIP_MEMBERS = 5000
@@ -104,8 +106,9 @@ def ct_window(region: str) -> tuple[int, int]:
 # ---------- gambar biasa ----------
 
 def load_image(path: Path) -> np.ndarray:
-    with Image.open(path) as image:
-        image.load()
+    with Image.open(path) as opened:
+        opened.load()
+        image = ImageOps.exif_transpose(opened)  # foto HP potret: putar sesuai orientasi EXIF
         if image.mode in {"I;16", "I;16B", "I", "F"}:
             return percentile_to_uint8(np.asarray(image))
         rgb = np.asarray(image.convert("RGB"))
@@ -255,7 +258,12 @@ def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, 
             elif kind == "nifti":
                 groups.append((f"NIfTI {path.name}", convert_nifti(path, modality, region)))
             elif kind == "image":
-                groups.append((path.name, [load_image(path)]))
+                frame, cropped, found = prepare_photo(load_image(path))
+                if cropped:
+                    result.meta["photo_cropped"] = result.meta.get("photo_cropped", 0) + 1
+                if not found:
+                    result.meta["photo_no_scan"] = result.meta.get("photo_no_scan", 0) + 1
+                groups.append((path.name, [frame]))
             elif kind == "other" and len(head) >= 132 and head[128:132] == b"DICM":
                 dicoms.append(path)
         except Exception as exc:

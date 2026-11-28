@@ -153,3 +153,39 @@ def test_whatsapp_number_card_png_and_barcode_viewbox():
     assert image.format == "PNG" and image.size[0] > 1000 and image.size[1] > 1300
     svg = codes.code128_svg("ECO-ABCD-EFGH")
     assert 'viewBox="0 0 ' in svg and "ECO-ABCD-EFGH" in svg
+
+
+def test_screen_photo_detection_crop_and_exif(tmp_path):
+    import cv2
+    from PIL import Image
+
+    from app.imaging import convert_files, load_image
+    from app.photo import crop_screen_photo, is_screen_photo
+
+    # Foto sintetis: dinding berwarna, monitor gelap, tubuh abu-abu elips di luar pusat
+    photo = np.zeros((1600, 1200, 3), np.uint8); photo[:] = (150, 120, 90)
+    cv2.rectangle(photo, (100, 300), (1100, 1400), (8, 8, 12), -1)
+    cv2.ellipse(photo, (520, 900), (300, 220), 0, 0, 360, (128, 128, 128), -1)
+    assert is_screen_photo(photo)
+    crop, info = crop_screen_photo(photo)
+    assert info["ok"] and crop.shape[0] == crop.shape[1]
+    assert abs(crop.shape[0] - 600 / 0.80) < 40  # sisi tubuh 600 px → 80% sisi keluaran
+    assert np.array_equal(crop[..., 0], crop[..., 1])  # abu-abu 3 kanal
+    gray_ct = np.stack([cv2.resize(photo[..., 0], (512, 512))] * 3, -1)
+    assert not is_screen_photo(gray_ct)
+
+    # Orientasi EXIF (6 = putar 90°) diterapkan saat memuat foto HP
+    path = tmp_path / "hp.jpg"
+    exif = Image.Exif(); exif[0x0112] = 6
+    Image.fromarray(np.zeros((300, 400, 3), np.uint8)).save(path, exif=exif)
+    assert load_image(path).shape[:2] == (400, 300)
+
+    # Foto yang hanya berisi label identitas (persegi panjang pipih terang) → tidak dianggap tubuh
+    label_only = np.zeros((1600, 1200, 3), np.uint8); label_only[:] = (150, 120, 90)
+    cv2.rectangle(label_only, (100, 300), (1100, 1400), (8, 8, 12), -1)
+    cv2.rectangle(label_only, (250, 800), (950, 900), (170, 170, 170), -1)
+    assert crop_screen_photo(label_only)[1]["ok"] is False
+
+    Image.fromarray(photo).save(tmp_path / "layar.jpg", quality=95)
+    result = convert_files([tmp_path / "layar.jpg"], "CT", "ginjal", tmp_path)
+    assert result.meta.get("photo_cropped") == 1 and len(result.slices) == 1

@@ -476,3 +476,4 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
   table.tbl.stack td>.row{justify-content:flex-end;flex-wrap:wrap}
   .wa-more{justify-content:flex-start}
 }
+.text-warn{color:#9a5b00;font-weight:600}
