@@ -43,7 +43,22 @@ def init_db() -> None:
 def _add_missing_columns() -> None:
     """Migrasi ringan untuk basis data yang sudah berisi data (create_all tidak menambah kolom baru)."""
     timestamp = "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "TIMESTAMP"
-    wanted = {"users": {"session_token": "VARCHAR(64)", "session_seen_at": timestamp, "session_device": "VARCHAR(200) DEFAULT ''"}}
+    def varchar(length: int) -> str:
+        return f"VARCHAR({length}) DEFAULT ''"
+
+    wanted = {
+        "users": {"session_token": "VARCHAR(64)", "session_seen_at": timestamp, "session_device": varchar(200)},
+        "hospitals": {
+            "registry_code": varchar(20), "service_type": varchar(40), "specialty": varchar(100), "hospital_class": varchar(20),
+            "ownership": varchar(60), "nib": varchar(13), "license_number": varchar(100), "license_valid_until": "DATE",
+            "accreditation_status": varchar(20), "accreditation_body": varchar(120), "accreditation_level": varchar(20),
+            "accreditation_number": varchar(100), "accreditation_valid_until": "DATE", "province_code": varchar(2),
+            "province": varchar(60), "regency_code": varchar(4), "district": varchar(100), "village": varchar(100),
+            "postal_code": varchar(5), "website": varchar(200), "director_name": varchar(200), "pic_name": varchar(200),
+            "pic_position": varchar(100), "pic_phone": varchar(20), "profile_updated_at": timestamp, "verified_at": timestamp,
+            "verified_by": varchar(200), "verification_note": "TEXT DEFAULT ''",
+        },
+    }
     existing = inspect(engine)
     with engine.begin() as conn:
         for table, columns in wanted.items():
@@ -51,6 +66,9 @@ def _add_missing_columns() -> None:
             for name, ddl in columns.items():
                 if name not in have:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        # Satu Kode Rumah Sakit hanya boleh dipakai satu fasilitas; isian kosong (data lama) tidak dibatasi
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_hospitals_registry_code ON hospitals (registry_code) "
+                          "WHERE registry_code <> ''"))
 
 
 @contextmanager

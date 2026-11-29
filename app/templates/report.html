@@ -8,7 +8,7 @@
 <div class="sheet">
   <div class="kop">
     <img src="/static/icons/logo-dark.svg" alt="">
-    <div><h1>{{ study.hospital.name }}</h1><div class="sub">{{ study.hospital.address }}{% if study.hospital.city %}, {{ study.hospital.city }}{% endif %}{% if study.hospital.phone %} · Telp {{ study.hospital.phone }}{% endif %}</div>
+    <div><h1>{{ study.hospital.name }}</h1><div class="sub">{{ study.hospital.full_address }}{% if study.hospital.phone %} · Telp {{ study.hospital.phone }}{% endif %}</div>
       <div class="sub">Laporan Hasil Pemeriksaan Radiologi · ECO-RADIOLOGY</div></div>
     <div class="right">No: <b>{{ study.accession }}</b><br>Dicetak: {{ printed|tgl }}</div>
   </div>
@@ -69,7 +69,7 @@
 
   <div class="sign">
     {% if qr %}<div class="qrblock">{{ qr|safe }}<div>Pindai untuk membuka rekam pencitraan<br>pasien di ECO-RADIOLOGY<br><b>{{ study.patient.eco_code }}</b></div></div>{% else %}<div></div>{% endif %}
-    <div class="ttd">{{ study.hospital.city or '' }}, {{ (study.diagnoses[0].created_at if study.diagnoses else printed)|tgl }}<br>Dokter Pemeriksa
+    <div class="ttd">{{ study.hospital.place }}, {{ (study.diagnoses[0].created_at if study.diagnoses else printed)|tgl }}<br>Dokter Pemeriksa
       <div class="line">{{ study.diagnoses[0].author.name if study.diagnoses else '(............................)' }}</div></div>
   </div>
   <div class="foot">Dokumen dihasilkan oleh ECO-RADIOLOGY. Hasil AI merupakan dukungan keputusan klinis dan bukan pengganti penilaian dokter radiologi.</div>

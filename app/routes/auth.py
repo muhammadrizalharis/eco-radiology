@@ -6,12 +6,13 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import facility
 from ..config import get_settings
 from ..db import get_db
-from ..deps import WITA, client_ip, current_user, end_session, flash, redirect, render, require_user, session_active_elsewhere, start_session
-from ..labels import HOSPITAL_KINDS
+from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
 from ..models import Hospital, User
 from ..security import hash_password, login_limiter, password_problem, verify_csrf, verify_password
 from ..services import audit
@@ -26,7 +27,7 @@ def _safe_next(value: str | None) -> str:
 
 
 LOGIN_PATH = "/welcome"  # pintu masuk rumah sakit (admin RS, dokter, petugas)
-ADMIN_LOGIN_PATH = get_settings().admin_login_path  # pintu masuk khusus Super Admin (default /REDACTED)
+ADMIN_LOGIN_PATH = get_settings().admin_login_path  # pintu masuk khusus Super Admin; atur lewat ADMIN_LOGIN_PATH
 
 
 @router.get("/")
@@ -128,7 +129,7 @@ def session_heartbeat(user=Depends(require_user)):
 def register_page(request: Request, user=Depends(current_user)):
     if user:
         return redirect("/dasbor")
-    return render(request, "register.html", kinds=HOSPITAL_KINDS, form={})
+    return render(request, "register.html", options=facility.form_options(), form={}, errors={})
 
 
 def _hospital_code(db: Session, name: str) -> str:
@@ -141,44 +142,51 @@ def _hospital_code(db: Session, name: str) -> str:
     raise RuntimeError("Gagal membuat kode RS")
 
 
+DUPLICATE_CODE = "Kode ini sudah terdaftar di ECO-RADIOLOGY. Hubungi admin fasilitas Anda atau admin platform."
+
+
 @router.post("/daftar", dependencies=[Depends(verify_csrf)])
-def register(request: Request, db: Session = Depends(get_db),
-             hospital_name: str = Form(...), kind: str = Form("Rumah Sakit"), address: str = Form(""),
-             city: str = Form(""), phone: str = Form(""), hospital_email: str = Form(""),
-             admin_name: str = Form(...), email: str = Form(...), password: str = Form(...), password2: str = Form(...)):
-    form = {"hospital_name": hospital_name, "kind": kind, "address": address, "city": city, "phone": phone,
-            "hospital_email": hospital_email, "admin_name": admin_name, "email": email}
-    email = email.strip().lower()
-    error = None
-    if len(hospital_name.strip()) < 4:
-        error = "Nama rumah sakit terlalu pendek."
-    elif kind not in HOSPITAL_KINDS:
-        error = "Jenis fasilitas tidak valid."
-    elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        error = "Email admin tidak valid."
-    elif password != password2:
-        error = "Konfirmasi kata sandi tidak sama."
-    else:
-        error = password_problem(password)
-    if not error and db.scalar(select(User.id).where(func.lower(User.email) == email)):
-        error = "Email sudah terdaftar."
-    if error:
-        return render(request, "register.html", kinds=HOSPITAL_KINDS, form=form, error=error, status_code=400)
+def register(request: Request, data: dict = Depends(form_fields), db: Session = Depends(get_db)):
+    clean, errors = facility.validate_facility(data)
+    email = data.get("admin_email", "").strip().lower()
+    password = data.get("password", "")
+    if not facility.EMAIL_RE.fullmatch(email) or len(email) > 200:
+        errors["admin_email"] = "Email untuk masuk tidak valid."
+    elif db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        errors["admin_email"] = "Email ini sudah terdaftar."
+    problem = password_problem(password)
+    if problem:
+        errors["password"] = problem
+    elif password != data.get("password2", ""):
+        errors["password2"] = "Konfirmasi kata sandi tidak sama."
+    if data.get("agree") != "1":
+        errors["agree"] = "Centang pernyataan ini untuk melanjutkan."
+    if clean["registry_code"] and "registry_code" not in errors \
+            and db.scalar(select(Hospital.id).where(Hospital.registry_code == clean["registry_code"])):
+        errors["registry_code"] = DUPLICATE_CODE
+    if errors:
+        form = {key: value for key, value in data.items() if key not in {"password", "password2", "csrf_token"}}
+        return render(request, "register.html", options=facility.form_options(), form=form, errors=errors, status_code=400)
     settings = get_settings()
-    hospital = Hospital(name=hospital_name.strip(), code=_hospital_code(db, hospital_name), kind=kind,
-                        address=address.strip(), city=city.strip(), phone=phone.strip(),
-                        email=hospital_email.strip().lower(), status="active" if settings.rs_auto_approve else "pending")
+    hospital = Hospital(code=_hospital_code(db, clean["name"]), status="active" if settings.rs_auto_approve else "pending",
+                        profile_updated_at=datetime.now(timezone.utc), **clean)
     db.add(hospital)
-    db.flush()
-    admin = User(hospital_id=hospital.id, name=admin_name.strip(), email=email, password_hash=hash_password(password), role="admin")
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        form = {key: value for key, value in data.items() if key not in {"password", "password2", "csrf_token"}}
+        return render(request, "register.html", options=facility.form_options(), form=form,
+                      errors={"registry_code": DUPLICATE_CODE}, status_code=400)
+    admin = User(hospital_id=hospital.id, name=clean["pic_name"], email=email, password_hash=hash_password(password), role="admin")
     db.add(admin)
     db.flush()
-    audit(db, "daftar_rs", admin, detail=f"{hospital.name} ({hospital.code})", ip=client_ip(request))
+    audit(db, "daftar_rs", admin, detail=f"{hospital.name} ({hospital.code}; kode Kemenkes {hospital.registry_code or '—'})", ip=client_ip(request))
     db.commit()
     if hospital.status == "active":
         start_session(request, admin)
         db.commit()
         flash(request, f"Selamat datang! {hospital.name} terdaftar dengan kode {hospital.code}.")
         return redirect("/dasbor")
-    flash(request, "Pendaftaran terkirim. Akun aktif setelah diverifikasi admin ECO-RADIOLOGY.", "info")
+    flash(request, "Pendaftaran terkirim. Data akan diperiksa admin ECO-RADIOLOGY; akun aktif setelah disetujui.", "info")
     return redirect(LOGIN_PATH)

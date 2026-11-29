@@ -180,18 +180,54 @@ def seed_superadmin(db: Session) -> None:
     db.commit()
 
 
+# Identitas rumah sakit demo sengaja memakai nomor rekaan (awalan 00/DEMO) agar tidak tertukar dengan fasilitas sungguhan
+DEMO_HOSPITALS = {
+    "RS-DEMO01": dict(
+        name="RSUD Demo Makassar", kind="Rumah Sakit", registry_code="0000001", service_type="Rumah Sakit Umum", hospital_class="B",
+        ownership="Pemerintah Kota", nib="", license_number="DEMO/IZIN-RS/001", accreditation_status="terakreditasi",
+        accreditation_body="KARS", accreditation_level="Paripurna", accreditation_number="DEMO-SERT/001",
+        address="Jl. Perintis Kemerdekaan No. 1", village="Tamalanrea Indah", district="Tamalanrea", province_code="73",
+        province="Sulawesi Selatan", regency_code="7371", city="Kota Makassar", postal_code="90245", phone="0411000001",
+        email="info@rsud-demo.id", website="", director_name="dr. Direktur Demo, M.Kes", pic_name="Admin RSUD Demo",
+        pic_position="Kepala Instalasi Radiologi", pic_phone="081200000001"),
+    "RS-DEMO02": dict(
+        name="RS Rujukan Demo Gowa", kind="Rumah Sakit", registry_code="0000002", service_type="Rumah Sakit Umum", hospital_class="C",
+        ownership="Perusahaan swasta", nib="0000000000002", license_number="DEMO/IZIN-RS/002", accreditation_status="terakreditasi",
+        accreditation_body="KARS", accreditation_level="Utama", accreditation_number="DEMO-SERT/002",
+        address="Jl. Sultan Hasanuddin No. 2", village="Sungguminasa", district="Somba Opu", province_code="73",
+        province="Sulawesi Selatan", regency_code="7306", city="Kabupaten Gowa", postal_code="92111", phone="0411000002",
+        email="info@rs-rujukan-demo.id", website="", director_name="dr. Pimpinan Demo, MARS", pic_name="Admin RS Rujukan Demo",
+        pic_position="Kepala Instalasi Radiologi", pic_phone="081200000002"),
+}
+
+
+def _demo_identity(code: str) -> dict:
+    return {**DEMO_HOSPITALS[code], "accreditation_valid_until": date.today() + timedelta(days=3 * 365)}
+
+
+def complete_demo_identity(db: Session) -> None:
+    """Melengkapi identitas rumah sakit demo yang dibuat sebelum formulir identitas lengkap ada."""
+    for code in DEMO_HOSPITALS:
+        hospital = db.scalar(select(Hospital).where(Hospital.code == code))
+        if hospital is not None and not hospital.license_number:
+            for field, value in _demo_identity(code).items():
+                setattr(hospital, field, value)
+    db.commit()
+
+
 def seed_demo(db: Session) -> None:
     from .codes import new_accession
     from .services import create_patient, enqueue, unique_code
     from .storage import get_storage
 
     settings = get_settings()
-    if not settings.seed_demo or not settings.demo_password or db.scalar(select(Hospital.id).where(Hospital.code == "RS-DEMO01")):
+    if not settings.seed_demo or not settings.demo_password:
         return
-    origin = Hospital(name="RSUD Demo Makassar", code="RS-DEMO01", kind="Rumah Sakit", city="Makassar",
-                      address="Jl. Perintis Kemerdekaan, Makassar", phone="0411-000001", email="info@rsud-demo.id", status="active")
-    target = Hospital(name="RS Rujukan Demo Gowa", code="RS-DEMO02", kind="Rumah Sakit", city="Gowa",
-                      address="Jl. Sultan Hasanuddin, Gowa", phone="0411-000002", email="info@rs-rujukan-demo.id", status="active")
+    if db.scalar(select(Hospital.id).where(Hospital.code == "RS-DEMO01")):
+        complete_demo_identity(db)
+        return
+    origin = Hospital(code="RS-DEMO01", status="active", **_demo_identity("RS-DEMO01"))
+    target = Hospital(code="RS-DEMO02", status="active", **_demo_identity("RS-DEMO02"))
     db.add_all([origin, target])
     db.flush()
     password = hash_password(settings.demo_password)

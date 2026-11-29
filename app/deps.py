@@ -92,7 +92,7 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
-templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="10")
+templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="11")
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)), wa_number=wa_number)
 
 
@@ -265,6 +265,12 @@ def notifications(db: Session, user: User | None) -> list[dict[str, Any]]:
         for study in waiting:
             items.append({"text": f"Hasil AI siap diverifikasi: {study.accession}", "url": f"/diagnosa/{study.id}", "icon": "brain"})
     return items
+
+
+async def form_fields(request: Request) -> dict[str, str]:
+    """Seluruh isian teks formulir (berkas diabaikan), untuk formulir yang isiannya banyak."""
+    form = await request.form()
+    return {key: value for key, value in form.items() if isinstance(value, str)}
 
 
 def render(request: Request, template: str, db: Session | None = None, user: User | None = None, status_code: int = 200, **context):

@@ -75,7 +75,7 @@
       <div class="section-title">{{ icon('building-2') }} Kontak RS {{ 'asal' if incoming else 'tujuan' }}</div>
       {% set h = r.from_hospital if incoming else r.to_hospital %}
       <strong>{{ h.name }}</strong>
-      <div class="small muted">{{ h.address }}{% if h.city %}, {{ h.city }}{% endif %}</div>
+      <div class="small muted">{{ h.full_address }}</div>
       {% if h.phone %}<div class="small mt-1">{{ icon('phone') }} {{ h.phone }}</div>{% endif %}
     </section>
   </aside>

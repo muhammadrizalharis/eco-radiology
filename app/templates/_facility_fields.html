@@ -1,0 +1,131 @@
+{# Isian identitas resmi fasilitas; dipakai halaman pendaftaran dan Pengaturan → Profil RS.
+   form   : nilai isian (string)        errors : pesan kesalahan per nama isian
+   opts   : pilihan dari facility.form_options()      locked : nama isian yang tidak boleh diubah #}
+{% macro err(errors, name) %}{% if errors.get(name) %}<div class="field-error">{{ icon('triangle-alert') }}<span>{{ errors[name] }}</span></div>{% endif %}{% endmacro %}
+{% macro cls(errors, name) %}field{{ ' invalid' if errors.get(name) }}{% endmacro %}
+{% macro lock(locked, name) %}{{ 'disabled data-locked' if name in locked }}{% endmacro %}
+
+{% macro facility_fields(form, errors, opts, locked=[]) %}
+{% set rs = opts.hospital %}
+<div class="section-title mt-1">{{ icon('building-2') }} Identitas fasilitas</div>
+<div class="{{ cls(errors, 'name') }}"><label for="f-name">Nama resmi fasilitas</label>
+  <input id="f-name" type="text" name="name" value="{{ form.name or '' }}" required minlength="5" maxlength="200" placeholder="Nama sesuai dokumen izin" {{ lock(locked, 'name') }}>
+  {{ err(errors, 'name') }}</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'kind') }}"><label for="f-kind">Jenis fasilitas</label>
+    <select id="f-kind" name="kind" required {{ lock(locked, 'kind') }}>{% for k in opts.kinds %}<option {{ 'selected' if (form.kind or rs) == k }}>{{ k }}</option>{% endfor %}</select>
+    {{ err(errors, 'kind') }}</div>
+  <div class="{{ cls(errors, 'ownership') }}"><label for="f-ownership">Kepemilikan</label>
+    <select id="f-ownership" name="ownership" required {{ lock(locked, 'ownership') }}>
+      <option value="">Pilih…</option>
+      <optgroup label="Pemerintah">{% for o in opts.government_owners %}<option {{ 'selected' if form.ownership == o }}>{{ o }}</option>{% endfor %}</optgroup>
+      <optgroup label="Non-pemerintah">{% for o in opts.private_owners %}<option {{ 'selected' if form.ownership == o }}>{{ o }}</option>{% endfor %}</optgroup>
+    </select>{{ err(errors, 'ownership') }}</div>
+</div>
+<div class="{{ cls(errors, 'registry_code') }}">
+  <label for="f-registry"><span data-when="kind={{ rs }}">Kode Rumah Sakit (registrasi Kemenkes)</span><span data-when="kind!={{ rs }}">Kode fasilitas dari Kemenkes (bila ada)</span></label>
+  <input id="f-registry" class="mono" type="text" name="registry_code" value="{{ form.registry_code or '' }}" maxlength="20" autocomplete="off" data-registry {{ lock(locked, 'registry_code') }}>
+  {{ err(errors, 'registry_code') }}
+  <div class="hint" data-when="kind={{ rs }}">Tujuh digit angka seperti tercantum di RS Online Kemenkes, misalnya 7371026. Empat digit pertama menunjukkan provinsi dan kabupaten/kota.</div></div>
+<div class="grid grid-2" data-when="kind={{ rs }}">
+  <div class="{{ cls(errors, 'service_type') }}"><label for="f-service">Jenis pelayanan</label>
+    <select id="f-service" name="service_type" required><option value="">Pilih…</option>{% for s in opts.service_types %}<option {{ 'selected' if form.service_type == s }}>{{ s }}</option>{% endfor %}</select>
+    {{ err(errors, 'service_type') }}</div>
+  <div class="{{ cls(errors, 'hospital_class') }}"><label for="f-class">Kelas rumah sakit</label>
+    <select id="f-class" name="hospital_class" required><option value="">Pilih…</option>{% for c in opts.classes %}<option value="{{ c }}" {{ 'selected' if form.hospital_class == c }}>{{ c if c|length > 2 else 'Kelas ' ~ c }}</option>{% endfor %}</select>
+    {{ err(errors, 'hospital_class') }}</div>
+</div>
+<div class="{{ cls(errors, 'specialty') }}" data-when="kind={{ rs }};service_type=Rumah Sakit Khusus"><label for="f-specialty">Kekhususan</label>
+  <input id="f-specialty" type="text" name="specialty" value="{{ form.specialty or '' }}" required maxlength="100" placeholder="Ibu dan Anak, Mata, Jiwa…">
+  {{ err(errors, 'specialty') }}</div>
+
+<div class="section-title mt-2">{{ icon('file-text') }} Perizinan</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'nib') }}"><label for="f-nib">Nomor Induk Berusaha (NIB)</label>
+    <input id="f-nib" class="mono" type="text" name="nib" value="{{ form.nib or '' }}" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="13 digit">
+    {{ err(errors, 'nib') }}
+    <div class="hint">Wajib untuk fasilitas non-pemerintah. Fasilitas milik pemerintah yang belum memiliki NIB boleh mengosongkannya.</div></div>
+  <div class="{{ cls(errors, 'license_number') }}"><label for="f-license">Nomor izin operasional</label>
+    <input id="f-license" type="text" name="license_number" value="{{ form.license_number or '' }}" required minlength="5" maxlength="100" autocomplete="off">
+    {{ err(errors, 'license_number') }}
+    <div class="hint">Izin operasional atau perizinan berusaha. Tulis persis seperti di dokumennya (OSS, DPMPTSP, atau Dinas Kesehatan).</div></div>
+</div>
+<div class="{{ cls(errors, 'license_valid_until') }}" style="max-width:260px"><label for="f-license-until">Izin berlaku sampai (bila tercantum)</label>
+  <input id="f-license-until" type="date" name="license_valid_until" value="{{ form.license_valid_until or '' }}">
+  {{ err(errors, 'license_valid_until') }}</div>
+
+<div class="section-title mt-2">{{ icon('badge-check') }} Akreditasi</div>
+<div class="{{ cls(errors, 'accreditation_status') }}"><label for="f-acc-status">Status akreditasi</label>
+  <select id="f-acc-status" name="accreditation_status" required><option value="">Pilih…</option>{% for key, text in opts.accreditation_status.items() %}<option value="{{ key }}" {{ 'selected' if form.accreditation_status == key }}>{{ text }}</option>{% endfor %}</select>
+  {{ err(errors, 'accreditation_status') }}</div>
+<div data-when="accreditation_status=terakreditasi">
+  <div class="grid grid-2">
+    <div class="{{ cls(errors, 'accreditation_body') }}" data-when="kind={{ rs }}"><label for="f-acc-body">Lembaga akreditasi</label>
+      <select id="f-acc-body" name="accreditation_body" required><option value="">Pilih…</option>
+        {% for key, text in opts.accreditation_bodies.items() %}<option value="{{ key }}" {{ 'selected' if form.accreditation_body == key }}>{{ key }} — {{ text }}</option>{% endfor %}
+        <option value="{{ opts.other_body }}" {{ 'selected' if form.accreditation_body == opts.other_body }}>Lembaga lain</option></select>
+      {{ err(errors, 'accreditation_body') }}</div>
+    <div class="{{ cls(errors, 'accreditation_body_other') }}" data-when="kind!={{ rs }}|accreditation_body={{ opts.other_body }}"><label for="f-acc-other">Nama lembaga akreditasi</label>
+      <input id="f-acc-other" type="text" name="accreditation_body_other" value="{{ form.accreditation_body_other or '' }}" required maxlength="120">
+      {{ err(errors, 'accreditation_body_other') }}</div>
+    <div class="{{ cls(errors, 'accreditation_level') }}"><label for="f-acc-level">Tingkat kelulusan</label>
+      <select id="f-acc-level" name="accreditation_level" required><option value="">Pilih…</option>{% for l in opts.accreditation_levels %}<option {{ 'selected' if form.accreditation_level == l }}>{{ l }}</option>{% endfor %}</select>
+      {{ err(errors, 'accreditation_level') }}</div>
+  </div>
+  <div class="grid grid-2">
+    <div class="{{ cls(errors, 'accreditation_number') }}"><label for="f-acc-number">Nomor sertifikat</label>
+      <input id="f-acc-number" type="text" name="accreditation_number" value="{{ form.accreditation_number or '' }}" required minlength="3" maxlength="100" autocomplete="off">
+      {{ err(errors, 'accreditation_number') }}</div>
+    <div class="{{ cls(errors, 'accreditation_valid_until') }}"><label for="f-acc-until">Sertifikat berlaku sampai</label>
+      <input id="f-acc-until" type="date" name="accreditation_valid_until" value="{{ form.accreditation_valid_until or '' }}" required>
+      {{ err(errors, 'accreditation_valid_until') }}</div>
+  </div>
+</div>
+
+<div class="section-title mt-2">{{ icon('map-pin') }} Alamat dan kontak</div>
+<div class="{{ cls(errors, 'address') }}"><label for="f-address">Alamat (jalan dan nomor)</label>
+  <input id="f-address" type="text" name="address" value="{{ form.address or '' }}" required minlength="8" maxlength="300" autocomplete="street-address">
+  {{ err(errors, 'address') }}</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'province_code') }}"><label for="f-province">Provinsi</label>
+    <select id="f-province" name="province_code" required data-province><option value="">Pilih…</option>{% for p in opts.provinces %}<option value="{{ p.kode }}" {{ 'selected' if form.province_code == p.kode }}>{{ p.nama }}</option>{% endfor %}</select>
+    {{ err(errors, 'province_code') }}</div>
+  <div class="{{ cls(errors, 'regency_code') }}"><label for="f-regency">Kabupaten/Kota</label>
+    <select id="f-regency" name="regency_code" required data-regency><option value="">Pilih…</option>
+      {% for p in opts.provinces %}<optgroup label="{{ p.nama }}" data-province-code="{{ p.kode }}">{% for r in p.kabkota %}<option value="{{ r.kode }}" {{ 'selected' if form.regency_code == r.kode }}>{{ r.nama }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+    {{ err(errors, 'regency_code') }}</div>
+</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'district') }}"><label for="f-district">Kecamatan</label>
+    <input id="f-district" type="text" name="district" value="{{ form.district or '' }}" required minlength="3" maxlength="100">{{ err(errors, 'district') }}</div>
+  <div class="{{ cls(errors, 'village') }}"><label for="f-village">Kelurahan/Desa</label>
+    <input id="f-village" type="text" name="village" value="{{ form.village or '' }}" required minlength="3" maxlength="100">{{ err(errors, 'village') }}</div>
+</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'postal_code') }}"><label for="f-postal">Kode pos</label>
+    <input id="f-postal" class="mono" type="text" name="postal_code" value="{{ form.postal_code or '' }}" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" title="5 digit angka">
+    {{ err(errors, 'postal_code') }}</div>
+  <div class="{{ cls(errors, 'phone') }}"><label for="f-phone">Telepon fasilitas</label>
+    <input id="f-phone" type="tel" name="phone" value="{{ form.phone or '' }}" required maxlength="20" placeholder="0411-872120">
+    {{ err(errors, 'phone') }}</div>
+</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'email') }}"><label for="f-email">Email resmi fasilitas</label>
+    <input id="f-email" type="email" name="email" value="{{ form.email or '' }}" required maxlength="200">{{ err(errors, 'email') }}</div>
+  <div class="{{ cls(errors, 'website') }}"><label for="f-website">Situs web (bila ada)</label>
+    <input id="f-website" type="text" name="website" value="{{ form.website or '' }}" maxlength="200" inputmode="url" placeholder="rsud-contoh.go.id">{{ err(errors, 'website') }}</div>
+</div>
+
+<div class="section-title mt-2">{{ icon('user') }} Pimpinan dan penanggung jawab akun</div>
+<div class="{{ cls(errors, 'director_name') }}"><label for="f-director">Nama direktur / pimpinan fasilitas</label>
+  <input id="f-director" type="text" name="director_name" value="{{ form.director_name or '' }}" required minlength="3" maxlength="200">{{ err(errors, 'director_name') }}</div>
+<div class="grid grid-2">
+  <div class="{{ cls(errors, 'pic_name') }}"><label for="f-pic-name">Nama penanggung jawab akun</label>
+    <input id="f-pic-name" type="text" name="pic_name" value="{{ form.pic_name or '' }}" required minlength="3" maxlength="200" autocomplete="name">{{ err(errors, 'pic_name') }}</div>
+  <div class="{{ cls(errors, 'pic_position') }}"><label for="f-pic-position">Jabatan</label>
+    <input id="f-pic-position" type="text" name="pic_position" value="{{ form.pic_position or '' }}" required minlength="3" maxlength="100" placeholder="Kepala Instalasi Radiologi">{{ err(errors, 'pic_position') }}</div>
+</div>
+<div class="{{ cls(errors, 'pic_phone') }}" style="max-width:320px"><label for="f-pic-phone">Nomor HP/WhatsApp penanggung jawab</label>
+  <input id="f-pic-phone" type="tel" name="pic_phone" value="{{ form.pic_phone or '' }}" required maxlength="20" placeholder="081234567890" autocomplete="tel">
+  {{ err(errors, 'pic_phone') }}<div class="hint">Dipakai admin platform untuk menghubungi saat verifikasi.</div></div>
+{% endmacro %}

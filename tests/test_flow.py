@@ -2,24 +2,23 @@
 import re
 from datetime import date
 
-from conftest import SAMPLES, csrf_of
+from conftest import SAMPLES, csrf_of, registration_form
 from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import AIResult, Patient, Study
+from app.routes.auth import ADMIN_LOGIN_PATH as ADMIN_DOOR
 from app.worker import run_pending
 
 
 def register(client, name, email, password="Rahasia123"):
     page = client.get("/daftar")
-    res = client.post("/daftar", data={"csrf_token": csrf_of(page.text), "hospital_name": name, "kind": "Rumah Sakit",
-                                        "city": "Makassar", "admin_name": f"Admin {name}", "email": email,
-                                        "password": password, "password2": password}, follow_redirects=False)
+    res = client.post("/daftar", data={"csrf_token": csrf_of(page.text), **registration_form(name, email, password)}, follow_redirects=False)
     assert res.status_code == 303 and res.headers["location"] == "/dasbor", res.text[:500]
 
 
 def login(client, email, password, path=None):
-    path = path or ("/REDACTED" if email == "super@eco.test" else "/welcome")
+    path = path or (ADMIN_DOOR if email == "super@eco.test" else "/welcome")
     page = client.get(path)
     res = client.post(path, data={"csrf_token": csrf_of(page.text), "email": email, "password": password}, follow_redirects=False)
     assert res.status_code == 303, res.text[:300]
@@ -184,15 +183,15 @@ def test_csrf_and_auth_guards(make_client):
     res = client.post("/welcome", data={"csrf_token": csrf_of(login_page.text), "email": "nobody@x.test", "password": "salah123"})
     assert res.status_code == 401
     assert client.get("/welcome?next=//evil.example").status_code == 200
-    # Super Admin hanya lewat /REDACTED; akun RS hanya lewat /welcome (pesan sama agar pintu admin tidak terungkap)
+    # Super Admin hanya lewat pintu admin (ADMIN_LOGIN_PATH); akun RS hanya lewat /welcome (pesan sama agar pintu admin tidak terungkap)
     page = client.get("/welcome")
     res = client.post("/welcome", data={"csrf_token": csrf_of(page.text), "email": "super@eco.test", "password": "Super12345"})
     assert res.status_code == 401 and "Email atau kata sandi salah" in res.text
     rs = make_client()
     register(rs, "RS Uji Pintu", "admin@pintu.test", "PintuUji123")
-    page = client.get("/REDACTED")
+    page = client.get(ADMIN_DOOR)
     assert "Masuk Super Admin" in page.text and "Daftarkan Rumah Sakit" not in page.text
-    res = client.post("/REDACTED", data={"csrf_token": csrf_of(page.text), "email": "admin@pintu.test", "password": "PintuUji123"})
+    res = client.post(ADMIN_DOOR, data={"csrf_token": csrf_of(page.text), "email": "admin@pintu.test", "password": "PintuUji123"})
     assert res.status_code == 401
     assert rs.get("/keluar", follow_redirects=False).headers["location"] == "/welcome"
     login(rs, "admin@pintu.test", "PintuUji123")
@@ -200,9 +199,9 @@ def test_csrf_and_auth_guards(make_client):
     login(client, "super@eco.test", "Super12345")
     assert client.get("/admin").status_code == 200
     assert client.get("/admin/audit").status_code == 200
-    assert client.get("/REDACTED", follow_redirects=False).headers["location"] == "/dasbor"
+    assert client.get(ADMIN_DOOR, follow_redirects=False).headers["location"] == "/dasbor"
     assert client.get("/healthz").json()["db"] is True
-    assert client.get("/keluar", follow_redirects=False).headers["location"] == "/REDACTED"
+    assert client.get("/keluar", follow_redirects=False).headers["location"] == ADMIN_DOOR
 
 
 def test_superadmin_opens_every_menu_and_feature(make_client):

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Verifikasi {{ h.name }}{% endblock %}
+{% macro row(label, value, mono=False) %}<dt>{{ label }}</dt><dd class="{{ 'mono' if mono }}">{{ value if value else '—' }}</dd>{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <span class="big-icon">{{ icon('hospital-solid') }}</span>
+  <div><h1>{{ h.name }}</h1><p>{{ h.kind }} · kode platform <span class="mono">{{ h.code }}</span> · terdaftar {{ h.created_at|tgl }}</p></div>
+  <div class="actions"><a class="btn outline" href="/admin">{{ icon('arrow-left') }} Daftar RS</a></div>
+</div>
+<div class="verify-grid">
+  <div>
+    <section class="card">
+      <div class="section-title">{{ icon('building-2') }} Identitas fasilitas</div>
+      <dl class="kv">
+        {{ row('Nama resmi', h.name) }}
+        {{ row('Jenis fasilitas', h.kind) }}
+        {{ row('Kode Kemenkes', h.registry_code, True) }}
+        {% if h.kind == 'Rumah Sakit' %}
+        {{ row('Jenis pelayanan', h.service_type ~ (' — ' ~ h.specialty if h.specialty else '')) }}
+        {{ row('Kelas', h.hospital_class) }}
+        {% endif %}
+        {{ row('Kepemilikan', h.ownership) }}
+      </dl>
+    </section>
+    <section class="card mt-2">
+      <div class="section-title">{{ icon('file-text') }} Perizinan dan akreditasi</div>
+      <dl class="kv">
+        {{ row('NIB', h.nib, True) }}
+        {{ row('Nomor izin', h.license_number, True) }}
+        {{ row('Izin berlaku sampai', h.license_valid_until.strftime('%d-%m-%Y') if h.license_valid_until else 'tidak dicantumkan') }}
+        {{ row('Status akreditasi', accreditation_status.get(h.accreditation_status)) }}
+        {% if h.accreditation_status == 'terakreditasi' %}
+        {{ row('Lembaga', h.accreditation_body ~ (' — ' ~ bodies[h.accreditation_body] if h.accreditation_body in bodies else '')) }}
+        {{ row('Tingkat', h.accreditation_level) }}
+        {{ row('Nomor sertifikat', h.accreditation_number, True) }}
+        {{ row('Sertifikat berlaku sampai', h.accreditation_valid_until.strftime('%d-%m-%Y') if h.accreditation_valid_until else '') }}
+        {% endif %}
+      </dl>
+    </section>
+    <section class="card mt-2">
+      <div class="section-title">{{ icon('map-pin') }} Alamat dan kontak</div>
+      <dl class="kv">
+        {{ row('Alamat', h.address) }}
+        {{ row('Kelurahan/Desa', h.village) }}
+        {{ row('Kecamatan', h.district) }}
+        {{ row('Kabupaten/Kota', h.city) }}
+        {{ row('Provinsi', h.province) }}
+        {{ row('Kode pos', h.postal_code, True) }}
+        {{ row('Telepon', h.phone, True) }}
+        {{ row('Email', h.email) }}
+        <dt>Situs web</dt><dd>{% if h.website %}<a href="{{ h.website }}" target="_blank" rel="noopener noreferrer">{{ h.website }}</a>{% else %}—{% endif %}</dd>
+      </dl>
+    </section>
+    <section class="card mt-2">
+      <div class="section-title">{{ icon('user') }} Pimpinan dan penanggung jawab akun</div>
+      <dl class="kv">
+        {{ row('Direktur/pimpinan', h.director_name) }}
+        {{ row('Penanggung jawab akun', h.pic_name) }}
+        {{ row('Jabatan', h.pic_position) }}
+        {{ row('HP/WhatsApp', h.pic_phone, True) }}
+      </dl>
+      <div class="table-wrap mt-2"><table class="tbl">
+        <thead><tr><th>Akun</th><th>Email masuk</th><th>Peran</th><th>Dibuat</th></tr></thead>
+        <tbody>{% for u in staff %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ labels.ROLES[u.role] }}</td><td class="nowrap">{{ u.created_at|tgl }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  <aside>
+    <section class="card">
+      <div class="section-title">{{ icon('shield-check') }} Status</div>
+      <div class="row mb-2">{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</div>
+      {% if h.verified_at %}<p class="small muted">Diaktifkan {{ h.verified_at|tgl }} oleh {{ h.verified_by }}.</p>{% endif %}
+      {% if h.verification_note %}<p class="small"><strong>Catatan:</strong> {{ h.verification_note }}</p>{% endif %}
+      {% if changed_after_verification %}<div class="alert alert-warn">{{ icon('triangle-alert') }}<span>Profil diubah admin fasilitas pada {{ h.profile_updated_at|tgl }}, setelah verifikasi terakhir. Rinciannya ada di Audit Log.</span></div>{% endif %}
+      <form method="post" action="/admin/rs/{{ h.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="next" value="/admin/rs/{{ h.id }}">
+        <div class="field"><label for="v-note">Catatan verifikasi (opsional)</label>
+          <textarea id="v-note" name="note" maxlength="1000" style="min-height:80px" placeholder="Misalnya: dicocokkan dengan RS Online dan salinan sertifikat."></textarea></div>
+        {% if h.status != 'active' %}<button class="btn block" name="status" value="active" data-confirm="Aktifkan {{ h.name }}? Pastikan datanya sudah dicocokkan.">{{ icon('circle-check') }} Aktifkan fasilitas</button>
+        {% else %}<button class="btn block ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
+      </form>
+    </section>
+    <section class="card mt-2">
+      <div class="section-title">{{ icon('clipboard-list') }} Pemeriksaan otomatis</div>
+      <ul class="verify-notes">
+        {% for level, text in notes %}<li class="{{ level }}">{{ icon('circle-check' if level == 'ok' else ('triangle-alert' if level == 'warn' else 'info')) }}<span>{{ text }}</span></li>{% endfor %}
+      </ul>
+      <p class="hint mt-1">Pemeriksaan ini hanya menilai format dan konsistensi isian. Keaslian dokumen tetap harus dicocokkan secara manual.</p>
+    </section>
+    <section class="card mt-2">
+      <div class="section-title">{{ icon('search') }} Cocokkan dengan sumber resmi</div>
+      {% if sirs_url %}
+      <p class="small">Buka profil kode <span class="mono">{{ h.registry_code }}</span> di RS Online Kemenkes, lalu cocokkan nama, alamat, telepon, jenis, kelas, kepemilikan, dan direktur.</p>
+      <a class="btn outline block" href="{{ sirs_url }}" target="_blank" rel="noopener noreferrer">{{ icon('link') }} Buka RS Online Kemenkes</a>
+      <p class="hint mt-1">Kode yang tidak terdaftar tetap membuka halaman, tetapi isinya kosong.</p>
+      {% else %}<p class="small muted">Tautan RS Online hanya tersedia untuk rumah sakit dengan kode 7 digit.</p>{% endif %}
+      <p class="small mt-1">Akreditasi dan NIB tidak tampil di RS Online. Minta salinan sertifikat dan izin lewat kontak penanggung jawab bila perlu.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

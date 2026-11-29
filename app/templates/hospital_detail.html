@@ -12,13 +12,28 @@
   <div class="stat">{{ icon('brain', 'big') }}<div><div class="label">MRI</div><div class="value">{{ stats.mri }}</div></div></div>
   <div class="stat">{{ icon('send', 'big') }}<div><div class="label">Rujukan diterima</div><div class="value">{{ stats.referrals_in }}</div></div></div>
 </div>
-<section class="card mt-3">
+<div class="grid grid-2 mt-3">
+<section class="card">
+  <div class="section-title">{{ icon('badge-check') }} Identitas</div>
+  <dl class="kv">
+    <dt>Kode Kemenkes</dt><dd class="mono">{{ hospital.registry_code or '-' }}</dd>
+    {% if hospital.kind == 'Rumah Sakit' %}
+    <dt>Jenis pelayanan</dt><dd>{{ hospital.service_type or '-' }}{% if hospital.specialty %} — {{ hospital.specialty }}{% endif %}</dd>
+    <dt>Kelas</dt><dd>{{ hospital.hospital_class or '-' }}</dd>
+    {% endif %}
+    <dt>Kepemilikan</dt><dd>{{ hospital.ownership or '-' }}</dd>
+    <dt>Akreditasi</dt><dd>{% if hospital.accreditation_status == 'terakreditasi' %}{{ hospital.accreditation_level }} ({{ hospital.accreditation_body }}){% if hospital.accreditation_valid_until %}, berlaku sampai {{ hospital.accreditation_valid_until.strftime('%d-%m-%Y') }}{% endif %}{% elif hospital.accreditation_status == 'proses' %}Sedang proses{% elif hospital.accreditation_status == 'belum' %}Belum terakreditasi{% else %}-{% endif %}</dd>
+  </dl>
+</section>
+<section class="card">
   <div class="section-title">{{ icon('info') }} Kontak</div>
   <dl class="kv">
-    <dt>Alamat</dt><dd>{{ hospital.address or '-' }}{% if hospital.city %}, {{ hospital.city }}{% endif %}</dd>
+    <dt>Alamat</dt><dd>{{ hospital.full_address or '-' }}</dd>
     <dt>Telepon</dt><dd>{{ hospital.phone or '-' }}</dd>
     <dt>Email</dt><dd>{{ hospital.email or '-' }}</dd>
+    {% if hospital.website %}<dt>Situs web</dt><dd><a href="{{ hospital.website }}" target="_blank" rel="noopener noreferrer">{{ hospital.website }}</a></dd>{% endif %}
     <dt>Bergabung</dt><dd>{{ hospital.created_at|tgl }}</dd>
   </dl>
 </section>
+</div>
 {% endblock %}

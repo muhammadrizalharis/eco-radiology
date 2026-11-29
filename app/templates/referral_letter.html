@@ -8,10 +8,10 @@
 <div class="sheet">
   <div class="kop">
     <img src="/static/icons/logo-dark.svg" alt="">
-    <div><h1>{{ r.from_hospital.name }}</h1><div class="sub">{{ r.from_hospital.address }}{% if r.from_hospital.city %}, {{ r.from_hospital.city }}{% endif %}{% if r.from_hospital.phone %} · Telp {{ r.from_hospital.phone }}{% endif %}</div></div>
+    <div><h1>{{ r.from_hospital.name }}</h1><div class="sub">{{ r.from_hospital.full_address }}{% if r.from_hospital.phone %} · Telp {{ r.from_hospital.phone }}{% endif %}</div></div>
     <div class="right">SURAT RUJUKAN<br>No: <b>{{ r.code }}</b><br>{{ r.created_at|tgl }}</div>
   </div>
-  <p>Kepada Yth.<br><b>Dokter / Petugas {{ r.to_hospital.name }}</b><br>{{ r.to_hospital.address }}{% if r.to_hospital.city %}, {{ r.to_hospital.city }}{% endif %}</p>
+  <p>Kepada Yth.<br><b>Dokter / Petugas {{ r.to_hospital.name }}</b><br>{{ r.to_hospital.full_address }}</p>
   <p>Dengan hormat, mohon pemeriksaan dan penanganan lebih lanjut terhadap pasien berikut:</p>
   <table class="info">
     <tr><td>Nama</td><td>: <b>{{ r.patient.name }}</b></td></tr>
@@ -30,7 +30,7 @@
   </table>
   <div class="sign">
     <div class="qrblock">{{ qr|safe }}<div>Citra CT/MRI, hasil AI, dan diagnosa dokter dapat dibuka<br>dengan memindai QR ini di menu <b>Pindai QR Pasien</b><br>ECO-RADIOLOGY ({{ base }}).<br>Kode rujukan: <b>{{ r.code }}</b></div></div>
-    <div class="ttd">{{ r.from_hospital.city or '' }}, {{ r.created_at|tgl }}<br>Dokter Perujuk<div class="line">{{ r.created_by.name }}</div></div>
+    <div class="ttd">{{ r.from_hospital.place }}, {{ r.created_at|tgl }}<br>Dokter Perujuk<div class="line">{{ r.created_by.name }}</div></div>
   </div>
   <div class="foot">Dicetak {{ printed|tgl }} melalui ECO-RADIOLOGY. Data pencitraan tersimpan aman di cloud dan aksesnya tercatat.</div>
 </div>

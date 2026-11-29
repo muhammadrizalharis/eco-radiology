@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import facility
 from ..db import get_db
-from ..deps import WITA, client_ip, end_session, flash, redirect, render, require_user, session_active_elsewhere
-from ..labels import HOSPITAL_KINDS, ROLES
-from ..models import User
+from ..deps import WITA, client_ip, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere
+from ..labels import ROLES
+from ..models import Hospital, User
 from ..security import hash_password, password_problem, verify_csrf, verify_password
 from ..services import audit
 
@@ -24,8 +26,8 @@ def _require_admin(user: User) -> None:
         raise HTTPException(403, "Hanya admin RS yang dapat mengubah pengaturan ini.")
 
 
-@router.get("/pengaturan")
-def settings_page(request: Request, tab: str = "akun", db: Session = Depends(get_db), user: User = Depends(require_user)):
+def _settings(request: Request, db: Session, user: User, tab: str, *, form: dict | None = None, errors: dict | None = None,
+              status_code: int = 200):
     users = []
     if user.can("admin") and user.hospital_id:
         users = db.scalars(select(User).where(User.hospital_id == user.hospital_id).order_by(User.role, User.name)).all()
@@ -36,8 +38,19 @@ def settings_page(request: Request, tab: str = "akun", db: Session = Depends(get
         if session_active_elsewhere(u, request):
             seen = u.session_seen_at if u.session_seen_at.tzinfo else u.session_seen_at.replace(tzinfo=timezone.utc)
             sessions[u.id] = f"{u.session_device} · {seen.astimezone(WITA):%H:%M}"
-    return render(request, "settings.html", db=db, user=user, tab=tab, users=users, kinds=HOSPITAL_KINDS,
-                  staff_roles={k: ROLES[k] for k in STAFF_ROLES}, sessions=sessions)
+    context = {}
+    if tab == "rs":
+        hospital = user.hospital
+        context = {"options": facility.form_options(), "form": form if form is not None else facility.form_values(hospital),
+                   "errors": errors or {}, "complete": facility.is_complete(hospital),
+                   "locked": facility.locked_fields(hospital, superadmin=user.role == "superadmin")}
+    return render(request, "settings.html", db=db, user=user, tab=tab, users=users, status_code=status_code,
+                  staff_roles={k: ROLES[k] for k in STAFF_ROLES}, sessions=sessions, **context)
+
+
+@router.get("/pengaturan")
+def settings_page(request: Request, tab: str = "akun", db: Session = Depends(get_db), user: User = Depends(require_user)):
+    return _settings(request, db, user, tab)
 
 
 @router.post("/pengaturan/akun", dependencies=[Depends(verify_csrf)])
@@ -63,19 +76,35 @@ def update_account(request: Request, name: str = Form(...), current_password: st
 
 
 @router.post("/pengaturan/rs", dependencies=[Depends(verify_csrf)])
-def update_hospital(request: Request, name: str = Form(...), kind: str = Form(...), address: str = Form(""), city: str = Form(""),
-                    phone: str = Form(""), email: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+def update_hospital(request: Request, data: dict = Depends(form_fields), db: Session = Depends(get_db), user: User = Depends(require_user)):
     _require_admin(user)
-    if len(name.strip()) < 4 or kind not in HOSPITAL_KINDS:
-        flash(request, "Nama/jenis fasilitas tidak valid.", "danger")
-        return redirect("/pengaturan?tab=rs")
     hospital = user.hospital
-    hospital.name, hospital.kind = name.strip()[:200], kind
-    hospital.address, hospital.city = address.strip()[:1000], city.strip()[:100]
-    hospital.phone, hospital.email = phone.strip()[:40], email.strip().lower()[:200]
-    audit(db, "ubah_profil_rs", user, ip=client_ip(request))
-    db.commit()
-    flash(request, "Profil rumah sakit diperbarui.")
+    locked = facility.locked_fields(hospital, superadmin=user.role == "superadmin")
+    submitted = {**data, **{field: getattr(hospital, field) for field in locked}}
+    clean, errors = facility.validate_facility(submitted)
+    code = clean["registry_code"]
+    if code and "registry_code" not in errors and code != hospital.registry_code \
+            and db.scalar(select(Hospital.id).where(Hospital.registry_code == code, Hospital.id != hospital.id)):
+        errors["registry_code"] = "Kode ini sudah dipakai fasilitas lain di ECO-RADIOLOGY."
+    if errors:
+        form = {key: value for key, value in submitted.items() if key != "csrf_token"}
+        return _settings(request, db, user, "rs", form=form, errors=errors, status_code=400)
+    changed = [field for field in facility.FACILITY_FIELDS if getattr(hospital, field) != clean[field]]
+    if not changed:
+        flash(request, "Tidak ada perubahan.", "info")
+        return redirect("/pengaturan?tab=rs")
+    for field in changed:
+        setattr(hospital, field, clean[field])
+    hospital.profile_updated_at = datetime.now(timezone.utc)
+    audit(db, "ubah_profil_rs", user, hospital_id=hospital.id, detail="Isian diubah: " + ", ".join(changed), ip=client_ip(request))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        form = {key: value for key, value in submitted.items() if key != "csrf_token"}
+        return _settings(request, db, user, "rs", form=form, status_code=400,
+                         errors={"registry_code": "Kode ini sudah dipakai fasilitas lain di ECO-RADIOLOGY."})
+    flash(request, "Profil fasilitas diperbarui.")
     return redirect("/pengaturan?tab=rs")
 
 

@@ -1,6 +1,8 @@
+import itertools
 import os
 import re
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="eco_test_"))
@@ -24,6 +26,26 @@ from app.main import app  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
+
+
+_codes = itertools.count(7371901)
+
+
+def registration_form(name: str, email: str, password: str, **overrides) -> dict:
+    """Isian pendaftaran fasilitas yang lengkap dan sah; setiap pemanggilan memakai Kode RS berbeda."""
+    form = {
+        "name": name, "kind": "Rumah Sakit", "registry_code": str(next(_codes)), "service_type": "Rumah Sakit Umum",
+        "hospital_class": "C", "ownership": "Pemerintah Kota", "nib": "", "license_number": "503/IZIN-RS/UJI/2026",
+        "license_valid_until": "", "accreditation_status": "terakreditasi", "accreditation_body": "KARS",
+        "accreditation_level": "Paripurna", "accreditation_number": "KARS-SERT/001/I/2026",
+        "accreditation_valid_until": (date.today() + timedelta(days=700)).isoformat(),
+        "address": "Jl. Uji Sistem No. 1", "village": "Tamalanrea Indah", "district": "Tamalanrea", "province_code": "73",
+        "regency_code": "7371", "postal_code": "90245", "phone": "0411-555000", "email": "info@rs-uji.test", "website": "",
+        "director_name": "dr. Direktur Uji", "pic_name": f"Admin {name}", "pic_position": "Kepala Instalasi Radiologi",
+        "pic_phone": "081234567890", "admin_email": email, "password": password, "password2": password, "agree": "1",
+    }
+    form.update(overrides)
+    return form
 
 
 def csrf_of(html: str) -> str:

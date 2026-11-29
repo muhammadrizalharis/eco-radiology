@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import date, datetime, timezone
 from typing import Any
@@ -34,8 +35,47 @@ class Hospital(Base):
     email: Mapped[str] = mapped_column(String(200), default="")
     status: Mapped[str] = mapped_column(String(20), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    # Identitas resmi (lihat app/facility.py). `code` di atas adalah kode internal platform; `registry_code` kode dari Kemenkes.
+    registry_code: Mapped[str] = mapped_column(String(20), default="")
+    service_type: Mapped[str] = mapped_column(String(40), default="")
+    specialty: Mapped[str] = mapped_column(String(100), default="")
+    hospital_class: Mapped[str] = mapped_column(String(20), default="")
+    ownership: Mapped[str] = mapped_column(String(60), default="")
+    nib: Mapped[str] = mapped_column(String(13), default="")
+    license_number: Mapped[str] = mapped_column(String(100), default="")
+    license_valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    accreditation_status: Mapped[str] = mapped_column(String(20), default="")
+    accreditation_body: Mapped[str] = mapped_column(String(120), default="")
+    accreditation_level: Mapped[str] = mapped_column(String(20), default="")
+    accreditation_number: Mapped[str] = mapped_column(String(100), default="")
+    accreditation_valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    province_code: Mapped[str] = mapped_column(String(2), default="")
+    province: Mapped[str] = mapped_column(String(60), default="")
+    regency_code: Mapped[str] = mapped_column(String(4), default="")
+    district: Mapped[str] = mapped_column(String(100), default="")
+    village: Mapped[str] = mapped_column(String(100), default="")
+    postal_code: Mapped[str] = mapped_column(String(5), default="")
+    website: Mapped[str] = mapped_column(String(200), default="")
+    director_name: Mapped[str] = mapped_column(String(200), default="")
+    pic_name: Mapped[str] = mapped_column(String(200), default="")
+    pic_position: Mapped[str] = mapped_column(String(100), default="")
+    pic_phone: Mapped[str] = mapped_column(String(20), default="")
+    profile_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_by: Mapped[str] = mapped_column(String(200), default="")
+    verification_note: Mapped[str] = mapped_column(Text, default="")
 
     users: Mapped[list[User]] = relationship(back_populates="hospital")
+
+    @property
+    def full_address(self) -> str:
+        region = " ".join(part for part in (self.province, self.postal_code) if part)
+        return ", ".join(part for part in (self.address, self.village, self.district, self.city, region) if part)
+
+    @property
+    def place(self) -> str:
+        """Nama tempat untuk penanggalan surat, tanpa kata Kota/Kabupaten."""
+        return re.sub(r"^(Kota|Kabupaten)( Administrasi)? ", "", self.city or "")
 
 
 class User(Base):

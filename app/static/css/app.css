@@ -477,3 +477,25 @@ dialog::backdrop{background:rgba(6,50,58,.45)}
   .wa-more{justify-content:flex-start}
 }
 .text-warn{color:#9a5b00;font-weight:600}
+
+/* ---------- formulir identitas fasilitas ---------- */
+.auth-card.wide{max-width:760px}
+/* panel kiri tetap terlihat saat formulir panjang digulir */
+.auth-side{position:sticky;top:0;height:100vh;align-self:start}
+.field.invalid input,.field.invalid select{border-color:#e06a73;background:#fff8f8}
+.field-error{display:flex;gap:.4rem;align-items:flex-start;color:#a3222c;font-size:.82rem;font-weight:600;margin-top:.35rem}
+.field-error .ic{width:1.1em;height:1.1em;flex:none;margin-top:.1rem}
+input:disabled,select:disabled{background:#f1f6f7;color:var(--ink-2);cursor:not-allowed}
+[data-facility-form] [hidden]{display:none!important}
+.steps-note{display:flex;gap:.7rem;align-items:flex-start;background:var(--info-bg);border:1px solid #b9e1f6;color:#075d8f;border-radius:14px;padding:.85rem 1rem;font-size:.9rem;margin:.8rem 0 1.2rem}
+.steps-note ul{margin:.3rem 0 0;padding-left:1.1rem}
+.check.top{align-items:flex-start}
+.check.top input{margin-top:.2rem;flex:none}
+.verify-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.25rem;align-items:start}
+.verify-notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.55rem}
+.verify-notes li{display:flex;gap:.6rem;align-items:flex-start;font-size:.92rem;padding:.65rem .8rem;border-radius:12px;border:1px solid var(--line)}
+.verify-notes li.ok{background:var(--ok-bg);border-color:#b6e8c8;color:#0f6a31}
+.verify-notes li.info{background:var(--info-bg);border-color:#b9e1f6;color:#075d8f}
+.verify-notes li.warn{background:var(--warn-bg);border-color:#f6d39f;color:#8a4a00}
+.verify-notes .ic{flex:none;margin-top:.1rem}
+@media (max-width:980px){.verify-grid{grid-template-columns:1fr}}

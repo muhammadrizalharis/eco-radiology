@@ -24,12 +24,13 @@
     </ul>
   </section>
   <main class="auth-main">
-    <div class="auth-card">
+    <div class="auth-card {% block card_class %}{% endblock %}">
       {% if flashes %}{% for kind, message in flashes %}<div class="alert alert-{{ kind }}">{{ icon('info') }}<span>{{ message }}</span></div>{% endfor %}{% endif %}
       {% block content %}{% endblock %}
     </div>
   </main>
 </div>
 <script src="/static/js/app.js?v={{ asset_v }}" defer></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

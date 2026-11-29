@@ -18,11 +18,12 @@
     <div class="row" style="align-items:flex-start">
       <span class="avatar" style="width:54px;height:54px;border-radius:14px;background:var(--teal-100);color:var(--teal-700)">{{ icon('hospital-solid') }}</span>
       <div class="grow"><h3 style="font-size:1.05rem"><a href="/rumah-sakit/{{ h.id }}" style="color:var(--ink)">{{ h.name }}</a></h3>
-        <div class="small muted">{{ h.kind }} · <span class="mono">{{ h.code }}</span></div></div>
+        <div class="small muted">{{ h.kind }}{% if h.hospital_class and h.hospital_class|length <= 2 %} Kelas {{ h.hospital_class }}{% endif %} · <span class="mono">{{ h.code }}</span></div>
+        {% if h.accreditation_status == 'terakreditasi' %}<div class="tiny" style="color:var(--teal-700);font-weight:600">{{ icon('badge-check') }} Akreditasi {{ h.accreditation_level }}</div>{% endif %}</div>
       {% if h.id == user.hospital_id %}<span class="tag">RS Anda</span>{% elif h.status != 'active' %}{{ badge(labels.HOSPITAL_STATUS[h.status]) }}{% endif %}
     </div>
     <div class="small mt-1 stack" style="--x:0">
-      {% if h.address or h.city %}<div class="row" style="gap:.4rem">{{ icon('map-pin') }} {{ h.address }}{% if h.city %}, {{ h.city }}{% endif %}</div>{% endif %}
+      {% if h.full_address %}<div class="row" style="gap:.4rem;align-items:flex-start">{{ icon('map-pin') }} <span>{{ h.full_address }}</span></div>{% endif %}
       {% if h.phone %}<div class="row" style="gap:.4rem;margin-top:.3rem">{{ icon('phone') }} {{ h.phone }}</div>{% endif %}
       <div class="row" style="gap:.4rem;margin-top:.3rem">{{ icon('ct-machine') }} {{ study_counts.get(h.id, 0) }} pemeriksaan CT/MRI</div>
     </div>
