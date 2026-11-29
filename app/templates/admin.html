@@ -13,6 +13,13 @@
   <div class="stat">{{ icon('scan', 'big') }}<div><div class="label">CT Scan &amp; MRI</div><div class="value">{{ stats.studies }}</div></div></div>
   <div class="stat">{{ icon('brain', 'big') }}<div><div class="label">Analisis AI</div><div class="value">{{ stats.ai }}</div><div class="growth">{{ stats.referrals }} rujukan</div></div></div>
 </div>
+{% if backup is none %}
+<div class="alert alert-info mt-2">{{ icon('info') }}<span>Cadangan ke luar server belum pernah tercatat. Petunjuknya ada di <span class="mono">docs/CADANGAN.md</span>.</span></div>
+{% elif backup_stale %}
+<div class="alert alert-warn mt-2">{{ icon('triangle-alert') }}<span><strong>Cadangan terakhir {{ backup.created_at|tgl(true) }}</strong>, lebih dari dua hari lalu. Periksa layanan cadangan di server.</span></div>
+{% else %}
+<p class="small muted mt-2" style="display:flex;gap:.4rem;align-items:center">{{ icon('shield-check') }} Cadangan terakhir {{ backup.created_at|tgl(true) }} WITA · {{ backup.detail.split(': ', 1)[-1] }}</p>
+{% endif %}
 <section class="card mt-3">
   <div class="chips">
     <a class="chip {{ 'active' if not status }}" href="/admin">Semua</a>
@@ -23,13 +30,13 @@
     <tbody>
     {% for h in hospitals %}
     <tr>
-      <td><strong>{{ h.name }}</strong><div class="tiny muted">{{ h.kind }} · {{ h.email }}</div></td>
-      <td class="mono">{{ h.code }}</td><td>{{ h.city }}</td><td>{{ user_counts.get(h.id, 0) }}</td><td class="nowrap">{{ h.created_at|tgl }}</td>
+      <td><a href="/admin/rs/{{ h.id }}"><strong>{{ h.name }}</strong></a><div class="tiny muted">{{ h.kind }}{% if h.hospital_class %} · Kelas {{ h.hospital_class }}{% endif %} · {{ h.email }}</div></td>
+      <td class="mono">{{ h.code }}<div class="tiny muted">{{ h.registry_code or 'kode Kemenkes belum diisi' }}</div></td><td>{{ h.city }}</td><td>{{ user_counts.get(h.id, 0) }}</td><td class="nowrap">{{ h.created_at|tgl }}</td>
       <td>{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</td>
-      <td><div class="row wrap" style="gap:.4rem"><form method="post" action="/admin/rs/{{ h.id }}/status">
+      <td><div class="row wrap" style="gap:.4rem"><a class="btn sm outline" href="/admin/rs/{{ h.id }}">{{ icon('clipboard-list') }} Periksa</a>
+      <form method="post" action="/admin/rs/{{ h.id }}/status">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
-        {% if h.status != 'active' %}<button class="btn sm" name="status" value="active">{{ icon('circle-check') }} Aktifkan</button>
-        {% else %}<button class="btn sm ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
+        {% if h.status == 'active' %}<button class="btn sm ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
       </form>
       {% if h.status == 'active' %}<form method="post" action="/admin/mode-rs">
         <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="hospital_id" value="{{ h.id }}"><input type="hidden" name="next" value="/dasbor">

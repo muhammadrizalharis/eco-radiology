@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import re
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import facility
 from ..db import get_db
 from ..deps import client_ip, flash, redirect, render, require_roles
 from ..models import AIResult, AuditLog, Hospital, Patient, Referral, Study, User
@@ -14,6 +17,7 @@ from ..services import audit
 
 router = APIRouter()
 superadmin = require_roles("superadmin")
+BACKUP_STALE_AFTER = timedelta(hours=48)  # cadangan harian yang terlewat dua kali dianggap bermasalah
 
 
 @router.get("/admin")
@@ -32,20 +36,45 @@ def admin_home(request: Request, status: str = "", db: Session = Depends(get_db)
         "referrals": db.scalar(select(func.count(Referral.id))) or 0,
     }
     user_counts = dict(db.execute(select(User.hospital_id, func.count(User.id)).group_by(User.hospital_id)).all())
-    return render(request, "admin.html", db=db, user=user, hospitals=hospitals, stats=stats, status=status, user_counts=user_counts)
+    backup = db.scalar(select(AuditLog).where(AuditLog.action == "cadangan").order_by(AuditLog.created_at.desc()).limit(1))
+    backup_stale = False
+    if backup is not None:
+        made_at = backup.created_at if backup.created_at.tzinfo else backup.created_at.replace(tzinfo=timezone.utc)
+        backup_stale = datetime.now(timezone.utc) - made_at > BACKUP_STALE_AFTER
+    return render(request, "admin.html", db=db, user=user, hospitals=hospitals, stats=stats, status=status, user_counts=user_counts,
+                  backup=backup, backup_stale=backup_stale)
+
+
+@router.get("/admin/rs/{hospital_id}")
+def hospital_verification(hospital_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(superadmin)):
+    hospital = db.get(Hospital, hospital_id)
+    if hospital is None:
+        raise HTTPException(404, "Rumah sakit tidak ditemukan.")
+    staff = db.scalars(select(User).where(User.hospital_id == hospital.id).order_by(User.created_at)).all()
+    return render(request, "admin_hospital.html", db=db, user=user, h=hospital, staff=staff,
+                  notes=facility.verification_notes(hospital), sirs_url=facility.sirs_url(hospital),
+                  accreditation_status=facility.ACCREDITATION_STATUS, bodies=facility.HOSPITAL_ACCREDITATION_BODIES,
+                  changed_after_verification=bool(hospital.verified_at and hospital.profile_updated_at
+                                                  and hospital.profile_updated_at > hospital.verified_at))
 
 
 @router.post("/admin/rs/{hospital_id}/status", dependencies=[Depends(verify_csrf)])
-def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = Form(...), db: Session = Depends(get_db),
-                        user: User = Depends(superadmin)):
+def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = Form(...), note: str = Form(""),
+                        next: str = Form("/admin"), db: Session = Depends(get_db), user: User = Depends(superadmin)):
     hospital = db.get(Hospital, hospital_id)
     if hospital is None or status not in {"active", "suspended"}:
         raise HTTPException(404, "Rumah sakit tidak ditemukan.")
     hospital.status = status
-    audit(db, "status_rs", user, hospital_id=hospital.id, detail=f"{hospital.code} → {status}", ip=client_ip(request))
+    note = note.strip()[:1000]
+    if status == "active":
+        hospital.verified_at, hospital.verified_by = datetime.now(timezone.utc), user.name
+    if note or status == "active":
+        hospital.verification_note = note
+    audit(db, "status_rs", user, hospital_id=hospital.id, detail=f"{hospital.code} → {status}" + (f"; catatan: {note}" if note else ""),
+          ip=client_ip(request))
     db.commit()
     flash(request, f"{hospital.name} {'diaktifkan' if status == 'active' else 'dinonaktifkan'}.")
-    return redirect("/admin")
+    return redirect(next if re.fullmatch(r"/admin/rs/[0-9a-f-]{36}", next) else "/admin")
 
 
 @router.post("/admin/mode-rs", dependencies=[Depends(verify_csrf)])
