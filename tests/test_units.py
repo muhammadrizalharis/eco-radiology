@@ -241,3 +241,49 @@ def test_forwarded_https_redirects_plain_http_and_marks_cookies_secure():
 
     inactive = TestClient(ForwardedHTTPS(inner, base_url="http://lokal.test"))  # alamat publik bukan HTTPS: tidak aktif
     assert inactive.get("/halaman", headers={"x-forwarded-proto": "http"}, follow_redirects=False).status_code == 200
+
+
+def test_android_page_download_and_asset_links(make_client, tmp_path, monkeypatch):
+    import json
+
+    from app.routes import mobile
+
+    client = make_client()
+    monkeypatch.setattr(mobile, "DOWNLOAD_DIR", tmp_path)
+    # Belum ada APK: halaman tetap terbuka, unduhan dan asset links tidak ada, tautan di halaman masuk tidak tampil
+    page = client.get("/android")
+    assert page.status_code == 200 and "belum tersedia" in page.text
+    assert client.get("/unduh/eco-radiology.apk").status_code == 404
+    assert client.get("/.well-known/assetlinks.json").status_code == 404
+    assert "/android" not in client.get("/welcome").text
+
+    (tmp_path / "eco-radiology.apk").write_bytes(b"PK\x03\x04 apk uji")
+    (tmp_path / "android.json").write_text(json.dumps({"package": "id.contoh.ecoradiology", "version_name": "1.2.3",
+                                                       "cert_sha256": "AA:BB:CC"}))
+    page = client.get("/android")
+    assert page.status_code == 200 and "versi 1.2.3" in page.text and "/unduh/eco-radiology.apk" in page.text
+    apk = client.get("/unduh/eco-radiology.apk")
+    assert apk.status_code == 200 and apk.content == b"PK\x03\x04 apk uji"
+    assert apk.headers["content-type"] == "application/vnd.android.package-archive"
+    links = client.get("/.well-known/assetlinks.json")
+    assert links.status_code == 200 and links.headers["content-type"].startswith("application/json")
+    assert links.json() == [{"relation": ["delegate_permission/common.handle_all_urls"],
+                             "target": {"namespace": "android_app", "package_name": "id.contoh.ecoradiology",
+                                        "sha256_cert_fingerprints": ["AA:BB:CC"]}}]
+    assert 'href="/android"' in client.get("/welcome").text
+
+
+def test_public_https_deployment_requires_own_secret_key(monkeypatch):
+    import pytest
+
+    from app import config, main
+
+    def settings_with(**changes):
+        base = config.get_settings()
+        return type(base)(**{**base.__dict__, **changes})
+
+    monkeypatch.setattr(main, "get_settings", lambda: settings_with(public_base_url="https://contoh.test", secret_key=config.DEFAULT_SECRET_KEY))
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        main.create_app()
+    monkeypatch.setattr(main, "get_settings", lambda: settings_with(public_base_url="https://contoh.test", secret_key="x" * 40))
+    assert main.create_app() is not None

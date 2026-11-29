@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_SECRET_KEY = "dev-secret-ganti-di-produksi"  # hanya untuk pengembangan lokal
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -54,7 +55,7 @@ def get_settings() -> Settings:
     return Settings(
         app_name=os.environ.get("APP_NAME", "ECO-RADIOLOGY"),
         database_url=os.environ.get("DATABASE_URL", f"sqlite:///{BASE_DIR / 'eco_radiology.db'}"),
-        secret_key=os.environ.get("SECRET_KEY", "dev-secret-ganti-di-produksi"),
+        secret_key=os.environ.get("SECRET_KEY", DEFAULT_SECRET_KEY),
         public_base_url=os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1:8096").rstrip("/"),
         storage_backend=os.environ.get("STORAGE_BACKEND", "local"),
         s3_endpoint=os.environ.get("S3_ENDPOINT", "http://minio:9000"),
@@ -73,7 +74,7 @@ def get_settings() -> Settings:
         ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
         rs_auto_approve=_bool("RS_AUTO_APPROVE", True),
         superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
-        admin_login_path="/" + os.environ.get("ADMIN_LOGIN_PATH", "REDACTED").strip("/"),
+        admin_login_path="/" + os.environ.get("ADMIN_LOGIN_PATH", "masuk-admin").strip("/"),
         superadmin_password=os.environ.get("SUPERADMIN_PASSWORD", ""),
         seed_demo=_bool("SEED_DEMO", False),
         demo_password=os.environ.get("DEMO_PASSWORD", ""),

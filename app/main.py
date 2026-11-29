@@ -10,10 +10,10 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from .config import get_settings
+from .config import DEFAULT_SECRET_KEY, get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .deps import LoginRequired, current_user, redirect, render
-from .routes import admin, auth, dashboard, diagnose, hospitals, news, patients, portal, referrals, settings_routes
+from .routes import admin, auth, dashboard, diagnose, hospitals, mobile, news, patients, portal, referrals, settings_routes
 from .security import ForwardedHTTPS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -33,6 +33,9 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if settings.public_base_url.lower().startswith("https://") and (settings.secret_key == DEFAULT_SECRET_KEY or len(settings.secret_key) < 32):
+        # Kunci penanda tangan cookie sesi: nilai bawaan diketahui umum, jadi pemasangan publik wajib memakai nilai acak sendiri
+        raise RuntimeError("SECRET_KEY wajib diisi nilai acak minimal 32 karakter bila PUBLIC_BASE_URL memakai https://")
     app = FastAPI(title=settings.app_name, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         SessionMiddleware, secret_key=settings.secret_key, session_cookie="eco_session",
@@ -52,7 +55,7 @@ def create_app() -> FastAPI:
     app.add_middleware(ForwardedHTTPS, base_url=settings.public_base_url)
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    for module in (auth, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin):
+    for module in (auth, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin, mobile):
         app.include_router(module.router)
 
     @app.get("/manifest.webmanifest", include_in_schema=False)

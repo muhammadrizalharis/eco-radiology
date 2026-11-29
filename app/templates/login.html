@@ -28,6 +28,7 @@
   <div class="or">belum punya akun?</div>
   <a class="btn outline block" href="/daftar">{{ icon('building-2') }} Daftarkan Rumah Sakit</a>
   <p class="small muted mt-2">Pasien: pindai QR pada kartu ECO-RADIOLOGY dengan kamera HP untuk melihat hasil pemeriksaan Anda.</p>
+  {% if android_app() %}<p class="small mt-1"><a href="/android">{{ icon('download') }} Pasang aplikasi Android</a></p>{% endif %}
   {% endif %}
 </div>
 {% endblock %}

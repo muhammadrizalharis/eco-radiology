@@ -16,6 +16,7 @@ RUN pip install --retries 10 torch==2.15.0 torchvision==0.29.2 --index-url https
 COPY app ./app
 COPY models ./models
 COPY samples ./samples
+COPY unduhan ./unduhan
 
 RUN useradd --system --uid 10001 --home /app eco && chown -R eco /app
 USER eco

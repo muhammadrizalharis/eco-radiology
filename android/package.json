@@ -1,0 +1,11 @@
+{
+  "name": "eco-radiology-android",
+  "private": true,
+  "description": "Pembangun APK (Trusted Web Activity) untuk ECO-RADIOLOGY",
+  "scripts": {
+    "apk": "node bangun-apk.cjs"
+  },
+  "dependencies": {
+    "@bubblewrap/core": "^1.24.0"
+  }
+}

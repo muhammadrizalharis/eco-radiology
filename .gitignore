@@ -7,3 +7,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 models/specialist/
+unduhan/*
+!unduhan/.gitkeep
+android/build/
+android/node_modules/
