@@ -14,7 +14,8 @@
   <a href="#arsitektur">Arsitektur</a> ·
   <a href="#memulai">Memulai</a> ·
   <a href="#keamanan">Keamanan</a> ·
-  <a href="#keterbatasan">Keterbatasan</a>
+  <a href="#keterbatasan">Keterbatasan</a> ·
+  <a href="#lisensi">Lisensi</a>
 </p>
 
 <p align="center">
@@ -222,6 +223,7 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
 ## Keamanan
 
 - Kata sandi disimpan dengan bcrypt. Cookie sesi bertanda tangan. Semua formulir dilindungi token CSRF.
+- Header Content-Security-Policy hanya mengizinkan skrip dari berkas situs sendiri, sehingga skrip sisipan tidak berjalan.
 - Akses ke data pasien diberikan per rumah sakit lewat tiga jalan: pendaftaran pasien, pindai kode, atau rujukan.
 - Satu akun hanya dapat dibuka di satu perangkat pada satu waktu, termasuk Super Admin.
 - Percobaan login, verifikasi tanggal lahir, dan pindai kode dibatasi.
@@ -244,7 +246,7 @@ Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. Cakup
 - konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; foto layar HP;
 - alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
 - pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
-- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, dan pengalihan ke HTTPS.
+- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pengalihan ke HTTPS, dan larangan skrip sebaris.
 
 ## Keterbatasan
 
@@ -278,3 +280,8 @@ unduhan/        tempat APK hasil bangun (tidak masuk repositori)
 
 Platform ini dikembangkan sebagai bagian dari penelitian di Universitas Muhammadiyah Makassar. Naskah ilmiahnya sedang
 disiapkan; cara mengutip akan ditambahkan di sini setelah terbit.
+
+## Lisensi
+
+Kode di repositori ini berlisensi [Apache License 2.0](LICENSE). Karya pihak lain yang disertakan, beserta lisensinya,
+tercantum di [NOTICE](NOTICE). Bobot model tidak termasuk dalam lisensi ini.

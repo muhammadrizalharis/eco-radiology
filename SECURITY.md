@@ -20,5 +20,5 @@ Sertakan:
 
 ## Yang sudah diketahui
 
-Kekurangan yang sudah dicatat ada di [docs/KETERBATASAN.md](docs/KETERBATASAN.md), termasuk belum adanya
-Content-Security-Policy dan verifikasi dua langkah.
+Kekurangan yang sudah dicatat ada di [docs/KETERBATASAN.md](docs/KETERBATASAN.md), termasuk belum adanya verifikasi dua
+langkah dan pembatas percobaan login yang masih per proses.

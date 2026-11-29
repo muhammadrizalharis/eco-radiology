@@ -27,7 +27,7 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 | Hal | Keadaan |
 |---|---|
 | Verifikasi fasilitas | Platform memeriksa format dan konsistensi identitas yang diisi, lalu Super Admin mencocokkannya secara manual. Platform tidak menanyakan registri Kemenkes atau OSS secara otomatis dan tidak mengumpulkan salinan izin atau sertifikat. |
-| Content-Security-Policy | Belum ada. Header keamanan lain sudah dikirim, dan HTTP dialihkan ke HTTPS. |
+| Content-Security-Policy | Skrip dibatasi ke berkas situs sendiri. Gaya sebaris (`style="…"`) masih diizinkan karena dipakai di banyak templat. |
 | Enkripsi saat diam | Citra dan basis data di server tidak dienkripsi oleh aplikasi. Cadangan ke luar server dienkripsi. |
 | Login | Email dan kata sandi saja. Belum ada verifikasi dua langkah. |
 | Lupa kata sandi | Belum ada layanan mandiri. Kata sandi direset oleh admin RS atau Super Admin; aplikasi tidak mengirim email. |

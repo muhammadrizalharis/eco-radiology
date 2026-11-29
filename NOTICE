@@ -1,0 +1,20 @@
+ECO-RADIOLOGY
+Copyright 2026 Para penulis ECO-RADIOLOGY
+
+Kode di repositori ini dilisensikan dengan Apache License, Version 2.0 (lihat berkas LICENSE).
+
+Repositori ini menyertakan karya pihak lain dengan lisensinya masing-masing:
+
+- Ikon Lucide (https://lucide.dev), lisensi ISC; sebagian turunan Feather, lisensi MIT.
+  Teks lisensi: app/static/icons/LUCIDE-LICENSE.txt
+- Huruf Inter (https://rsms.me/inter/), SIL Open Font License 1.1.
+  Teks lisensi: app/static/fonts/Inter-LICENSE.txt
+- ZXing untuk JavaScript (https://github.com/zxing-js/library), Apache License 2.0.
+  Teks lisensi: app/static/vendor/zxing.LICENSE
+- Dua citra CT di samples/ dari P. A. Abdalla, B. S. Mahmood, dan N. R. Hama, "Axial CT Imaging Dataset for
+  AI-Powered Kidney Stone Detection: A Resource for Deep Learning Research", Mendeley Data, versi 2, 2025,
+  doi:10.17632/fwhytt5mzd.2, lisensi CC BY 4.0. Disalin tanpa perubahan; rinciannya di samples/SUMBER.md.
+- Daftar provinsi dan kabupaten/kota di app/static/data/wilayah.json dari Badan Pusat Statistik.
+
+Bobot model yang disediakan sebagai GitHub Release bukan bagian dari lisensi ini; pemakaiannya tunduk pada
+ketentuan dataset yang dipakai untuk melatihnya.
