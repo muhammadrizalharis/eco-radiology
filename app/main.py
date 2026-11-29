@@ -31,6 +31,15 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+# Hanya skrip dari berkas situs sendiri yang boleh berjalan: skrip dan handler sebaris yang disisipkan penyerang diblokir browser.
+# Gaya sebaris masih diizinkan karena templat memakai atribut style; gambar boleh dari data: dan blob: (pratinjau unggahan, ikon CSS).
+CONTENT_SECURITY_POLICY = "; ".join((
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+    "connect-src 'self'", "media-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
+    "form-action 'self'", "frame-ancestors 'self'",
+))
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     if settings.public_base_url.lower().startswith("https://") and (settings.secret_key == DEFAULT_SECRET_KEY or len(settings.secret_key) < 32):
@@ -49,6 +58,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(self)")
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         return response
 
     # Ditambahkan terakhir agar menjadi lapisan terluar: melihat cookie sesi yang dibuat SessionMiddleware

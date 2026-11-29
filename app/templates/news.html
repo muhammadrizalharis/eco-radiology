@@ -77,16 +77,3 @@
   <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span><svg class="ekg" aria-hidden="true" style="margin-left:auto;width:120px;height:30px;color:var(--teal-600)"><use href="/static/icons/sprite.svg#ekg"></use></svg></div>
 </div>
 {% endblock %}
-{% block scripts %}
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  const hero = document.querySelector("[data-carousel]");
-  if (!hero) return;
-  const slides = [...hero.querySelectorAll(".news-slide")], dots = [...hero.querySelectorAll(".dots button")];
-  let i = 0;
-  const go = (n) => { i = (n + slides.length) % slides.length; slides.forEach((s, k) => s.classList.toggle("on", k === i)); dots.forEach((d, k) => d.classList.toggle("on", k === i)); };
-  dots.forEach((d, k) => d.addEventListener("click", () => go(k)));
-  if (slides.length > 1) setInterval(() => go(i + 1), 7000);
-});
-</script>
-{% endblock %}

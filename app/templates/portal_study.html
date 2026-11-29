@@ -3,7 +3,7 @@
 {% block top_actions %}<a class="btn sm outline" style="margin-left:auto" href="/p/{{ token }}/rekam">{{ icon('arrow-left') }} Kembali</a>{% endblock %}
 {% block content %}
 <div class="grid grid-2" style="align-items:start">
-  <section class="viewer" id="viewer" data-viewer='{{ {"count": study.num_slices, "base": "/p/" ~ token ~ "/pemeriksaan/" ~ study.id ~ "/slice/", "start": study.num_slices // 2}|tojson }}'>
+  <section class="viewer" id="viewer" data-viewer-auto data-viewer='{{ {"count": study.num_slices, "base": "/p/" ~ token ~ "/pemeriksaan/" ~ study.id ~ "/slice/", "start": study.num_slices // 2}|tojson }}'>
     <div class="viewer-bar"><span class="title">{{ m.study_name(study) }}</span>
       <button type="button" data-zoom="plus">{{ icon('plus') }}</button><button type="button" data-zoom="minus">{{ icon('minus') }}</button>
       <button type="button" data-zoom="reset">{{ icon('rotate-ccw') }}</button><button type="button" data-fullscreen>{{ icon('maximize') }}</button></div>
@@ -32,5 +32,4 @@
 {% endblock %}
 {% block scripts %}
 <script src="/static/js/viewer.js?v={{ asset_v }}"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const el=document.getElementById("viewer");new EcoViewer(el,JSON.parse(el.dataset.viewer));});</script>
 {% endblock %}

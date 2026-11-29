@@ -1,13 +1,14 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kartu Pasien {{ patient.patient_no }} · ECO-RADIOLOGY</title>
-<link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}"></head>
+<link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}">
+<script src="/static/js/aksi.js?v={{ asset_v }}" defer></script></head>
 <body>
 <div class="toolbar"><a href="/pasien?id={{ patient.id }}&tab=qr">← Kembali</a>
   <span class="actions">
     <a class="wa" href="/pasien/{{ patient.id }}/kirim-wa" target="_blank" rel="noopener">Kirim via WhatsApp{{ ' (' ~ patient.phone ~ ')' if wa else '' }}</a>
     <a href="/pasien/{{ patient.id }}/kartu.png?unduh=1">Unduh gambar kartu</a>
-    <button class="primary" onclick="window.print()">Cetak Kartu</button>
+    <button class="primary" data-print>Cetak Kartu</button>
   </span>
 </div>
 <div class="cards">

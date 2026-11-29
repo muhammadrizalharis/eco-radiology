@@ -287,3 +287,19 @@ def test_public_https_deployment_requires_own_secret_key(monkeypatch):
         main.create_app()
     monkeypatch.setattr(main, "get_settings", lambda: settings_with(public_base_url="https://contoh.test", secret_key="x" * 40))
     assert main.create_app() is not None
+
+
+def test_content_security_policy_blocks_inline_scripts(make_client):
+    import re
+
+    client = make_client()
+    policy = client.get("/welcome").headers["content-security-policy"]
+    assert "script-src 'self'" in policy and "object-src 'none'" in policy and "frame-ancestors 'self'" in policy
+    assert "unsafe-inline" not in policy.split("script-src")[1].split(";")[0] and "unsafe-eval" not in policy
+    # Kebijakan itu hanya aman bila tidak ada skrip atau handler sebaris di templat dan di HTML yang dibuat skrip
+    root = Path(__file__).resolve().parent.parent / "app"
+    for path in [*root.glob("templates/*.html"), *root.glob("static/js/*.js")]:
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), f"skrip sebaris di {path.name}"
+        assert not re.search(r"\son(click|change|submit|input|load|error|keyup|keydown|focus|blur)\s*=", text), f"handler sebaris di {path.name}"
+        assert "javascript:" not in text, f"URL javascript: di {path.name}"

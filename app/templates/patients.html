@@ -37,7 +37,7 @@
       <span>Hasil Pencarian : {{ total }} Pasien</span>
       <form method="get" action="/pasien">
         {% for k in ('q', 'rs', 'modalitas', 'dari', 'sampai') %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endfor %}
-        <select name="urut" onchange="this.form.submit()"><option value="terbaru" {{ 'selected' if filters.urut == 'terbaru' }}>Terbaru</option><option value="nama" {{ 'selected' if filters.urut == 'nama' }}>Nama A–Z</option></select>
+        <select name="urut" data-autosubmit><option value="terbaru" {{ 'selected' if filters.urut == 'terbaru' }}>Terbaru</option><option value="nama" {{ 'selected' if filters.urut == 'nama' }}>Nama A–Z</option></select>
       </form>
     </div>
     {% for p, acc in rows %}
