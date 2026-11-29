@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -31,13 +32,26 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-# Hanya skrip dari berkas situs sendiri yang boleh berjalan: skrip dan handler sebaris yang disisipkan penyerang diblokir browser.
-# Gaya sebaris masih diizinkan karena templat memakai atribut style; gambar boleh dari data: dan blob: (pratinjau unggahan, ikon CSS).
-CONTENT_SECURITY_POLICY = "; ".join((
-    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
-    "connect-src 'self'", "media-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
-    "form-action 'self'", "frame-ancestors 'self'",
-))
+HTTPS_ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?")
+
+
+def content_security_policy(extra_script_src: tuple[str, ...] = (), extra_connect_src: tuple[str, ...] = ()) -> str:
+    """Hanya skrip dari berkas situs sendiri yang boleh berjalan: skrip dan handler sebaris yang disisipkan penyerang diblokir browser.
+
+    Gaya sebaris masih diizinkan karena templat memakai atribut style; gambar boleh dari data: dan blob: (pratinjau unggahan, ikon CSS).
+    Sumber tambahan (mis. skrip analitik yang disisipkan proxy) hanya boleh berupa asal HTTPS yang ditulis lengkap, bukan kata kunci
+    seperti 'unsafe-inline' atau tanda *.
+    """
+    for origin in (*extra_script_src, *extra_connect_src):
+        if not HTTPS_ORIGIN.fullmatch(origin):
+            raise RuntimeError(f"Sumber tambahan Content-Security-Policy harus berupa asal HTTPS seperti https://contoh.id, bukan {origin!r}.")
+    script = " ".join(("'self'", *extra_script_src))
+    connect = " ".join(("'self'", *extra_connect_src))
+    return "; ".join((
+        "default-src 'self'", f"script-src {script}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+        f"connect-src {connect}", "media-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
+        "form-action 'self'", "frame-ancestors 'self'",
+    ))
 
 
 def create_app() -> FastAPI:
@@ -51,6 +65,8 @@ def create_app() -> FastAPI:
         max_age=settings.session_hours * 3600, same_site="lax", https_only=settings.session_https_only,
     )
 
+    policy = content_security_policy(settings.csp_extra_script_src, settings.csp_extra_connect_src)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
@@ -58,7 +74,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(self)")
-        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        response.headers.setdefault("Content-Security-Policy", policy)
         return response
 
     # Ditambahkan terakhir agar menjadi lapisan terluar: melihat cookie sesi yang dibuat SessionMiddleware

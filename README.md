@@ -204,6 +204,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `MAX_UPLOAD_MB`, `MAX_PREVIEW_SLICES` | | Batas ukuran unggahan dan jumlah potongan yang disimpan. |
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
 | `APP_PORT` | | Port aplikasi, bawaan 8096. |
+| `CSP_EXTRA_SCRIPT_SRC`, `CSP_EXTRA_CONNECT_SRC` | | Asal HTTPS tambahan yang diizinkan Content-Security-Policy, dipisah spasi. Hanya perlu bila proxy Anda menyisipkan skrip pihak ketiga. |
 
 ### HTTPS
 
@@ -212,6 +213,10 @@ proxy HTTPS yang mengirim header `X-Forwarded-Proto`, lalu isi `PUBLIC_BASE_URL`
 
 - pengunjung yang datang lewat `http://` dialihkan ke HTTPS;
 - cookie sesi diberi tanda `Secure` dan header HSTS dikirim.
+
+Beberapa proxy menyisipkan skrip analitik ke setiap halaman. Skrip semacam itu diblokir oleh Content-Security-Policy
+kecuali asalnya didaftarkan di `CSP_EXTRA_SCRIPT_SRC` dan `CSP_EXTRA_CONNECT_SRC`. Untuk aplikasi yang menampilkan data
+pasien, membiarkannya terblokir adalah pilihan yang lebih aman.
 
 ### Aplikasi Android
 

@@ -303,3 +303,19 @@ def test_content_security_policy_blocks_inline_scripts(make_client):
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), f"skrip sebaris di {path.name}"
         assert not re.search(r"\son(click|change|submit|input|load|error|keyup|keydown|focus|blur)\s*=", text), f"handler sebaris di {path.name}"
         assert "javascript:" not in text, f"URL javascript: di {path.name}"
+
+
+def test_content_security_policy_extra_sources_must_be_https_origins():
+    import pytest
+
+    from app.main import content_security_policy
+
+    base = content_security_policy()
+    assert "script-src 'self';" in base and "connect-src 'self';" in base
+    policy = content_security_policy(("https://static.contoh-analitik.id",), ("https://contoh-analitik.id",))
+    assert "script-src 'self' https://static.contoh-analitik.id;" in policy and "connect-src 'self' https://contoh-analitik.id;" in policy
+    for unsafe in ("'unsafe-inline'", "'unsafe-eval'", "*", "http://contoh.id", "https://*.contoh.id", "data:", "https://contoh.id/jalur"):
+        with pytest.raises(RuntimeError, match="asal HTTPS"):
+            content_security_policy((unsafe,))
+        with pytest.raises(RuntimeError, match="asal HTTPS"):
+            content_security_policy((), (unsafe,))
