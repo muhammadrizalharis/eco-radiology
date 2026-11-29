@@ -1,132 +1,280 @@
-# ECO-RADIOLOGY
+<p align="center">
+  <img src="docs/assets/hero.svg" width="100%" alt="ECO-RADIOLOGY, platform radiologi berbantuan AI">
+</p>
 
-**AI-Powered Radiology Platform**: rekam pencitraan CT Scan & MRI yang ikut pasien ke rumah sakit mana pun.
+<p align="center">
+  <b>Rumah sakit mengunggah CT Scan dan MRI. Pasien membawa kode QR. Rumah sakit rujukan memindainya dan langsung melihat citra, hasil AI, serta diagnosa dokter.</b>
+</p>
 
-Rumah sakit mengunggah CT/MRI ke penyimpanan cloud, lalu AI membuat draf diagnosa yang diverifikasi dokter. Pasien mendapat **QR Code/barcode**. Saat dirujuk, RS tujuan cukup memindai barcode untuk langsung melihat citra, hasil AI, dan diagnosa dokter.
+<p align="center">
+  <a href="#cara-kerja">Cara kerja</a> ·
+  <a href="#tampilan">Tampilan</a> ·
+  <a href="#fitur">Fitur</a> ·
+  <a href="#model-ai">Model AI</a> ·
+  <a href="#arsitektur">Arsitektur</a> ·
+  <a href="#memulai">Memulai</a> ·
+  <a href="#keamanan">Keamanan</a> ·
+  <a href="#keterbatasan">Keterbatasan</a>
+</p>
+
+<p align="center">
+  <sub>Python 3.11 · FastAPI · PostgreSQL 16 · MinIO (S3) · PyTorch · Ollama · Docker</sub>
+</p>
+
+> **In English.** ECO-RADIOLOGY is a web platform for inter-hospital CT/MRI referral. A hospital uploads a study, deep learning
+> models draft a finding that a radiologist verifies, and the patient receives a QR code and barcode. The receiving hospital scans
+> the code to open the images, the AI output, and the diagnosis. Every access is recorded. The interface is in Indonesian.
+
+## Cara kerja
+
+<p align="center">
+  <img src="docs/assets/alur.svg" width="100%" alt="Alur: RS asal mengunggah, AI menganalisis, dokter memverifikasi, pasien membawa QR, RS rujukan memindai">
+</p>
+
+| Langkah | Yang terjadi |
+|---|---|
+| **1. RS asal** | Petugas mengunggah CT/MRI: DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF, atau foto layar dari kamera HP. |
+| **2. Analisis AI** | Model spesialis menyebut penyakit beserta saran kode ICD-10 dan tingkat keyakinan. MedGemma menulis draf temuan, kesan, dan rekomendasi. |
+| **3. Dokter radiologi** | Dokter memeriksa citra dan draf, lalu menetapkan diagnosa. Hanya akun dokter yang bisa melakukannya. |
+| **4. Pasien** | Pasien mendapat kartu berisi kode QR dan barcode. Kartu bisa dicetak atau dikirim lewat WhatsApp. |
+| **5. RS rujukan** | Rumah sakit tujuan memindai kode, mendapat akses ke rekam pencitraan pasien itu, dan aksesnya tercatat. |
+
+## Tampilan
+
+<p align="center">
+  <img src="docs/assets/demo.gif" width="100%" alt="Tur singkat: dasbor, diagnosa, kartu pasien, rujukan, pindai kode, direktori, pendaftaran, verifikasi">
+</p>
+
+<details>
+<summary><b>Tangkapan layar satu per satu</b></summary>
+<br>
+
+| Diagnosa with AI | Kartu pasien |
+|---|---|
+| <img src="docs/assets/layar-diagnosa.png" alt="Halaman diagnosa: citra CT, hasil model, dan diagnosa dokter"> | <img src="docs/assets/layar-kartu-pasien.png" alt="Profil pasien dengan kode QR dan barcode"> |
+
+| Pendaftaran fasilitas | Verifikasi oleh Super Admin |
+|---|---|
+| <img src="docs/assets/layar-pendaftaran.png" alt="Formulir pendaftaran dengan kode Kemenkes, perizinan, dan akreditasi"> | <img src="docs/assets/layar-verifikasi.png" alt="Halaman verifikasi dengan pemeriksaan otomatis dan tautan ke RS Online"> |
+
+</details>
+
+<p align="center">
+  <img src="docs/assets/ponsel.png" width="78%" alt="Tampilan di ponsel: dasbor, diagnosa, dan daftar pasien">
+</p>
+
+Semua nama, nomor, dan kode pada gambar adalah data demo rekaan. Citra CT pada gambar berasal dari dataset terbuka
+(lihat [Data dan atribusi](#data-dan-atribusi)).
 
 ## Fitur
 
-| Menu | Fungsi |
+**Pencitraan dan diagnosa**
+
+| Fitur | Keterangan |
 |---|---|
-| **Dashboard** | Statistik pasien, RS, analisis AI, CT/MRI (+ tren 30 hari), grafik CT vs MRI 7/30/90 hari, citra terbaru, analisis AI terbaru, berita |
-| **Diagnosa with AI** | Unggah CT/MRI (DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF) atau ambil foto kamera → analisis AI realtime → viewer slice (zoom/pan, kecerahan/kontras, invert, heatmap dan kotak area sorotan model) → diagnosa dokter → laporan cetak/PDF |
-| **Daftar Pasien** | Filter RS/modalitas/tanggal, profil, riwayat pemeriksaan, hasil CT/MRI, QR Code + kartu pasien (QR + barcode Code128) |
-| **Rujukan** | Rujukan masuk/keluar, urgensi, terima/tolak/selesai, surat rujukan cetak ber-QR. RS tujuan otomatis mendapat akses |
-| **Pindai QR Pasien** | Kamera (HTTPS), foto barcode, scanner barcode USB, atau ketik kode `ECO-XXXX-XXXX` → akses rekam pencitraan |
-| **Daftar Rumah Sakit** | Direktori RS yang terhubung |
-| **Berita & Informasi Penyakit** | Artikel edukasi per kategori, artikel utama, editor untuk admin |
-| **Portal pasien** | Pasien memindai QR dengan HP → verifikasi tanggal lahir → melihat hasil sendiri (30 menit) |
-| **Pengaturan / Admin** | Profil RS, pengguna (admin/dokter/petugas), verifikasi RS oleh superadmin, audit log |
-| **Super Admin (Mode RS)** | Super Admin memiliki semua hak admin/dokter/petugas dan dapat membuka **semua menu & fitur tanpa kecuali**. Pemilih **Mode RS** di topbar (atau tombol *Buka sebagai RS* di Verifikasi RS) menentukan RS yang dipakai untuk fitur operasional; dasbor dan daftar analisis menampilkan seluruh platform. Aktivitas tetap tercatat atas nama Super Admin di audit log |
+| Unggah | DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF, dan foto kamera. Orientasi foto dikoreksi dan area pemindaian dipotong otomatis. |
+| Penampil | Gulir potongan, perbesar dan geser, kecerahan dan kontras, balik warna, peta sorotan model. |
+| Hasil AI | Nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur, skor per potongan. |
+| Diagnosa dokter | Diagnosa kerja, kode ICD-10, temuan, kesan, rekomendasi, dan kesesuaian dengan AI. Laporan dapat dicetak atau disimpan sebagai PDF. |
 
-## AI
+**Rujukan dan akses**
 
-1. **Model spesialis** (menyebut penyakit spesifik). Bobot dan metriknya berasal dari notebook paper `09_ekspor_model_ke_web.ipynb`.
-   - Arsitektur dan konfigurasi tiap pemeriksaan dipilih **hanya dengan data validasi**, lalu diuji satu kali pada data test.
-   - Split dibuat per grup: duplikat identik, citra nyaris identik, dan pasien yang sama tidak pernah terbagi antara data latih dan data uji.
+| Fitur | Keterangan |
+|---|---|
+| Kartu pasien | Kode QR dan barcode Code 128 berbentuk `ECO-XXXX-XXXX`. Kode dapat dibuat ulang; kode lama langsung tidak berlaku. |
+| Pindai | Kamera, foto barcode, pemindai USB, atau ketik kode. |
+| Rujukan | Rujukan keluar dan masuk, tingkat urgensi, terima, tolak, selesai, dan surat rujukan ber-QR. RS tujuan otomatis mendapat akses. |
+| Portal pasien | Pasien memindai QR dengan HP, memasukkan tanggal lahir, lalu melihat hasilnya sendiri selama 30 menit. |
+| Direktori | Daftar rumah sakit yang terhubung beserta kelas dan status akreditasinya. |
 
-   | Pemeriksaan | Penyakit yang dikenali (saran ICD-10) | Konfigurasi terpasang | Akurasi uji per citra | Akurasi uji per pemeriksaan |
-   |---|---|---|---|---|
-   | CT kepala | Stroke hemoragik (I62.9), stroke iskemik (I63.9) | ConvNeXt-Tiny × 3 seed + CNN Autoencoder × 3 seed | 96,3% | 97,5% |
-   | MRI kepala | Glioma (C71.9), meningioma (D32.0), tumor hipofisis (D35.2) | ConvNeXt-Tiny × 3 seed + ViT-S/16 × 3 seed + TTA | 98,8% | 99,0% |
-   | CT thorax | Kanker paru: adenokarsinoma, karsinoma sel besar, karsinoma sel skuamosa (C34.9) | ViT-S/16 | 98,1% | 97,5% |
-   | CT thorax | Pneumonia COVID-19 (U07.1) | ViT-S/16 | 87,0% | 87,0% |
-   | CT ginjal/abdomen | Kista (N28.1), batu (N20.0), tumor/massa ginjal (D41.0) | ConvNeXt-Tiny + TTA | 93,1% | 97,4% |
-   | CT ginjal/abdomen | Batu ginjal (N20.0) | ConvNeXt-Tiny | 98,6% | 98,5% |
+**Pengelolaan**
 
-   - Cakupannya **12 penyakit**, sama persis dengan paper.
-   - Tiap hasil menampilkan nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur untuk penyakit itu, skor per slice, dan heatmap Grad-CAM.
-   - Keterbatasan yang terukur ditampilkan apa adanya:
-     - Sensitivitas di bawah 90% untuk tumor ginjal (67,1%), pneumonia COVID-19 (72,7%), dan stroke iskemik (85,9%).
-     - Akurasi model ginjal turun pada citra dari dataset lain: 77,2% dan 64,7% pada uji lintas-dataset, dibanding 98,7% dan 95,2% pada data uji internal. Karena itu web memberi peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
-     - Heatmap dan kotak hanya menandai **area sorotan model**, bukan lokasi lesi. Pada uji masker tumor, puncak Grad-CAM berada di dalam lesi paling banyak pada 37,4% slice.
-   - Pemeriksaan di luar enam jenis di atas tetap bisa diunggah dan dirujuk, tetapi hanya mendapat draf AI umum berlabel "belum divalidasi".
-   - Foto HP dari layar CT: orientasi EXIF dikoreksi dan area pemindaian dipotong otomatis sebelum dianalisis.
-2. **AI Radiologi Umum**: **MedGemma 1.5** (via Ollama) untuk **semua CT/MRI**.
-   - Menulis draf TEMUAN/KESAN/REKOMENDASI, lalu diterjemahkan ke Bahasa Indonesia oleh **Gemma 4** (cadangan: Qwen 2.5) dengan glosarium radiologi.
-   - Jika output rusak, sistem beralih ke `medgemma:4b`.
-   - Hanya menulis draf narasi. Label penyakit selalu berasal dari model spesialis, karena MedGemma tanpa pelatihan khusus hanya mencapai akurasi 25,0–56,5% pada uji paper.
+| Fitur | Keterangan |
+|---|---|
+| Pendaftaran fasilitas | Kode Rumah Sakit Kemenkes, jenis pelayanan, kelas, kepemilikan, NIB, nomor izin, akreditasi, alamat sampai kelurahan, kontak, pimpinan, dan penanggung jawab akun. Setiap isian diperiksa dan kesalahannya dijelaskan di tempat. |
+| Verifikasi | Super Admin melihat seluruh data pendaftar, catatan pemeriksaan otomatis, dan tautan ke profil RS Online Kemenkes sebelum mengaktifkan. |
+| Peran | Super Admin, admin RS, dokter atau radiolog, dan petugas atau radiografer. |
+| Mode RS | Super Admin dapat membuka semua menu atas nama satu rumah sakit. Jejaknya tetap tercatat atas nama Super Admin. |
+| Audit log | Setiap lihat, unduh, pindai, rujukan, diagnosa, dan perubahan profil dicatat. |
+| Berita | Artikel edukasi penyakit dengan editor untuk admin. |
+| Aplikasi | PWA, dan APK Android yang diunduh dari situs sendiri tanpa toko aplikasi. |
+| Cadangan | Cadangan terenkripsi ke penyimpanan luar, uji pulih, dan pemulihan. Lihat [docs/CADANGAN.md](docs/CADANGAN.md). |
 
-> Semua hasil AI berstatus **draf**. Diagnosa final hanya dapat ditetapkan oleh akun **dokter**.
+## Model AI
+
+Platform memakai dua lapis model.
+
+**1. Model spesialis** menyebut penyakit. Arsitektur dan konfigurasi tiap pemeriksaan dipilih hanya dengan data validasi,
+lalu diuji satu kali pada data uji. Pembagian data dilakukan per grup: duplikat identik, citra yang nyaris identik, dan
+pasien yang sama tidak pernah terbagi antara data latih dan data uji.
+
+| Pemeriksaan | Penyakit yang dikenali (saran ICD-10) | Konfigurasi | Akurasi per citra | Akurasi per pemeriksaan |
+|---|---|---|---|---|
+| CT kepala | Stroke hemoragik (I62.9), stroke iskemik (I63.9) | ConvNeXt-Tiny × 3 + CNN autoencoder × 3 | 96,3% | 97,5% |
+| MRI kepala | Glioma (C71.9), meningioma (D32.0), tumor hipofisis (D35.2) | ConvNeXt-Tiny × 3 + ViT-S/16 × 3 + TTA | 98,8% | 99,0% |
+| CT toraks | Adenokarsinoma, karsinoma sel besar, karsinoma sel skuamosa paru (C34.9) | ViT-S/16 | 98,1% | 97,5% |
+| CT toraks | Pneumonia COVID-19 (U07.1) | ViT-S/16 | 87,0% | 87,0% |
+| CT ginjal | Kista (N28.1), batu (N20.0), tumor ginjal (D41.0) | ConvNeXt-Tiny + TTA | 93,1% | 97,4% |
+| CT ginjal | Batu ginjal (N20.0) | ConvNeXt-Tiny | 98,6% | 98,5% |
+
+Pemeriksaan di luar enam jenis ini tetap bisa diunggah dan dirujuk, tetapi hanya mendapat draf umum berlabel "belum divalidasi".
+
+**2. MedGemma** (lewat Ollama) menulis draf narasi untuk semua CT dan MRI, lalu draf itu diterjemahkan ke Bahasa Indonesia.
+MedGemma tidak menentukan label penyakit, karena tanpa pelatihan khusus akurasinya hanya 25,0–56,5% pada data uji yang sama.
+
+**Yang perlu diketahui sebelum memakai hasilnya:**
+
+- Sensitivitas di bawah 90% untuk tumor ginjal (67,1%), pneumonia COVID-19 (72,7%), dan stroke iskemik (85,9%).
+- Pada citra ginjal dari dataset lain, akurasi model ginjal turun menjadi 77,2% dan 64,7%. Karena itu platform memberi
+  peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
+- Peta sorotan hanya menunjukkan area yang memengaruhi model, bukan lokasi lesi. Pada uji dengan masker tumor, puncaknya
+  berada di dalam lesi paling banyak pada 37,4% potongan.
+- Model dilatih pada dataset terbuka dan belum divalidasi pada data rumah sakit di Indonesia.
+
+> Semua keluaran AI berstatus **draf**. Diagnosa hanya dapat ditetapkan oleh akun dokter.
 
 ## Arsitektur
 
-```
-Browser/PWA ──► app (FastAPI + Jinja2, :8096) ──► PostgreSQL (127.0.0.1:55446)
-                     │                         └► MinIO S3 / cloud storage (127.0.0.1:59096)
-                     └─ antrean job ──► worker (konversi DICOM/NIfTI + model spesialis, CPU)
-                                           └► Ollama ollama-gpu1 (127.0.0.1:11436): MedGemma + Gemma 4
+```mermaid
+flowchart LR
+  U["Browser, PWA,<br>atau APK Android"] -->|HTTPS| APP["app<br>FastAPI + Jinja2"]
+  P["Pasien<br>kartu QR"] -->|pindai| APP
+  APP --> DB[("PostgreSQL 16")]
+  APP --> S3[("MinIO / S3")]
+  APP -. antrean job .-> W["worker"]
+  W --> DB
+  W --> S3
+  W --> SP["Model spesialis<br>PyTorch, CPU"]
+  W --> VLM["Ollama<br>MedGemma + penerjemah"]
+  C["cadangan.sh"] -. terenkripsi .-> X[("Penyimpanan luar")]
+  DB -.-> C
+  S3 -.-> C
 ```
 
-- `app` & `worker` memakai `network_mode: host` agar bisa menjangkau Ollama yang hanya mendengarkan di localhost. DB & MinIO hanya terbuka di localhost.
-- Storage bisa diganti ke AWS S3 / GCS (S3-compatible) lewat `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
-- Keamanan:
-  - Kata sandi bcrypt, cookie sesi bertanda tangan, dan CSRF di semua form.
-  - Rate limit untuk login, verifikasi tanggal lahir, dan pindai.
-  - Akses pasien per RS (pendaftaran / scan barcode / rujukan), dan setiap akses tercatat di audit log.
-  - Citra hanya disajikan lewat aplikasi (bucket tidak publik).
+- **app** menyajikan halaman dan menerima unggahan. **worker** mengambil pekerjaan dari antrean di basis data
+  (`SELECT … FOR UPDATE SKIP LOCKED`), mengonversi berkas, dan menjalankan model.
+- Citra asli, potongan hasil konversi, gambar mini, dan peta sorotan disimpan di penyimpanan objek. Bucket tidak publik;
+  citra hanya disajikan lewat aplikasi setelah hak akses diperiksa.
+- Penyimpanan objek dapat diganti ke layanan S3 mana pun lewat `S3_ENDPOINT`, `S3_ACCESS_KEY`, dan `S3_SECRET_KEY`.
+- Bila instans Ollama utama tidak menjawab, instans di `OLLAMA_FALLBACK_URLS` dicoba berurutan.
 
-## Menjalankan
+## Memulai
+
+**Prasyarat:** Docker dengan Compose. Untuk draf narasi, Ollama dengan model `medgemma1.5:4b`, `medgemma:4b`,
+`gemma4:latest`, dan `qwen2.5:7b-instruct`. Tanpa Ollama, platform tetap berjalan dengan model spesialis saja
+(`VLM_ENABLED=false`).
 
 ```bash
-# buat file .env (tidak disimpan di repo); daftar variabel ada di app/config.py
-./scripts/unduh_model.sh           # bobot model spesialis dari GitHub Release
+git clone <URL-repositori-ini> eco-radiology && cd eco-radiology
+
+# 1. Buat berkas .env di folder ini (lihat tabel di bawah). Berkas ini tidak pernah masuk repositori.
+# 2. Unduh bobot model spesialis (sekitar 700 MB). Tanpa bobot, hanya draf umum yang tersedia.
+./scripts/unduh_model.sh
+# 3. Bangun dan jalankan.
 docker compose up -d --build
-curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":true,"ai_spesialis":["brain_tumor_mri","covid_ct",...]}
+curl http://localhost:8096/healthz
 ```
 
-- Buka `http://<IP-SERVER>:8096`.
-- Dengan `SEED_DEMO=true`, tersedia 2 RS demo:
-  - `admin@rsud-demo.id`, `dokter@rsud-demo.id`, `petugas@rsud-demo.id`
-  - `admin@rs-rujukan-demo.id`, `dokter@rs-rujukan-demo.id`
-  - Kata sandi semuanya = `DEMO_PASSWORD`.
-- Superadmin: `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD`.
-- Halaman login terpisah:
-  - Akun rumah sakit (admin RS, dokter, petugas) masuk lewat **`/welcome`**. `/` dan `/masuk` dialihkan ke sana.
-  - Super Admin hanya bisa masuk lewat **`/REDACTED`**; path ini bisa diubah dengan `ADMIN_LOGIN_PATH`.
-  - Login di pintu yang salah ditolak dengan pesan umum yang sama, supaya alamat pintu admin tidak terungkap.
-- `PUBLIC_BASE_URL` dipakai untuk tautan QR kartu pasien dan pesan WhatsApp. Gunakan alamat HTTPS, karena pindai QR dengan kamera HP hanya berfungsi di HTTPS.
-- Bila `PUBLIC_BASE_URL` diawali `https://` dan aplikasi disajikan lewat proxy (mis. Cloudflare Tunnel) yang mengirim header `X-Forwarded-Proto`:
-  - pengunjung yang datang lewat `http://` dialihkan ke alamat HTTPS;
-  - untuk pengunjung HTTPS, cookie diberi tanda `Secure` dan header HSTS dikirim;
-  - akses langsung ke port aplikasi (healthcheck, uji otomatis) tidak berubah.
-- **Satu akun, satu perangkat** (berlaku untuk semua peran, termasuk Super Admin):
-  - Selama akun aktif di satu perangkat, login dari perangkat lain ditolak. Pesan penolakan menyebut jenis perangkat dan waktu aktif terakhir.
-  - Halaman yang terbuka mengirim sinyal aktif tiap 2 menit.
-  - Akun bebas lagi setelah logout, atau setelah `SESSION_LOCK_MINUTES` (default 10) menit tanpa aktivitas. Dalam kasus kedua, perangkat lama otomatis keluar.
-  - Admin RS dan Super Admin (Mode RS) dapat **mengakhiri sesi** pengguna di Pengaturan → Pengguna. Sesi juga berakhir saat akun dinonaktifkan atau sandinya direset.
-- Model yang harus ada di Ollama tujuan: `medgemma1.5:4b`, `medgemma:4b`, `gemma4:latest`, `qwen2.5:7b-instruct`.
-- `OLLAMA_FALLBACK_URLS` (opsional, dipisah koma): instance Ollama cadangan yang dicoba berurutan bila instance utama gagal/timeout (mis. GPU utama sedang dipakai pelatihan).
-- Bobot model spesialis (16 berkas `.pt` + `registry.json`, sekitar 700 MB) tidak disimpan di riwayat Git, melainkan sebagai GitHub Release `model-v1` di repo ini:
-  - Unduh dengan `./scripts/unduh_model.sh` (butuh GitHub CLI yang sudah `gh auth login`). Skrip menaruh berkas di `models/specialist/` dan memverifikasi SHA-256.
-  - Jalankan sebelum `docker compose up -d --build`, karena bobot ikut dimasukkan ke image. Tanpa bobot, web tetap berjalan dengan AI umum saja.
-  - Bobot dibuat oleh notebook paper `09_ekspor_model_ke_web.ipynb`.
+Buka `http://localhost:8096`. Dari komputer lain di jaringan yang sama, pakai alamat server, misalnya `http://10.x.x.x:8096`.
 
-Perintah operasional:
+| Pintu | Untuk |
+|---|---|
+| `/welcome` | Admin RS, dokter, dan petugas |
+| `/daftar` | Pendaftaran fasilitas baru |
+| `/` + `ADMIN_LOGIN_PATH` | Super Admin. Login di pintu yang salah ditolak dengan pesan umum yang sama. |
+| `/android` | Unduhan aplikasi Android |
 
-```bash
-docker compose ps
-docker compose logs -f worker      # progres konversi & AI
-docker compose restart app worker
-```
+### Konfigurasi
 
-## Pengembangan & uji
+Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`.
+
+| Variabel | Wajib | Arti |
+|---|---|---|
+| `SECRET_KEY` | ya | Kunci penanda tangan sesi, minimal 32 karakter. Situs HTTPS menolak berjalan dengan kunci bawaan. |
+| `POSTGRES_PASSWORD` | ya | Kata sandi basis data. |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | ya | Kredensial penyimpanan objek. |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | ya | Akun Super Admin yang dibuat saat pertama dijalankan. |
+| `ADMIN_LOGIN_PATH` | disarankan | Alamat pintu masuk Super Admin. Pilih sendiri agar tidak mudah ditebak. |
+| `PUBLIC_BASE_URL` | ya | Alamat yang ditulis ke kode QR dan pesan WhatsApp. Pakai alamat HTTPS. |
+| `RS_AUTO_APPROVE` | | `false` (bawaan): pendaftar menunggu verifikasi Super Admin. `true` hanya untuk uji coba. |
+| `SEED_DEMO`, `DEMO_PASSWORD` | | Membuat dua rumah sakit demo beserta akunnya. Jangan diaktifkan di situs sungguhan. |
+| `VLM_ENABLED`, `OLLAMA_URL`, `OLLAMA_FALLBACK_URLS` | | Draf narasi MedGemma dan alamat Ollama. |
+| `VLM_MODEL`, `VLM_FALLBACK_MODEL`, `TRANSLATE_MODELS`, `VLM_TIMEOUT` | | Nama model dan batas waktu. |
+| `MAX_UPLOAD_MB`, `MAX_PREVIEW_SLICES` | | Batas ukuran unggahan dan jumlah potongan yang disimpan. |
+| `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
+| `APP_PORT` | | Port aplikasi, bawaan 8096. |
+
+### HTTPS
+
+Kamera untuk memindai QR, pemasangan PWA, dan aplikasi Android hanya berfungsi lewat HTTPS. Taruh aplikasi di belakang
+proxy HTTPS yang mengirim header `X-Forwarded-Proto`, lalu isi `PUBLIC_BASE_URL` dengan alamat `https://`. Setelah itu:
+
+- pengunjung yang datang lewat `http://` dialihkan ke HTTPS;
+- cookie sesi diberi tanda `Secure` dan header HSTS dikirim.
+
+### Aplikasi Android
+
+`android/bangun-apk.cjs` membangun APK bertanda tangan yang membuka situs Anda sebagai aplikasi layar penuh
+(Trusted Web Activity). Alamat situs, nama paket, dan kunci tanda tangan dibaca dari variabel lingkungan, jadi tidak ada
+yang tertulis di repositori. Hasilnya ditaruh di `unduhan/` dan disajikan di `/android`. Simpan kunci tanda tangan di luar
+repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak bisa dipasang di atas versi lama.
+
+## Keamanan
+
+- Kata sandi disimpan dengan bcrypt. Cookie sesi bertanda tangan. Semua formulir dilindungi token CSRF.
+- Akses ke data pasien diberikan per rumah sakit lewat tiga jalan: pendaftaran pasien, pindai kode, atau rujukan.
+- Satu akun hanya dapat dibuka di satu perangkat pada satu waktu, termasuk Super Admin.
+- Percobaan login, verifikasi tanggal lahir, dan pindai kode dibatasi.
+- Fasilitas baru hanya aktif setelah diverifikasi, dan identitas yang menjadi dasar verifikasi terkunci bagi admin fasilitas.
+- Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan.
+
+Menemukan celah keamanan? Lihat [SECURITY.md](SECURITY.md).
+
+## Pengujian
 
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install -r requirements.txt -c constraints.txt pytest ruff
-.venv/bin/python -m pytest -q      # SQLite + storage lokal, MedGemma di-mock
+.venv/bin/pip install -r requirements.txt -c constraints.txt pytest
+.venv/bin/python -m pytest -q
 ```
 
-Tes mencakup:
-- konversi DICOM/NIfTI/ZIP/gambar, model spesialis, foto layar HP, dan peringatan ketidaksepakatan model ginjal;
-- alur lengkap: daftar RS → pasien → unggah → AI → diagnosa dokter → scan barcode RS lain → rujukan → portal pasien;
-- penolakan akses, CSRF, dan modul berita.
+Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. Cakupannya:
 
-## Catatan
+- konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; foto layar HP;
+- alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
+- pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
+- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, dan pengalihan ke HTTPS.
 
-- **Kamera langsung & instalasi PWA** butuh HTTPS. Di `http://<IP-SERVER>` gunakan **Foto Barcode** (membuka kamera HP), scanner USB, atau ketik kode. Aktifkan HTTPS (domain/reverse proxy) untuk produksi, lalu set `SESSION_HTTPS_ONLY=true`.
-- Contoh citra di `samples/` berasal dari dataset riset KK Desi. Lisensi sumber dataset masih perlu diverifikasi, jadi jangan dipublikasikan.
-- Desain UI/UX mengikuti mockup ECO-RADIOLOGY (Dashboard, Diagnosa with AI, Daftar Pasien, Berita & Informasi Penyakit).
-- Keterbatasan yang diketahui dan pekerjaan berikutnya dicatat di [docs/KETERBATASAN.md](docs/KETERBATASAN.md).
+## Keterbatasan
+
+Platform ini alat bantu skrining dan rujukan, bukan alat kesehatan terdaftar, dan belum melalui uji klinis prospektif.
+Daftar lengkapnya ada di [docs/KETERBATASAN.md](docs/KETERBATASAN.md).
+
+## Struktur repositori
+
+```
+app/            aplikasi: rute, templat, model data, pekerja, dan modul AI
+android/        pembangun APK
+docs/           dokumentasi dan gambar README
+samples/        dua citra contoh untuk data demo dan pengujian
+scripts/        unduh model, cadangan dan pemulihan, pembaruan daftar wilayah
+tests/          uji otomatis
+unduhan/        tempat APK hasil bangun (tidak masuk repositori)
+```
+
+## Data dan atribusi
+
+- **Dataset pelatihan.** Tujuh dataset terbuka untuk ginjal, otak, dan paru. Bobot model disediakan sebagai GitHub Release
+  dan tunduk pada ketentuan masing-masing dataset.
+- **Citra contoh** di `samples/` berasal dari dataset CT batu ginjal oleh Abdalla dkk., lisensi CC BY 4.0.
+  Rinciannya ada di [samples/SUMBER.md](samples/SUMBER.md).
+- **Daftar provinsi dan kabupaten/kota** dari Badan Pusat Statistik.
+- **Ikon** dari [Lucide](https://lucide.dev) (ISC). **Huruf** [Inter](https://rsms.me/inter/) (SIL OFL 1.1).
+  **Pembaca kode** [ZXing](https://github.com/zxing-js/library) (Apache 2.0). Teks lisensinya ada di `app/static/`.
+- **MedGemma** adalah model Google yang dijalankan lewat Ollama dan tunduk pada ketentuan pemakaiannya sendiri.
+
+## Sitasi
+
+Platform ini dikembangkan sebagai bagian dari penelitian di Universitas Muhammadiyah Makassar. Naskah ilmiahnya sedang
+disiapkan; cara mengutip akan ditambahkan di sini setelah terbit.

@@ -1,6 +1,6 @@
 name: eco-radiology
 
-# app & worker memakai host network agar bisa menjangkau ollama-gpu1 (127.0.0.1:11436).
+# app & worker memakai host network agar bisa menjangkau Ollama yang hanya mendengarkan di localhost.
 # PostgreSQL & MinIO hanya dipublikasikan ke localhost.
 x-app-env: &app-env
   env_file: .env

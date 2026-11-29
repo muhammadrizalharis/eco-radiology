@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" role="img" aria-labelledby="t d">
+  <title id="t">ECO-RADIOLOGY</title>
+  <desc id="d">Platform radiologi berbantuan AI: rekam CT Scan dan MRI yang ikut pasien ke rumah sakit mana pun.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#062c33"/><stop offset=".55" stop-color="#0b5560"/><stop offset="1" stop-color="#11807f"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1fc8c3"/><stop offset="1" stop-color="#7ff0e6"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ff0e6" stop-opacity="0"/><stop offset=".5" stop-color="#7ff0e6" stop-opacity=".95"/><stop offset="1" stop-color="#7ff0e6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#5ee6dc" stop-opacity=".35"/><stop offset="1" stop-color="#5ee6dc" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#bfecea" opacity=".16"/></pattern>
+    <clipPath id="card"><rect width="1280" height="380" rx="28"/></clipPath>
+    <clipPath id="bore"><circle cx="975" cy="190" r="92"/></clipPath>
+  </defs>
+  <style>
+    .t{font-family:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif}
+    .spin{transform-origin:975px 190px;animation:spin 16s linear infinite}
+    .spin2{transform-origin:975px 190px;animation:spin 26s linear infinite reverse}
+    .scan{animation:scan 3.6s ease-in-out infinite alternate}
+    .find{animation:find 7.2s ease-in-out infinite}
+    .pulse{stroke-dasharray:1100;stroke-dashoffset:1100;animation:draw 6s ease-in-out infinite}
+    .q{animation:blink 4.8s ease-in-out infinite}
+    .q2{animation-delay:.8s}.q3{animation-delay:1.6s}.q4{animation-delay:2.4s}.q5{animation-delay:3.2s}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes scan{from{transform:translateY(-88px)}to{transform:translateY(88px)}}
+    @keyframes find{0%,38%{opacity:0}48%,82%{opacity:1}92%,100%{opacity:0}}
+    @keyframes draw{0%{stroke-dashoffset:1100}55%,80%{stroke-dashoffset:0}100%{stroke-dashoffset:-1100}}
+    @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}.pulse{stroke-dashoffset:0}.find{opacity:1}}
+  </style>
+  <g clip-path="url(#card)">
+    <rect width="1280" height="380" fill="url(#bg)"/>
+    <rect width="1280" height="380" fill="url(#dots)"/>
+    <circle cx="975" cy="190" r="260" fill="url(#glow)"/>
+
+    <!-- gantry CT -->
+    <g fill="none" stroke-linecap="round">
+      <circle cx="975" cy="190" r="160" stroke="#bfecea" stroke-opacity=".12" stroke-width="2"/>
+      <circle class="spin2" cx="975" cy="190" r="160" stroke="url(#mint)" stroke-width="3" stroke-dasharray="6 26" stroke-opacity=".55"/>
+      <circle cx="975" cy="190" r="128" stroke="#0a4650" stroke-width="42" stroke-opacity=".55"/>
+      <circle cx="975" cy="190" r="149" stroke="#7fdcd6" stroke-opacity=".35" stroke-width="2"/>
+      <circle cx="975" cy="190" r="107" stroke="#7fdcd6" stroke-opacity=".35" stroke-width="2"/>
+      <circle class="spin" cx="975" cy="190" r="128" stroke="url(#mint)" stroke-width="6" stroke-dasharray="140 665"/>
+    </g>
+    <!-- potongan aksial abdomen di dalam bore -->
+    <g clip-path="url(#bore)">
+      <circle cx="975" cy="190" r="92" fill="#052a30"/>
+      <g fill="none" stroke="#9fe9e2" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+        <ellipse cx="975" cy="192" rx="72" ry="54" stroke-opacity=".85"/>
+        <path d="M915 186c2-22 22-38 48-40 10 0 14 8 10 18-4 12-14 22-28 28-12 5-26 6-30-6z" stroke-opacity=".5"/>
+        <path d="M992 152c14-4 32 2 40 14 6 10-2 20-14 20-14 0-28-8-30-20-1-6 0-12 4-14z" stroke-opacity=".5"/>
+        <path d="M938 208c6-8 18-6 22 4 3 9-2 20-10 22-10 2-18-14-12-26z" stroke-opacity=".8"/>
+        <path d="M1012 208c-6-8-18-6-22 4-3 9 2 20 10 22 10 2 18-14 12-26z" stroke-opacity=".8"/>
+        <circle cx="975" cy="222" r="9" stroke-opacity=".85"/><path d="M968 229l-7 11M982 229l7 11M975 231v12" stroke-opacity=".5"/>
+        <circle cx="981" cy="204" r="4" stroke-opacity=".6"/>
+        <circle cx="1002" cy="218" r="2.6" fill="#fff" stroke="none"/>
+      </g>
+      <rect class="scan" x="870" y="178" width="210" height="24" fill="url(#beam)"/>
+      <g class="find" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">
+        <path d="M986 204v-7h7M1018 204v-7h-7M986 232v7h7M1018 232v7h-7"/>
+      </g>
+    </g>
+    <!-- kode QR pasien -->
+    <g transform="translate(1158 252)">
+      <rect x="-14" y="-14" width="92" height="92" rx="14" fill="#06323a" stroke="#7fdcd6" stroke-opacity=".5" stroke-width="1.5"/>
+      <g fill="#bff4ef">
+        <path d="M0 0h22v22H0zM5 5v12h12V5zM42 0h22v22H42zM47 5v12h12V5zM0 42h22v22H0zM5 47v12h12V47z" fill-rule="evenodd"/>
+        <rect x="8.5" y="8.5" width="5" height="5"/><rect x="50.5" y="8.5" width="5" height="5"/><rect x="8.5" y="50.5" width="5" height="5"/>
+        <rect class="q" x="28" y="2" width="6" height="6"/><rect class="q q2" x="28" y="14" width="6" height="6"/><rect class="q q3" x="28" y="28" width="6" height="6"/>
+        <rect class="q q4" x="2" y="28" width="6" height="6"/><rect class="q q5" x="14" y="28" width="6" height="6"/><rect class="q q2" x="42" y="28" width="6" height="6"/>
+        <rect class="q q3" x="56" y="28" width="6" height="6"/><rect class="q q4" x="28" y="42" width="6" height="6"/><rect class="q" x="42" y="42" width="6" height="6"/>
+        <rect class="q q5" x="56" y="42" width="6" height="6"/><rect class="q q2" x="42" y="56" width="6" height="6"/><rect class="q q3" x="28" y="56" width="6" height="6"/>
+        <rect class="q q4" x="56" y="56" width="6" height="6"/>
+      </g>
+    </g>
+
+    <!-- garis denyut -->
+    <path class="pulse" d="M40 338h250l14-22 16 44 18-70 16 62 12-14h330l12-18 14 36 14-18h120" fill="none" stroke="url(#mint)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+
+    <!-- merek -->
+    <g transform="translate(72 52) scale(.82)" fill="none" stroke="url(#mint)" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="5.5" d="M70 30V10a6 6 0 0 0-6-6H40a6 6 0 0 0-6 6v28H12a6 6 0 0 0-6 6v22a6 6 0 0 0 6 6h22v28a6 6 0 0 0 6 6h24a6 6 0 0 0 6-6V80"/>
+      <path stroke-width="5" d="M70 30c4-7 16-7 18 2 2 7-3 12-9 12M70 80c4 7 16 7 18-2 2-7-3-12-9-12"/>
+      <path stroke-width="4" d="M57 35q22 20 0 40M73 38q-22 17 0 34"/>
+      <path stroke-width="3.4" d="M74 50h13l7-7M74 55h29.5M74 60h13l7 7"/>
+      <g stroke="#7ff0e6" stroke-width="3.2"><circle cx="98" cy="39.5" r="4.3"/><circle cx="108" cy="55" r="4.3"/><circle cx="98" cy="70.5" r="4.3"/></g>
+    </g>
+    <text class="t" x="72" y="208" font-size="62" font-weight="800" fill="#fff" letter-spacing="-1">ECO-RADIOLOGY</text>
+    <text class="t" x="74" y="244" font-size="20" font-weight="600" fill="#7fdcd6" letter-spacing="3">AI-POWERED RADIOLOGY PLATFORM</text>
+    <text class="t" x="74" y="282" font-size="21" fill="#d9f5f2">Rekam CT Scan &amp; MRI yang ikut pasien ke rumah sakit mana pun.</text>
+  </g>
+</svg>

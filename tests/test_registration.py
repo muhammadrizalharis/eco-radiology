@@ -24,27 +24,27 @@ def errors_of(**changes) -> dict:
 
 
 def test_valid_submission_is_normalised():
-    clean, errors = facility.validate_facility(valid(registry_code="73-71-026", nib="2303 2200 31549", phone="(0411) 872-120",
+    clean, errors = facility.validate_facility(valid(registry_code="73-71-900", nib="1234 5678 90123", phone="(0411) 000-001",
                                                      pic_phone="+62 812-3456-7890", email=" Info@RS-Uji.Test ", website="rs-uji.test/profil",
                                                      postal_code="90 245"), today=TODAY)
     assert errors == {}
-    assert clean["registry_code"] == "7371026" and clean["nib"] == "2303220031549"
-    assert clean["phone"] == "0411872120" and clean["pic_phone"] == "081234567890"
+    assert clean["registry_code"] == "7371900" and clean["nib"] == "1234567890123"
+    assert clean["phone"] == "0411000001" and clean["pic_phone"] == "081234567890"
     assert clean["email"] == "info@rs-uji.test" and clean["website"] == "https://rs-uji.test/profil"
     assert clean["postal_code"] == "90245" and clean["city"] == "Kota Makassar" and clean["province"] == "Sulawesi Selatan"
     assert clean["accreditation_valid_until"] == TODAY + timedelta(days=400) and clean["license_valid_until"] is None
 
 
 def test_hospital_code_and_licence_rules():
-    for code in ("", "737102", "73710261", "73710AB", "7371.02"):
+    for code in ("", "737102", "73719001", "73710AB", "7371.02"):
         assert "registry_code" in errors_of(registry_code=code), code
-    assert "17 digit" in errors_of(nib="23032200315490001")["nib"]
-    assert "13 digit" in errors_of(nib="230322003154")["nib"]
-    assert "nib" in errors_of(nib="23032200A1549")
+    assert "17 digit" in errors_of(nib="12345678901230001")["nib"]
+    assert "13 digit" in errors_of(nib="123456789012")["nib"]
+    assert "nib" in errors_of(nib="12345678A0123")
     # NIB boleh kosong hanya untuk fasilitas milik pemerintah
     assert "nib" not in errors_of(nib="", ownership="Pemerintah Provinsi")
     assert "nib" in errors_of(nib="", ownership="Perusahaan swasta")
-    assert "nib" not in errors_of(nib="2303220031549", ownership="Perusahaan swasta")
+    assert "nib" not in errors_of(nib="1234567890123", ownership="Perusahaan swasta")
     assert "license_number" in errors_of(license_number="12")
     assert "license_valid_until" in errors_of(license_valid_until="2206-01-01")
     for field in ("service_type", "hospital_class", "ownership", "kind"):
@@ -80,11 +80,11 @@ def test_address_and_contact_rules():
     assert "regency_code" in errors_of(regency_code="")
     for postal in ("9024", "902455", "9024A", ""):
         assert "postal_code" in errors_of(postal_code=postal), postal
-    for phone in ("872120", "0411", "abc", "0011872120"):
+    for phone in ("000001", "0411", "abc", "0011000001"):
         assert "phone" in errors_of(phone=phone), phone
-    for phone in ("0411-872120", "(021) 5000-1234", "+62 411 872120", "1500567", "081234567890"):
+    for phone in ("0411-000001", "(021) 0000-0001", "+62 411 000001", "1500000", "081234567890"):
         assert "phone" not in errors_of(phone=phone), phone
-    for phone in ("0411872120", "0812345", "8123456789"):
+    for phone in ("0411000001", "0812345", "8123456789"):
         assert "pic_phone" in errors_of(pic_phone=phone), phone
     for email in ("info@rs", "info rs@x.id", "@x.id", ""):
         assert "email" in errors_of(email=email), email
@@ -96,7 +96,7 @@ def test_address_and_contact_rules():
 
 
 def test_non_hospital_facility_has_lighter_identity_rules():
-    clinic = dict(kind="Klinik", registry_code="", service_type="", hospital_class="", ownership="Perorangan", nib="2303220031549",
+    clinic = dict(kind="Klinik", registry_code="", service_type="", hospital_class="", ownership="Perorangan", nib="1234567890123",
                   accreditation_body="", accreditation_body_other="LASKESI")
     clean, errors = facility.validate_facility(valid(**clinic), today=TODAY)
     assert errors == {}
@@ -133,12 +133,12 @@ def test_registration_rejects_incomplete_data_and_explains_each_field(make_clien
 def test_registration_stores_identity_and_rejects_duplicate_hospital_code(make_client):
     first, second = make_client(), make_client()
     res = _post_registration(first, name="RS Uji Identitas", admin_email="admin@identitas.test", registry_code="7371555",
-                             nib="2303220031549", phone="(0411) 872-120")
+                             nib="1234567890123", phone="(0411) 000-001")
     assert res.status_code == 303, res.text[:400]
     with SessionLocal() as db:
         hospital = db.scalar(select(Hospital).where(Hospital.registry_code == "7371555"))
-        assert hospital.name == "RS Uji Identitas" and hospital.hospital_class == "C" and hospital.nib == "2303220031549"
-        assert hospital.city == "Kota Makassar" and hospital.province == "Sulawesi Selatan" and hospital.phone == "0411872120"
+        assert hospital.name == "RS Uji Identitas" and hospital.hospital_class == "C" and hospital.nib == "1234567890123"
+        assert hospital.city == "Kota Makassar" and hospital.province == "Sulawesi Selatan" and hospital.phone == "0411000001"
         assert hospital.accreditation_body == "KARS" and hospital.accreditation_valid_until > date.today()
         assert hospital.pic_phone == "081234567890" and hospital.profile_updated_at is not None
         admin = db.scalar(select(User).where(User.email == "admin@identitas.test"))
@@ -179,7 +179,7 @@ def test_profile_locks_identity_fields_for_hospital_admin(make_client):
     # Kepemilikan non-pemerintah mewajibkan NIB
     res = superadmin.post("/pengaturan/rs", data={"csrf_token": csrf_of(page.text), **form}, follow_redirects=False)
     assert res.status_code == 400 and "NIB wajib diisi untuk fasilitas non-pemerintah" in res.text
-    form.update(name="RS Uji Profil Baru", registry_code="7371557", nib="2303220031549")
+    form.update(name="RS Uji Profil Baru", registry_code="7371557", nib="1234567890123")
     res = superadmin.post("/pengaturan/rs", data={"csrf_token": csrf_of(res.text), **form}, follow_redirects=False)
     assert res.status_code == 303, res.text[:400]
     superadmin.get("/keluar")
@@ -253,7 +253,7 @@ def test_legacy_hospital_without_identity_is_flagged(make_client):
 
 def test_verification_notes_flag_inconsistencies():
     class Stub:
-        kind, registry_code, regency_code, city, nib = "Rumah Sakit", "6473016", "6571", "Kota Tarakan", "2303220031549"
+        kind, registry_code, regency_code, city, nib = "Rumah Sakit", "6473999", "6571", "Kota Tarakan", "1234567890123"
         license_number, province_code, accreditation_status = "IZIN/1", "65", "terakreditasi"
         license_valid_until, accreditation_valid_until = TODAY - timedelta(days=3), TODAY + timedelta(days=30)
         accreditation_body, accreditation_level, phone, email = "LARS", "Dasar", "081234567890", "info@rsud-contoh.go.id"

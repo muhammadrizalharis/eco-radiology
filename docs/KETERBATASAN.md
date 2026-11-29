@@ -1,49 +1,51 @@
-# Keterbatasan yang diketahui dan pekerjaan berikutnya
+# Keterbatasan yang diketahui
 
-Keadaan per 29 November 2026. Daftar ini hanya mencakup web; angka kinerja model berasal dari notebook penelitian (lihat [README](../README.md)).
+Daftar ini ditulis agar siapa pun yang memasang atau menilai ECO-RADIOLOGY tahu batasnya. Angka kinerja model berasal dari
+penelitian yang menyertai platform ini.
 
-## Keamanan dan operasional
+## Status
 
-| # | Kekurangan | Keadaan sekarang | Tindak lanjut |
-|---|---|---|---|
-| 1 | Tidak ada Content-Security-Policy | Header keamanan lain sudah ada (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), dan `http://` dialihkan ke HTTPS | Belum dikerjakan |
-| 2 | Belum ada cadangan otomatis | Basis data dan penyimpanan citra hanya ada di satu server | Belum dikerjakan |
-| 3 | Penyimpanan belum dienkripsi | Citra dan basis data disimpan tanpa enkripsi saat diam | Belum dikerjakan |
-| 4 | Tidak ada verifikasi dua langkah | Login hanya dengan email dan kata sandi | Belum dikerjakan |
-| 5 | Tidak ada "lupa kata sandi" mandiri | Kata sandi hanya bisa direset oleh admin RS atau Super Admin; aplikasi tidak mengirim email | Belum dikerjakan |
-| 6 | Tidak ada halaman kebijakan privasi dan persetujuan pasien | Persetujuan pasien tidak dicatat di sistem | Perlu keputusan pemilik |
-| 7 | Akun demo masih aktif di situs publik | Dua RS demo memakai satu kata sandi bersama | Perlu keputusan pemilik |
-| 8 | Data uji sistem masih tersimpan | 6 RS uji (nonaktif) dengan 90 pemeriksaan; ikut terhitung di dasbor Super Admin. Tiap uji sistem dijalankan, bertambah 2 RS uji dan 30 pemeriksaan | Perlu keputusan pemilik |
-| 9 | Pembatas percobaan login per proses | Hitungan disimpan di memori tiap proses; dengan dua proses aplikasi, batasnya efektif dua kali lipat dan kembali nol saat restart | Belum dikerjakan |
-| 10 | Satu server, satu worker | Tidak ada cadangan layanan; analisis antre satu per satu | Belum dikerjakan |
-| 11 | Tidak ada pemantauan otomatis | Tidak ada peringatan bila layanan mati | Belum dikerjakan |
-| 12 | Uji otomatis dijalankan manual | Belum ada CI di GitHub | Belum dikerjakan |
+ECO-RADIOLOGY adalah alat bantu skrining dan rujukan. Ia bukan alat kesehatan terdaftar dan belum melalui uji klinis
+prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 
 ## Model dan hasil analisis
 
-- **Cakupan terbatas.** Model spesialis hanya untuk 6 jenis pemeriksaan (12 penyakit). Pemeriksaan lain hanya mendapat draf umum berlabel "belum divalidasi".
-- **Sensitivitas rendah untuk tiga penyakit.** Tumor ginjal 67,1%, pneumonia COVID-19 72,7%, stroke iskemik 85,9%.
-- **Belum divalidasi pada data rumah sakit di Indonesia.** Model dilatih pada dataset publik. Pada dataset ginjal lain, akurasi model ginjal turun menjadi 77,2% dan 64,7%.
-- **Analisis per potongan, bukan volume.** Paling banyak 600 potongan disimpan dan 256 potongan dianalisis per pemeriksaan; sisanya diambil secara berselang.
-- **Heatmap bukan lokasi lesi.** Pada uji masker tumor, puncak heatmap berada di dalam lesi paling banyak pada 37,4% potongan. CT thorax (kanker paru, COVID-19) tidak punya heatmap karena modelnya transformer.
-- **Foto HP.** Potongan koronal dan sagital tidak dikenali atau ditolak, padahal model hanya dilatih pada potongan aksial. Pemotongan area pemindaian memakai aturan sederhana.
-- **Draf MedGemma bisa keliru.** Draf bergantung pada layanan Ollama di GPU yang dipakai bersama.
-- **Kecepatan.** Analisis berjalan di CPU, sekitar 2–3 detik per citra. Waktu untuk seri DICOM penuh belum diukur.
-- **Penampil citra.** Menampilkan citra hasil konversi, bukan penampil DICOM diagnostik (tanpa pengaturan window HU, pengukuran, atau rekonstruksi).
+| Hal | Keadaan |
+|---|---|
+| Cakupan | Model spesialis hanya untuk 6 jenis pemeriksaan (12 penyakit). Pemeriksaan lain hanya mendapat draf umum berlabel "belum divalidasi". |
+| Sensitivitas rendah | Tumor ginjal 67,1%, pneumonia COVID-19 72,7%, stroke iskemik 85,9%. |
+| Data pelatihan | Dataset terbuka. Belum divalidasi pada data rumah sakit di Indonesia. Pada dataset ginjal lain, akurasi model ginjal turun menjadi 77,2% dan 64,7%. |
+| Per potongan, bukan volume | Paling banyak 600 potongan disimpan dan 256 potongan dianalisis per pemeriksaan; sisanya diambil berselang. |
+| Peta sorotan | Bukan lokasi lesi. Pada uji dengan masker tumor, puncaknya berada di dalam lesi paling banyak pada 37,4% potongan. Model CT toraks berbasis transformer tidak punya peta sorotan. |
+| Foto dari HP | Model dilatih pada potongan aksial. Potongan koronal dan sagital tidak dikenali atau ditolak. Pemotongan area pemindaian memakai aturan sederhana. |
+| Draf MedGemma | Bisa keliru, dan bergantung pada layanan Ollama yang tersedia. |
+| Kecepatan | Model spesialis berjalan di CPU, sekitar 2–3 detik per citra. Waktu untuk seri DICOM penuh belum diukur. |
+| Penampil | Menampilkan citra hasil konversi. Bukan penampil DICOM diagnostik: tidak ada pengaturan window HU, pengukuran, atau rekonstruksi. |
+
+## Keamanan dan operasional
+
+| Hal | Keadaan |
+|---|---|
+| Verifikasi fasilitas | Platform memeriksa format dan konsistensi identitas yang diisi, lalu Super Admin mencocokkannya secara manual. Platform tidak menanyakan registri Kemenkes atau OSS secara otomatis dan tidak mengumpulkan salinan izin atau sertifikat. |
+| Content-Security-Policy | Belum ada. Header keamanan lain sudah dikirim, dan HTTP dialihkan ke HTTPS. |
+| Enkripsi saat diam | Citra dan basis data di server tidak dienkripsi oleh aplikasi. Cadangan ke luar server dienkripsi. |
+| Login | Email dan kata sandi saja. Belum ada verifikasi dua langkah. |
+| Lupa kata sandi | Belum ada layanan mandiri. Kata sandi direset oleh admin RS atau Super Admin; aplikasi tidak mengirim email. |
+| Pembatas percobaan | Hitungan disimpan di memori tiap proses aplikasi. Dengan dua proses, batas efektifnya dua kali lipat dan kembali nol saat aplikasi dinyalakan ulang. |
+| Persetujuan pasien | Belum ada halaman kebijakan privasi, dan persetujuan pasien tidak dicatat di sistem. |
+| Ketersediaan | Dirancang untuk satu server dan satu pekerja. Analisis antre satu per satu. |
+| Pemantauan | Tidak ada peringatan otomatis bila layanan mati. Cadangan yang terlewat ditandai di halaman Super Admin. |
+| Uji otomatis | Dijalankan manual; belum ada CI. |
 
 ## Fitur yang belum ada
 
-- APK Android (PWA sudah tersedia).
-- Panduan pengguna untuk rumah sakit.
-- Pemberitahuan rujukan masuk lewat WhatsApp atau email.
 - Integrasi PACS/DICOMweb dan SATUSEHAT.
+- Pemberitahuan rujukan masuk lewat WhatsApp atau email.
+- Panduan pengguna untuk rumah sakit.
+- Unggah salinan izin dan sertifikat akreditasi saat pendaftaran.
 
 ## Pengujian yang belum dilakukan
 
-- Scan QR dengan kamera, kirim kartu lewat WhatsApp, dan pemasangan PWA di HP sungguhan.
-- Uji beban untuk unggahan DICOM serentak (uji beban sejauh ini hanya permintaan halaman, 50 pengguna).
-- Uji keamanan oleh pihak lain.
-
-## Status hukum
-
-Platform ini alat bantu skrining dan rujukan, bukan alat kesehatan terdaftar. Semua hasil analisis berstatus draf dan harus diverifikasi dokter.
+- Uji beban untuk unggahan DICOM serentak. Uji beban sejauh ini hanya permintaan halaman dengan 50 pengguna.
+- Uji keamanan oleh pihak independen.
+- Uji kegunaan bersama staf rumah sakit.

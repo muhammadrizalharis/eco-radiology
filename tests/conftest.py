@@ -40,7 +40,7 @@ def registration_form(name: str, email: str, password: str, **overrides) -> dict
         "accreditation_level": "Paripurna", "accreditation_number": "KARS-SERT/001/I/2026",
         "accreditation_valid_until": (date.today() + timedelta(days=700)).isoformat(),
         "address": "Jl. Uji Sistem No. 1", "village": "Tamalanrea Indah", "district": "Tamalanrea", "province_code": "73",
-        "regency_code": "7371", "postal_code": "90245", "phone": "0411-555000", "email": "info@rs-uji.test", "website": "",
+        "regency_code": "7371", "postal_code": "90245", "phone": "0411-000001", "email": "info@rs-uji.test", "website": "",
         "director_name": "dr. Direktur Uji", "pic_name": f"Admin {name}", "pic_position": "Kepala Instalasi Radiologi",
         "pic_phone": "081234567890", "admin_email": email, "password": password, "password2": password, "agree": "1",
     }

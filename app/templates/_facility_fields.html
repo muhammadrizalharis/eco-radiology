@@ -26,7 +26,7 @@
   <label for="f-registry"><span data-when="kind={{ rs }}">Kode Rumah Sakit (registrasi Kemenkes)</span><span data-when="kind!={{ rs }}">Kode fasilitas dari Kemenkes (bila ada)</span></label>
   <input id="f-registry" class="mono" type="text" name="registry_code" value="{{ form.registry_code or '' }}" maxlength="20" autocomplete="off" data-registry {{ lock(locked, 'registry_code') }}>
   {{ err(errors, 'registry_code') }}
-  <div class="hint" data-when="kind={{ rs }}">Tujuh digit angka seperti tercantum di RS Online Kemenkes, misalnya 7371026. Empat digit pertama menunjukkan provinsi dan kabupaten/kota.</div></div>
+  <div class="hint" data-when="kind={{ rs }}">Tujuh digit angka seperti tercantum di RS Online Kemenkes. Empat digit pertama menunjukkan provinsi dan kabupaten/kota, misalnya 7371 untuk Kota Makassar.</div></div>
 <div class="grid grid-2" data-when="kind={{ rs }}">
   <div class="{{ cls(errors, 'service_type') }}"><label for="f-service">Jenis pelayanan</label>
     <select id="f-service" name="service_type" required><option value="">Pilih…</option>{% for s in opts.service_types %}<option {{ 'selected' if form.service_type == s }}>{{ s }}</option>{% endfor %}</select>
@@ -106,7 +106,7 @@
     <input id="f-postal" class="mono" type="text" name="postal_code" value="{{ form.postal_code or '' }}" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" title="5 digit angka">
     {{ err(errors, 'postal_code') }}</div>
   <div class="{{ cls(errors, 'phone') }}"><label for="f-phone">Telepon fasilitas</label>
-    <input id="f-phone" type="tel" name="phone" value="{{ form.phone or '' }}" required maxlength="20" placeholder="0411-872120">
+    <input id="f-phone" type="tel" name="phone" value="{{ form.phone or '' }}" required maxlength="20" placeholder="0411-xxxxxx">
     {{ err(errors, 'phone') }}</div>
 </div>
 <div class="grid grid-2">
@@ -126,6 +126,6 @@
     <input id="f-pic-position" type="text" name="pic_position" value="{{ form.pic_position or '' }}" required minlength="3" maxlength="100" placeholder="Kepala Instalasi Radiologi">{{ err(errors, 'pic_position') }}</div>
 </div>
 <div class="{{ cls(errors, 'pic_phone') }}" style="max-width:320px"><label for="f-pic-phone">Nomor HP/WhatsApp penanggung jawab</label>
-  <input id="f-pic-phone" type="tel" name="pic_phone" value="{{ form.pic_phone or '' }}" required maxlength="20" placeholder="081234567890" autocomplete="tel">
+  <input id="f-pic-phone" type="tel" name="pic_phone" value="{{ form.pic_phone or '' }}" required maxlength="20" placeholder="0812-xxxx-xxxx" autocomplete="tel">
   {{ err(errors, 'pic_phone') }}<div class="hint">Dipakai admin platform untuk menghubungi saat verifikasi.</div></div>
 {% endmacro %}

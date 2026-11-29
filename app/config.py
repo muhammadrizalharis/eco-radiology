@@ -72,7 +72,7 @@ def get_settings() -> Settings:
         vlm_timeout=int(os.environ.get("VLM_TIMEOUT", "300")),
         translate_models=tuple(m.strip() for m in os.environ.get("TRANSLATE_MODELS", "gemma4:latest,qwen2.5:7b-instruct").split(",") if m.strip()),
         ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
-        rs_auto_approve=_bool("RS_AUTO_APPROVE", True),
+        rs_auto_approve=_bool("RS_AUTO_APPROVE", False),   # fasilitas baru menunggu verifikasi Super Admin
         superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
         admin_login_path="/" + os.environ.get("ADMIN_LOGIN_PATH", "masuk-admin").strip("/"),
         superadmin_password=os.environ.get("SUPERADMIN_PASSWORD", ""),

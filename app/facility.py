@@ -133,7 +133,7 @@ def validate_facility(raw: dict, *, today: date | None = None) -> tuple[dict, di
         if not code:
             errors["registry_code"] = "Kode Rumah Sakit wajib diisi."
         elif not re.fullmatch(r"\d{7}", code):
-            errors["registry_code"] = "Kode Rumah Sakit terdiri dari tepat 7 digit angka, misalnya 7371026."
+            errors["registry_code"] = "Kode Rumah Sakit terdiri dari tepat 7 digit angka."
     elif code and not re.fullmatch(r"[A-Za-z0-9 .\-/]{3,20}", code):
         errors["registry_code"] = "Kode fasilitas hanya boleh berisi huruf dan angka, 3–20 karakter."
     clean["registry_code"] = code
@@ -245,7 +245,7 @@ def validate_facility(raw: dict, *, today: date | None = None) -> tuple[dict, di
 
     phone = normalize_phone(raw.get("phone"))
     if not is_phone(phone):
-        errors["phone"] = "Tulis nomor telepon lengkap dengan kode area, misalnya 0411-872120."
+        errors["phone"] = "Tulis nomor telepon lengkap dengan kode area, misalnya 0411-xxxxxx."
     clean["phone"] = phone
 
     email = _text(raw.get("email")).lower()
@@ -274,7 +274,7 @@ def validate_facility(raw: dict, *, today: date | None = None) -> tuple[dict, di
         errors["pic_position"] = "Isi jabatan penanggung jawab akun di fasilitas ini."
     pic_phone = normalize_phone(raw.get("pic_phone"))
     if not is_mobile(pic_phone):
-        errors["pic_phone"] = "Tulis nomor HP/WhatsApp aktif, misalnya 081234567890."
+        errors["pic_phone"] = "Tulis nomor HP/WhatsApp aktif yang diawali 08, misalnya 0812-xxxx-xxxx."
     clean.update(pic_name=pic_name[:200], pic_position=pic_position[:100], pic_phone=pic_phone)
     return clean, errors
 
