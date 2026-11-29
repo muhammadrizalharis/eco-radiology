@@ -14,6 +14,7 @@ from .config import get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .deps import LoginRequired, current_user, redirect, render
 from .routes import admin, auth, dashboard, diagnose, hospitals, news, patients, portal, referrals, settings_routes
+from .security import ForwardedHTTPS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 log = logging.getLogger("eco")
@@ -46,6 +47,9 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(self)")
         return response
+
+    # Ditambahkan terakhir agar menjadi lapisan terluar: melihat cookie sesi yang dibuat SessionMiddleware
+    app.add_middleware(ForwardedHTTPS, base_url=settings.public_base_url)
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     for module in (auth, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin):

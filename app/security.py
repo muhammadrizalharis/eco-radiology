@@ -80,3 +80,48 @@ class RateLimiter:
 login_limiter = RateLimiter(limit=8, window_seconds=600)
 birthdate_limiter = RateLimiter(limit=5, window_seconds=900)
 scan_limiter = RateLimiter(limit=30, window_seconds=600)
+
+
+class ForwardedHTTPS:
+    """Pengaman untuk aplikasi yang disajikan lewat proxy HTTPS (mis. Cloudflare Tunnel).
+
+    Aktif hanya bila alamat publik aplikasi memakai https://. Skema yang dipakai pengunjung dibaca dari header
+    `X-Forwarded-Proto` yang dikirim proxy:
+    - pengunjung datang lewat HTTP biasa  → dialihkan (308) ke alamat HTTPS;
+    - pengunjung datang lewat HTTPS       → setiap cookie diberi tanda `Secure` dan header HSTS dikirim;
+    - tanpa header (akses langsung ke port aplikasi, mis. healthcheck dan uji otomatis) → tidak diubah.
+    """
+
+    HSTS = b"max-age=31536000"
+
+    def __init__(self, app, base_url: str):
+        self.app = app
+        self.base_url = base_url.rstrip("/")
+        self.enabled = self.base_url.lower().startswith("https://")
+
+    async def __call__(self, scope, receive, send):
+        if not self.enabled or scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        forwarded = next((value for key, value in scope["headers"] if key == b"x-forwarded-proto"), b"")
+        proto = forwarded.decode("latin-1").split(",")[0].strip().lower()
+        if proto == "http":
+            query = scope.get("query_string", b"")
+            target = self.base_url + scope["path"] + (f"?{query.decode('latin-1')}" if query else "")
+            await send({"type": "http.response.start", "status": 308,
+                        "headers": [(b"location", target.encode("latin-1")), (b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        if proto != "https":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_secure(message):
+            if message["type"] == "http.response.start":
+                headers = [(key, value + b"; Secure" if key.lower() == b"set-cookie" and b"secure" not in value.lower() else value)
+                           for key, value in message.get("headers", [])]
+                headers.append((b"strict-transport-security", self.HSTS))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_secure)

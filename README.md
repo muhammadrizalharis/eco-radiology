@@ -86,6 +86,10 @@ curl http://<IP-SERVER>:8096/healthz   # {"db":true,"storage":true,"ai_umum":tru
   - Super Admin hanya bisa masuk lewat **`/REDACTED`**; path ini bisa diubah dengan `ADMIN_LOGIN_PATH`.
   - Login di pintu yang salah ditolak dengan pesan umum yang sama, supaya alamat pintu admin tidak terungkap.
 - `PUBLIC_BASE_URL` dipakai untuk tautan QR kartu pasien dan pesan WhatsApp. Gunakan alamat HTTPS, karena pindai QR dengan kamera HP hanya berfungsi di HTTPS.
+- Bila `PUBLIC_BASE_URL` diawali `https://` dan aplikasi disajikan lewat proxy (mis. Cloudflare Tunnel) yang mengirim header `X-Forwarded-Proto`:
+  - pengunjung yang datang lewat `http://` dialihkan ke alamat HTTPS;
+  - untuk pengunjung HTTPS, cookie diberi tanda `Secure` dan header HSTS dikirim;
+  - akses langsung ke port aplikasi (healthcheck, uji otomatis) tidak berubah.
 - **Satu akun, satu perangkat** (berlaku untuk semua peran, termasuk Super Admin):
   - Selama akun aktif di satu perangkat, login dari perangkat lain ditolak. Pesan penolakan menyebut jenis perangkat dan waktu aktif terakhir.
   - Halaman yang terbuka mengirim sinyal aktif tiap 2 menit.

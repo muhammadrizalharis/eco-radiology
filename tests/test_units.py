@@ -206,3 +206,38 @@ def test_kidney_models_disagreement_note():
     assert labels.consistency_note([res("kidney_ct4", "Stone"), res("kidney_stone_ct", "Non-Stone")])
     assert labels.consistency_note([res("kidney_ct4", "Stone"), res("kidney_stone_ct", "Non-Stone", status="proses")]) is None
     assert labels.consistency_note([res("stroke_ct", "Normal")]) is None
+
+
+def test_forwarded_https_redirects_plain_http_and_marks_cookies_secure():
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+    from starlette.testclient import TestClient
+
+    from app.security import ForwardedHTTPS
+
+    def page(_request):
+        response = PlainTextResponse("ok")
+        response.set_cookie("eco_session", "nilai", httponly=True, samesite="lax")
+        return response
+
+    inner = Starlette(routes=[Route("/halaman", page, methods=["GET", "POST"])])
+    client = TestClient(ForwardedHTTPS(inner, base_url="https://contoh.test/"))
+
+    plain = client.get("/halaman?a=1&b=2", headers={"x-forwarded-proto": "http"}, follow_redirects=False)
+    assert plain.status_code == 308 and plain.headers["location"] == "https://contoh.test/halaman?a=1&b=2"
+    assert "set-cookie" not in plain.headers
+    posted = client.post("/halaman", headers={"x-forwarded-proto": "http"}, follow_redirects=False)
+    assert posted.status_code == 308 and posted.headers["location"] == "https://contoh.test/halaman"
+
+    secure = client.get("/halaman", headers={"x-forwarded-proto": "https"})
+    assert secure.status_code == 200 and secure.text == "ok"
+    assert secure.headers["set-cookie"].lower().endswith("; secure") and "httponly" in secure.headers["set-cookie"].lower()
+    assert secure.headers["strict-transport-security"] == "max-age=31536000"
+
+    direct = client.get("/halaman")  # akses langsung tanpa proxy: tidak diubah
+    assert direct.status_code == 200 and "secure" not in direct.headers["set-cookie"].lower()
+    assert "strict-transport-security" not in direct.headers
+
+    inactive = TestClient(ForwardedHTTPS(inner, base_url="http://lokal.test"))  # alamat publik bukan HTTPS: tidak aktif
+    assert inactive.get("/halaman", headers={"x-forwarded-proto": "http"}, follow_redirects=False).status_code == 200
