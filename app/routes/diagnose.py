@@ -177,6 +177,7 @@ async def api_upload(study_id: uuid.UUID, request: Request, db: Session = Depend
     form = await request.form(max_files=MAX_FILES_PER_REQUEST, max_fields=20)
     stored = await _store_files(db, study, form.getlist("files"))
     db.commit()
+    db.refresh(study, ["files"])   # daftar berkas di objek ini dimuat sebelum berkas baru disimpan
     return {"stored": stored, "total_files": len(study.files)}
 
 

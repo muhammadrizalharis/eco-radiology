@@ -64,7 +64,7 @@ def test_full_referral_flow(make_client):
     study_id = res.json()["id"]
     with (SAMPLES / "ct-ginjal-stone.jpg").open("rb") as handle:
         res = rs_a.post(f"/api/pemeriksaan/{study_id}/berkas", headers=headers, files=[("files", ("ct.jpg", handle, "image/jpeg"))])
-    assert res.json()["stored"] == 1
+    assert res.json() == {"stored": 1, "total_files": 1}
     assert rs_a.post(f"/api/pemeriksaan/{study_id}/proses", headers=headers).status_code == 200
     assert rs_a.get(f"/api/pemeriksaan/{study_id}/status").json()["status"] == "diproses"
 
