@@ -19,7 +19,7 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 | Peta sorotan | Bukan lokasi lesi. Pada uji dengan masker tumor, puncaknya berada di dalam lesi paling banyak pada 37,4% potongan. Model CT toraks berbasis transformer tidak punya peta sorotan. |
 | Foto dari HP | Akurasi pada citra hasil ekspor tidak berlaku untuk foto layar. Pada 430 foto HP layar CT kepala dari satu rumah sakit, sistem stroke hanya menandai 53,7% foto berlabel stroke iskemik (spesifisitas 92,4%). Model dilatih pada potongan aksial dari citra hasil ekspor, sedangkan foto juga memuat potongan koronal dan sagital, dan bidang potongan tidak dikenali oleh platform. Pemotongan area pemindaian memakai aturan sederhana. |
 | Draf MedGemma | Bisa keliru, dan bergantung pada layanan Ollama yang tersedia. |
-| Kecepatan | Model spesialis berjalan di CPU, sekitar 2–3 detik per citra. Waktu untuk seri DICOM penuh belum diukur. |
+| Kecepatan | Model spesialis berjalan di CPU. Pada server pengembang yang dipakai bersama, hasil spesialis keluar dalam median 2–3 detik untuk satu citra dan 21–30 detik untuk pemeriksaan berisi 256 citra (CT kepala, MRI kepala, CT ginjal; berkas PNG kecil). Waktu untuk seri DICOM asli belum diukur. |
 | Penampil | Menampilkan citra hasil konversi. Bukan penampil DICOM diagnostik: tidak ada pengaturan window HU, pengukuran, atau rekonstruksi. |
 
 ## Keamanan dan operasional
