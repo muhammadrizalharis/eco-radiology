@@ -14,10 +14,10 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 |---|---|
 | Cakupan | Model spesialis hanya untuk 6 jenis pemeriksaan (12 penyakit). Pemeriksaan lain hanya mendapat draf umum berlabel "belum divalidasi". |
 | Sensitivitas rendah | Tumor ginjal 67,1%, pneumonia COVID-19 72,7%, stroke iskemik 85,9%. |
-| Data pelatihan | Dataset terbuka. Belum divalidasi pada data rumah sakit di Indonesia. Pada dataset ginjal lain, akurasi model ginjal turun menjadi 77,2% dan 64,7%. |
+| Data pelatihan | Dataset terbuka. Selain uji foto HP di bawah, model belum divalidasi pada data rumah sakit di Indonesia. Pada dataset ginjal lain, akurasi model ginjal turun menjadi 77,2% dan 64,7%. |
 | Per potongan, bukan volume | Paling banyak 600 potongan disimpan dan 256 potongan dianalisis per pemeriksaan; sisanya diambil berselang. |
 | Peta sorotan | Bukan lokasi lesi. Pada uji dengan masker tumor, puncaknya berada di dalam lesi paling banyak pada 37,4% potongan. Model CT toraks berbasis transformer tidak punya peta sorotan. |
-| Foto dari HP | Model dilatih pada potongan aksial. Potongan koronal dan sagital tidak dikenali atau ditolak. Pemotongan area pemindaian memakai aturan sederhana. |
+| Foto dari HP | Akurasi pada citra hasil ekspor tidak berlaku untuk foto layar. Pada 430 foto HP layar CT kepala dari satu rumah sakit, sistem stroke hanya menandai 53,7% foto berlabel stroke iskemik (spesifisitas 92,4%). Model dilatih pada potongan aksial dari citra hasil ekspor, sedangkan foto juga memuat potongan koronal dan sagital, dan bidang potongan tidak dikenali oleh platform. Pemotongan area pemindaian memakai aturan sederhana. |
 | Draf MedGemma | Bisa keliru, dan bergantung pada layanan Ollama yang tersedia. |
 | Kecepatan | Model spesialis berjalan di CPU, sekitar 2–3 detik per citra. Waktu untuk seri DICOM penuh belum diukur. |
 | Penampil | Menampilkan citra hasil konversi. Bukan penampil DICOM diagnostik: tidak ada pengaturan window HU, pengukuran, atau rekonstruksi. |

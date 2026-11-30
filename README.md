@@ -130,7 +130,9 @@ MedGemma tidak menentukan label penyakit, karena tanpa pelatihan khusus akurasin
   peringatan bila kedua model ginjal tidak sepakat tentang batu ginjal.
 - Peta sorotan hanya menunjukkan area yang memengaruhi model, bukan lokasi lesi. Pada uji dengan masker tumor, puncaknya
   berada di dalam lesi paling banyak pada 37,4% potongan.
-- Model dilatih pada dataset terbuka dan belum divalidasi pada data rumah sakit di Indonesia.
+- Foto layar dari kamera HP jauh kurang andal daripada citra hasil ekspor. Pada 430 foto HP layar CT kepala dari satu rumah sakit di
+  Indonesia, sistem stroke hanya menandai 53,7% foto berlabel stroke iskemik (spesifisitas 92,4%).
+- Model dilatih pada dataset terbuka. Selain uji foto HP di atas, model belum divalidasi pada data rumah sakit di Indonesia.
 
 > Semua keluaran AI berstatus **draf**. Diagnosa hanya dapat ditetapkan oleh akun dokter.
 
