@@ -83,7 +83,7 @@ Format yang diterima: DICOM, NIfTI, JPG, PNG, dan ZIP berisi berkas-berkas itu.
 
 Yang perlu diketahui:
 
-- **Utamakan berkas DICOM asli dari alat.** Foto layar dengan kamera HP jauh kurang andal. Pada 430 foto layar CT kepala dari satu rumah sakit, model stroke hanya menandai 53,7% foto berlabel stroke.
+- **Utamakan berkas DICOM asli dari alat.** Foto layar dengan kamera HP jauh kurang andal. Pada 430 foto layar CT kepala dari satu rumah sakit, model stroke hanya menandai 53,7% foto berlabel stroke. Hasil dari foto kamera diberi kotak peringatan dan lencana "Belum tervalidasi".
 - **Jumlah potongan.** Paling banyak 600 potongan disimpan per pemeriksaan, dan paling banyak 256 yang dianalisis model. Bila lebih, potongan diambil merata.
 - **Antrean.** Analisis berjalan satu per satu. Bila ada pemeriksaan lain yang sedang diproses, halaman menampilkan posisi antrean.
 

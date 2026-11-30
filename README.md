@@ -245,6 +245,8 @@ Menemukan celah keamanan? Lihat [SECURITY.md](SECURITY.md).
 
 ## Pengujian
 
+[![Uji otomatis](../../actions/workflows/uji.yml/badge.svg)](../../actions/workflows/uji.yml)
+
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -252,12 +254,15 @@ python3.11 -m venv .venv
 .venv/bin/python -m pytest -q
 ```
 
-Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. Cakupannya:
+Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. GitHub Actions menjalankan uji yang sama pada tiap push dan
+pull request. Cakupannya:
 
-- konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; foto layar HP;
+- konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; foto layar HP dan peringatan pada hasil dari foto kamera;
 - alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
 - pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
-- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pengalihan ke HTTPS, dan larangan skrip sebaris.
+- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pembatas percobaan login, pengalihan ke HTTPS, dan larangan
+  skrip sebaris;
+- perpindahan ke instans Ollama cadangan saat instans utama tidak menjawab.
 
 ## Keterbatasan
 
