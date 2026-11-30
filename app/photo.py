@@ -4,9 +4,15 @@ Modul ini dipakai oleh web dan oleh notebook paper 06b (validasi eksternal foto 
 """
 from __future__ import annotations
 
+import re
+
 import cv2
 import numpy as np
 
+# Data pemotretan pada EXIF (waktu pajan, bukaan, ISO, panjang fokus) hanya ditulis kamera; citra hasil ekspor CT/MRI tidak memilikinya.
+CAMERA_EXIF_TAGS = (0x829A, 0x829D, 0x8827, 0x920A)
+EXIF_IFD = 0x8769
+CAMERA_NAME = re.compile(r"(^|_)kamera-\d+\.jpe?g$", re.IGNORECASE)   # berkas dari tombol "Ambil Foto" di halaman unggah
 PHOTO_MIN_SIDE = 1000      # foto kamera HP/webcam ≥ 1000 px; ekspor CT/MRI umumnya ≤ 1024 px
 PHOTO_CHROMA = 0.08        # fraksi piksel berwarna; ekspor CT/MRI ≤ 0,062 (7 dataset), foto layar ≥ 0,09
 TARGET_FRACTION = 0.80     # sisi kotak tubuh/kepala ÷ sisi citra keluaran (≈ median data latih 0,75–0,88)
@@ -16,6 +22,16 @@ def chroma_fraction(rgb: np.ndarray) -> float:
     small = cv2.resize(rgb, (256, 256), interpolation=cv2.INTER_AREA).astype(np.int16)
     chroma = np.abs(small[..., 0] - small[..., 1]) + np.abs(small[..., 1] - small[..., 2])
     return float((chroma > 18).mean())
+
+
+def has_camera_exif(image) -> bool:
+    """Citra (PIL) membawa data pemotretan kamera. Foto yang dikirim lewat aplikasi pesan biasanya kehilangan data ini."""
+    try:
+        exif = image.getexif()
+        details = exif.get_ifd(EXIF_IFD) if exif else {}
+    except Exception:
+        return False
+    return any(details.get(tag) is not None for tag in CAMERA_EXIF_TAGS)
 
 
 def is_screen_photo(rgb: np.ndarray) -> bool:

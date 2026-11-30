@@ -4,6 +4,7 @@
 {% block content %}
 {% set processing = study.status in ('diproses', 'analisis_ai') %}
 {% set kd = primary.details if primary and primary.status == 'selesai' else {} %}
+{% set photo_note = labels.photo_note(study) %}
 <div class="page-head">
   <span class="big-icon">{{ icon('brain') }}</span>
   <div>
@@ -29,7 +30,7 @@
         <dt>RS Pelaksana</dt><dd>{{ study.hospital.name }}</dd>
         <dt>Diunggah</dt><dd>{{ study.uploaded_by.name }}<br><span class="muted tiny">{{ study.created_at|tgl(true) }}</span></dd>
         <dt>Jumlah slice</dt><dd>{{ study.num_slices }}{% if study.meta.get('sampled') %} <span class="muted tiny">(dari {{ study.meta.original_slices }})</span>{% endif %}</dd>
-        {% if study.meta.get('photo_cropped') %}<dt>Foto layar</dt><dd class="small">{{ study.meta.photo_cropped }} foto kamera terdeteksi — dipotong otomatis ke area pemindaian{% if study.meta.get('photo_no_scan') %}; <span class="text-warn">{{ study.meta.photo_no_scan }} foto tanpa area pemindaian yang jelas (periksa ulang foto)</span>{% endif %}</dd>{% endif %}
+        {% if photo_note %}<dt>Sumber citra</dt><dd class="small"><span class="text-warn">{{ study.meta.get('camera_photos') or study.meta.get('photo_cropped') }} foto kamera</span>{% if study.meta.get('photo_cropped') %} · {{ study.meta.photo_cropped }} dipotong otomatis ke area pemindaian{% endif %}{% if study.meta.get('photo_no_scan') %} · <span class="text-warn">{{ study.meta.photo_no_scan }} tanpa area pemindaian yang jelas (periksa ulang foto)</span>{% endif %}</dd>{% endif %}
         {% if study.clinical_info %}<dt>Info klinis</dt><dd>{{ study.clinical_info }}</dd>{% endif %}
       </dl>
       {% if study.meta.get('dicom') %}
@@ -158,10 +159,11 @@
       <div class="empty-state"><span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Menyiapkan analisis AI…</p></div>
     {% endif %}
 
+    {% if photo_note and study.ai_results %}<div class="photo-note">{{ icon('camera') }}<span><strong>Hasil dari foto kamera.</strong> {{ photo_note }}</span></div>{% endif %}
     {% if primary and primary.status == 'selesai' %}
       <div class="result-head">
         {{ m.gauge(primary.confidence) }}
-        <div><h3>{{ ('Kemungkinan ' ~ kd.get('display')) if not kd.get('normal') else kd.get('display') }}</h3>{{ m.confidence(primary.confidence) }}
+        <div><h3>{{ ('Kemungkinan ' ~ kd.get('display')) if not kd.get('normal') else kd.get('display') }}</h3>{% if photo_note %}<span class="conf low" title="Tingkat keyakinan model belum tervalidasi untuk foto kamera">Belum tervalidasi</span>{% else %}{{ m.confidence(primary.confidence) }}{% endif %}
           <div class="tiny muted mt-1">{{ kd.get('title') }}</div></div>
       </div>
       {% set dz = kd.get('disease', {}) %}
@@ -180,7 +182,7 @@
           {% if dz and dz.get('organ') %}<dt>Organ</dt><dd>{{ dz.organ }}</dd>{% endif %}
           <dt>Tingkat Keyakinan</dt><dd>{{ '%.1f'|format((primary.confidence or 0) * 100) }}%</dd>
           {% set cm = kd.get('class_metrics', {}) %}
-          {% if cm and cm.get('sensitivity') is not none %}<dt>Akurasi penyakit ini</dt><dd>sensitivitas {{ '%.1f'|format(cm.sensitivity * 100) }}% · presisi {{ '%.1f'|format(cm.precision * 100) }}%{% if cm.get('support') %} <span class="tiny muted">(n uji {{ cm.support }})</span>{% endif %}</dd>{% endif %}
+          {% if cm and cm.get('sensitivity') is not none %}<dt>Akurasi penyakit ini</dt><dd>sensitivitas {{ '%.1f'|format(cm.sensitivity * 100) }}% · presisi {{ '%.1f'|format(cm.precision * 100) }}%{% if cm.get('support') %} <span class="tiny muted">(n uji {{ cm.support }}{% if photo_note %}; diukur pada citra hasil ekspor, tidak berlaku untuk foto kamera{% endif %})</span>{% endif %}</dd>{% endif %}
           <dt title="Heatmap dan kotak menandai area citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.">Area Sorotan AI</dt><dd>{{ kd.get('location', '-') }}</dd>
           <dt>Slice terkuat</dt><dd><a href="#" data-goto="{{ kd.get('slice', 0) }}">#{{ kd.get('slice', 0) + 1 }}</a> dari {{ study.num_slices }}{% if kd.get('slices_analyzed', 0) > 1 %} · {{ kd.get('slices_abnormal') }} slice abnormal{% endif %}</dd>
         </dl>
@@ -204,7 +206,7 @@
       {% set mt = kd.get('metrics', {}) %}{% set st = kd.get('system_metrics', {}) %}
       <p class="tiny muted mt-1">{{ kd.get('model') }}{% if kd.get('system') %} ({{ kd.system }}){% endif %} · dilatih pada {{ kd.get('dataset') }}
         {%- if st %} · kinerja uji independen: akurasi {{ '%.1f'|format(st.accuracy * 100) }}% per citra{% if kd.get('study_metrics', {}).get('accuracy') %} · {{ '%.1f'|format(kd.study_metrics.accuracy * 100) }}% per pemeriksaan{% endif %}, macro-F1 {{ '%.1f'|format(st.f1_macro * 100) }}%, AUC {{ '%.3f'|format(st.auc_macro) }}
-        {%- elif mt %} · kinerja test (3 seed): akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}</p>
+        {%- elif mt %} · kinerja test (3 seed): akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}{% if photo_note %} · angka kinerja ini diukur pada citra hasil ekspor, bukan foto kamera{% endif %}</p>
     {% elif primary %}
       <div class="row small">{{ badge(labels.AI_STATUS.get(primary.status)) }} <span>{{ primary.engine.split(':')[1] }}</span>{% if primary.status in ('antri', 'proses') %}<span class="spinner"></span>{% endif %}</div>
       {% if primary.error %}<p class="small muted">{{ primary.error }}</p>{% endif %}

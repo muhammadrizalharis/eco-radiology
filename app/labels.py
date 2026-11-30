@@ -111,6 +111,26 @@ def consistency_note(results) -> str | None:
     return None
 
 
+# Uji sistem stroke terpasang pada foto HP layar CT kepala dari satu rumah sakit (notebook paper 06b)
+PHOTO_TEST = {"photos": 430, "sensitivity": "53,7"}
+
+
+def photo_note(study) -> str | None:
+    """Peringatan bila citra pemeriksaan berasal dari kamera (foto layar), bukan dari ekspor CT/MRI.
+
+    Model dilatih dan divalidasi pada citra hasil ekspor. Pada foto layar kinerjanya jauh lebih rendah, jadi hasil dari foto
+    tidak boleh tampil seolah-olah sama andalnya."""
+    meta = study.meta or {}
+    count = int(meta.get("camera_photos") or meta.get("photo_cropped") or 0)
+    if not count:
+        return None
+    total = int(meta.get("original_slices") or study.num_slices or count)
+    scope = "" if count >= total else f"{count} dari {total} citra berupa foto kamera. "
+    return (f"{scope}Model divalidasi pada citra hasil ekspor, bukan foto. Pada uji {PHOTO_TEST['photos']} foto HP layar CT kepala, "
+            f"sistem stroke hanya menandai {PHOTO_TEST['sensitivity']}% foto berlabel stroke. Hasil normal tidak menyingkirkan kelainan. "
+            "Unggah DICOM atau citra ekspor bila tersedia.")
+
+
 def exam_label(modality: str, region: str) -> str:
     names = EXAM_NAMES.get(region)
     if not names:

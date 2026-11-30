@@ -319,3 +319,57 @@ def test_content_security_policy_extra_sources_must_be_https_origins():
             content_security_policy((unsafe,))
         with pytest.raises(RuntimeError, match="asal HTTPS"):
             content_security_policy((), (unsafe,))
+
+
+def _camera_jpeg(path, pixels):
+    """JPEG dengan data pemotretan pada EXIF (seperti berkas dari kamera HP)."""
+    from PIL import Image
+
+    exif = Image.Exif()
+    exif[0x010F], exif[0x0110] = "merek-uji", "model-uji"
+    exif.get_ifd(0x8769).update({0x829A: 1 / 60, 0x829D: 1.8, 0x8827: 200, 0x920A: 5.4})
+    Image.fromarray(pixels).save(path, exif=exif, quality=95)
+    return path
+
+
+def test_camera_photos_are_recognised_without_changing_the_pixels(tmp_path):
+    from types import SimpleNamespace as NS
+
+    from PIL import Image
+
+    from app import labels
+    from app.imaging import convert_files, read_image
+    from app.photo import CAMERA_NAME, has_camera_exif
+
+    gray = np.zeros((600, 600), np.uint8)
+    gray[150:450, 150:450] = 140                                  # mirip potongan CT hasil ekspor: abu-abu, tanpa EXIF
+    exported = tmp_path / "ekspor.png"
+    Image.fromarray(gray).save(exported)
+    camera = _camera_jpeg(tmp_path / "20250602_150001.jpg", np.stack([gray] * 3, -1))
+    with Image.open(exported) as a, Image.open(camera) as b:
+        assert not has_camera_exif(a) and has_camera_exif(b)
+    # Software penyunting atau orientasi saja bukan tanda kamera
+    edited = tmp_path / "sunting.jpg"
+    exif = Image.Exif(); exif[0x0131], exif[0x0112] = "penyunting gambar", 1
+    Image.fromarray(gray).save(edited, exif=exif)
+    assert read_image(edited)[1] is False
+    assert CAMERA_NAME.search("00003_kamera-1764490000000.jpg") and CAMERA_NAME.search("kamera-17.jpeg")
+    assert not CAMERA_NAME.search("kamera-ct.jpg") and not CAMERA_NAME.search("bukan_kamera.jpg")
+
+    plain = convert_files([exported], "CT", "kepala", tmp_path)
+    assert "camera_photos" not in plain.meta and "photo_cropped" not in plain.meta
+    photo = convert_files([camera], "CT", "kepala", tmp_path)
+    assert photo.meta["camera_photos"] == 1 and "photo_cropped" not in photo.meta          # dikenali dari EXIF, bukan dari warna
+    # Pra-pemrosesan tidak berubah: piksel foto ber-EXIF sama dengan bila berkas dibaca tanpa pengenalan kamera
+    assert np.array_equal(photo.slices[0].pixels, read_image(camera)[0])
+    named = tmp_path / "00000_kamera-1764490000000.jpg"
+    Image.fromarray(gray).save(named)
+    mixed = convert_files([exported, camera, named], "CT", "kepala", tmp_path)
+    assert mixed.meta["camera_photos"] == 2 and mixed.meta["original_slices"] == 3
+
+    note = labels.photo_note(NS(meta=photo.meta, num_slices=1))
+    assert note.startswith("Model divalidasi pada citra hasil ekspor, bukan foto") and "53,7%" in note and "Hasil normal tidak menyingkirkan kelainan" in note
+    assert labels.photo_note(NS(meta=mixed.meta, num_slices=3)).startswith("2 dari 3 citra berupa foto kamera. Model divalidasi")
+    assert labels.photo_note(NS(meta=plain.meta, num_slices=1)) is None and labels.photo_note(NS(meta=None, num_slices=0)) is None
+    # Pemeriksaan yang diproses sebelum pengenalan EXIF ada: foto layar yang dipotong tetap diberi peringatan
+    assert labels.photo_note(NS(meta={"photo_cropped": 1, "original_slices": 1}, num_slices=1)) is not None
