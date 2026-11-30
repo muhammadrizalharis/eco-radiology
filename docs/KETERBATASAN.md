@@ -31,7 +31,7 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 | Enkripsi saat diam | Citra dan basis data di server tidak dienkripsi oleh aplikasi. Cadangan ke luar server dienkripsi. |
 | Login | Email dan kata sandi saja. Belum ada verifikasi dua langkah. |
 | Lupa kata sandi | Belum ada layanan mandiri. Kata sandi direset oleh admin RS atau Super Admin; aplikasi tidak mengirim email. |
-| Pembatas percobaan | Hitungan disimpan di memori tiap proses aplikasi. Dengan dua proses, batas efektifnya dua kali lipat dan kembali nol saat aplikasi dinyalakan ulang. |
+| Pembatas percobaan | Percobaan login, tanggal lahir di portal pasien, dan pindai kode dihitung di basis data, sehingga batasnya sama untuk semua proses aplikasi. Batas berlaku per alamat pengunjung dan akun; serangan dari banyak alamat sekaligus tidak tertahan oleh pembatas ini. |
 | Persetujuan pasien | Belum ada halaman kebijakan privasi, dan persetujuan pasien tidak dicatat di sistem. |
 | Ketersediaan | Dirancang untuk satu server dan satu pekerja. Analisis antre satu per satu. |
 | Pemantauan | Tidak ada peringatan otomatis bila layanan mati. Cadangan yang terlewat ditandai di halaman Super Admin. |

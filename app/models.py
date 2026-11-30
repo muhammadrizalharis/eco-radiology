@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from sqlalchemy import (
-    JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Table, Text,
+    JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Table, Text,
     UniqueConstraint, Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -292,6 +292,20 @@ class Article(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
 
     author: Mapped[User | None] = relationship()
+
+
+class RateHit(Base):
+    """Satu percobaan gagal yang dihitung pembatas percobaan (lihat security.RateLimiter).
+
+    Disimpan di basis data agar hitungan berlaku untuk semua proses aplikasi dan tidak hilang saat aplikasi dinyalakan ulang.
+    Kunci (alamat IP, email, token) hanya disimpan sebagai hash."""
+    __tablename__ = "rate_hits"
+    __table_args__ = (Index("ix_rate_hits_bucket_key", "bucket", "key_hash"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bucket: Mapped[str] = mapped_column(String(20))
+    key_hash: Mapped[str] = mapped_column(String(64))
+    at: Mapped[float] = mapped_column(Float, index=True)   # detik sejak epoch
 
 
 class AuditLog(Base):

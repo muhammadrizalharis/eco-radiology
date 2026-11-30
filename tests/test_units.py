@@ -319,3 +319,66 @@ def test_content_security_policy_extra_sources_must_be_https_origins():
             content_security_policy((unsafe,))
         with pytest.raises(RuntimeError, match="asal HTTPS"):
             content_security_policy((), (unsafe,))
+
+
+def test_rate_limiter_is_shared_between_processes_and_survives_restart(make_client):
+    """Dua objek pembatas mewakili dua proses aplikasi: hitungannya harus sama karena disimpan di basis data."""
+    import time
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import RateHit
+    from app.security import RateLimiter
+
+    make_client()                                             # memastikan tabel sudah dibuat
+    first, second = RateLimiter("uji", limit=3, window_seconds=600), RateLimiter("uji", limit=3, window_seconds=600)
+    other_bucket = RateLimiter("uji_lain", limit=3, window_seconds=600)
+    key = "203.0.113.7|seseorang@contoh.test"
+    first.reset(key)
+    assert not first.blocked(key) and not second.blocked(key)
+    first.hit(key); second.hit(key)
+    assert not second.blocked(key)
+    first.hit(key)
+    assert first.blocked(key) and second.blocked(key)         # proses kedua melihat percobaan yang dicatat proses pertama
+    assert RateLimiter("uji", limit=3, window_seconds=600).blocked(key)          # setelah "dinyalakan ulang" tetap terblokir
+    assert not first.blocked("203.0.113.8|seseorang@contoh.test") and not other_bucket.blocked(key)
+    with SessionLocal() as db:
+        stored = db.scalars(select(RateHit.key_hash).where(RateHit.bucket == "uji")).all()
+        assert len(stored) == 3 and all(len(h) == 64 and "contoh" not in h and "203" not in h[:3] for h in stored)   # kunci hanya berupa hash
+    # Percobaan di luar jendela waktu tidak dihitung, dan catatan lama dibersihkan saat ada percobaan baru
+    with SessionLocal() as db:
+        for hit in db.scalars(select(RateHit).where(RateHit.bucket == "uji")).all():
+            hit.at = time.time() - 700
+        db.commit()
+    assert not first.blocked(key)
+    with SessionLocal() as db:
+        for hit in db.scalars(select(RateHit).where(RateHit.bucket == "uji")).all():
+            hit.at = time.time() - 4000
+        db.commit()
+    first.hit(key)
+    with SessionLocal() as db:
+        assert len(db.scalars(select(RateHit.id).where(RateHit.bucket == "uji")).all()) == 1
+    second.reset(key)
+    assert not first.blocked(key)
+
+
+def test_login_attempts_are_limited(make_client):
+    from conftest import csrf_of
+    from sqlalchemy import delete
+
+    from app.db import SessionLocal
+    from app.models import RateHit
+
+    client = make_client()
+    with SessionLocal() as db:
+        db.execute(delete(RateHit)); db.commit()
+    page = client.get("/welcome")
+    form = {"csrf_token": csrf_of(page.text), "email": "tidak-ada@contoh.test", "password": "salah-sekali"}
+    codes = [client.post("/welcome", data=form, follow_redirects=False).status_code for _ in range(9)]
+    assert codes == [401] * 8 + [429]
+    # Email lain dari alamat yang sama tidak ikut terblokir
+    assert client.post("/welcome", data={**form, "email": "lain@contoh.test"}, follow_redirects=False).status_code == 401
+    with SessionLocal() as db:
+        db.execute(delete(RateHit)); db.commit()
+    assert client.post("/welcome", data=form, follow_redirects=False).status_code == 401
