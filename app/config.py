@@ -35,6 +35,7 @@ class Settings:
     vlm_model: str
     vlm_fallback_model: str
     vlm_timeout: int
+    vlm_quick_timeout: int
     translate_models: tuple[str, ...]
     ollama_keep_alive: str
     rs_auto_approve: bool
@@ -72,6 +73,8 @@ def get_settings() -> Settings:
         vlm_model=os.environ.get("VLM_MODEL", "medgemma1.5:4b"),
         vlm_fallback_model=os.environ.get("VLM_FALLBACK_MODEL", "medgemma:4b"),
         vlm_timeout=int(os.environ.get("VLM_TIMEOUT", "300")),
+        # batas waktu putaran pertama bila ada instance Ollama cadangan; 0 = langsung pakai VLM_TIMEOUT
+        vlm_quick_timeout=int(os.environ.get("VLM_QUICK_TIMEOUT", "60")),
         translate_models=tuple(m.strip() for m in os.environ.get("TRANSLATE_MODELS", "gemma4:latest,qwen2.5:7b-instruct").split(",") if m.strip()),
         ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
         rs_auto_approve=_bool("RS_AUTO_APPROVE", False),   # fasilitas baru menunggu verifikasi Super Admin
