@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import secrets
-import threading
 import time
-from collections import defaultdict, deque
 
 import bcrypt
 from fastapi import HTTPException, Request
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 
 def hash_password(password: str) -> str:
@@ -49,37 +50,61 @@ async def verify_csrf(request: Request) -> None:
 
 
 class RateLimiter:
-    """Pembatas percobaan sederhana di memori (cukup untuk satu proses aplikasi)."""
+    """Pembatas percobaan gagal per kunci dalam satu jendela waktu.
 
-    def __init__(self, limit: int, window_seconds: int):
+    Hitungan disimpan di basis data (tabel rate_hits), bukan di memori proses. Karena itu batasnya sama berapa pun jumlah
+    proses aplikasi, dan tidak kembali nol saat aplikasi dinyalakan ulang. Setiap pemanggilan memakai transaksi sendiri,
+    jadi percobaan tetap tercatat walaupun transaksi permintaannya dibatalkan."""
+
+    RETENTION_SECONDS = 3600   # catatan yang lebih tua dari ini dihapus saat ada percobaan baru
+
+    def __init__(self, bucket: str, limit: int, window_seconds: int):
+        self.bucket = bucket
         self.limit = limit
         self.window = window_seconds
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-        self._lock = threading.Lock()
 
-    def _prune(self, key: str, now: float) -> deque[float]:
-        hits = self._hits[key]
-        while hits and now - hits[0] > self.window:
-            hits.popleft()
-        return hits
+    def _hash(self, key: str) -> str:
+        return hashlib.sha256(f"{self.bucket}|{key}".encode()).hexdigest()
+
+    def _mine(self, key: str):
+        from .models import RateHit
+
+        return (RateHit.bucket == self.bucket, RateHit.key_hash == self._hash(key))
 
     def blocked(self, key: str) -> bool:
-        with self._lock:
-            return len(self._prune(key, time.monotonic())) >= self.limit
+        from .db import SessionLocal
+        from .models import RateHit
+
+        with SessionLocal() as db:
+            recent = db.scalar(select(func.count(RateHit.id)).where(*self._mine(key), RateHit.at > time.time() - self.window))
+        return (recent or 0) >= self.limit
 
     def hit(self, key: str) -> None:
-        with self._lock:
-            now = time.monotonic()
-            self._prune(key, now).append(now)
+        from .db import SessionLocal
+        from .models import RateHit
+
+        now = time.time()
+        with SessionLocal() as db:
+            db.add(RateHit(bucket=self.bucket, key_hash=self._hash(key), at=now))
+            db.commit()
+            try:   # pembersihan catatan lama tidak boleh menggagalkan pencatatan percobaan
+                db.execute(delete(RateHit).where(RateHit.at < now - self.RETENTION_SECONDS))
+                db.commit()
+            except SQLAlchemyError:
+                db.rollback()
 
     def reset(self, key: str) -> None:
-        with self._lock:
-            self._hits.pop(key, None)
+        from .db import SessionLocal
+        from .models import RateHit
+
+        with SessionLocal() as db:
+            db.execute(delete(RateHit).where(*self._mine(key)))
+            db.commit()
 
 
-login_limiter = RateLimiter(limit=8, window_seconds=600)
-birthdate_limiter = RateLimiter(limit=5, window_seconds=900)
-scan_limiter = RateLimiter(limit=30, window_seconds=600)
+login_limiter = RateLimiter("login", limit=8, window_seconds=600)
+birthdate_limiter = RateLimiter("tanggal_lahir", limit=5, window_seconds=900)
+scan_limiter = RateLimiter("pindai", limit=30, window_seconds=600)
 
 
 class ForwardedHTTPS:
