@@ -73,7 +73,7 @@ Semua nama, nomor, dan kode pada gambar adalah data demo rekaan. Citra CT pada g
 
 | Fitur | Keterangan |
 |---|---|
-| Unggah | DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF, dan foto kamera. Orientasi foto dikoreksi dan area pemindaian dipotong otomatis. |
+| Unggah | DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF, dan foto kamera. Orientasi foto dikoreksi dan area pemindaian dipotong otomatis. Hasil dari foto kamera diberi peringatan "belum tervalidasi". |
 | Penampil | Gulir potongan, perbesar dan geser, kecerahan dan kontras, balik warna, peta sorotan model. |
 | Hasil AI | Nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur, skor per potongan. |
 | Diagnosa dokter | Diagnosa kerja, kode ICD-10, temuan, kesan, rekomendasi, dan kesesuaian dengan AI. Laporan dapat dicetak atau disimpan sebagai PDF. |
