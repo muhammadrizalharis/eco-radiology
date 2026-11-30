@@ -101,6 +101,8 @@ Semua nama, nomor, dan kode pada gambar adalah data demo rekaan. Citra CT pada g
 | Aplikasi | PWA, dan APK Android yang diunduh dari situs sendiri tanpa toko aplikasi. |
 | Cadangan | Cadangan terenkripsi ke penyimpanan luar, uji pulih, dan pemulihan. Lihat [docs/CADANGAN.md](docs/CADANGAN.md). |
 
+Cara memakainya dari sisi rumah sakit, langkah demi langkah, ada di [docs/PANDUAN.md](docs/PANDUAN.md).
+
 ## Model AI
 
 Platform memakai dua lapis model.
