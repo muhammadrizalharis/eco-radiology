@@ -62,6 +62,8 @@
   {% endfor %}
   {% set note = labels.consistency_note(specs) %}
   {% if note %}<div class="box ai"><b>Perhatian:</b> {{ note }}</div>{% endif %}
+  {% set photo_note = labels.photo_note(study) %}
+  {% if photo_note and (specs or general) %}<div class="box ai"><b>Perhatian, hasil dari foto kamera:</b> {{ photo_note }}</div>{% endif %}
   {% if primary and primary.heatmap_key %}<p style="font-size:11px;color:#6b818b">Heatmap dan area sorotan menandai bagian citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>{% endif %}
   {% if general and general.status == 'selesai' %}
   <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ general.summary }}</div></div>

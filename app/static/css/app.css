@@ -499,3 +499,10 @@ input:disabled,select:disabled{background:#f1f6f7;color:var(--ink-2);cursor:not-
 .verify-notes li.warn{background:var(--warn-bg);border-color:#f6d39f;color:#8a4a00}
 .verify-notes .ic{flex:none;margin-top:.1rem}
 @media (max-width:980px){.verify-grid{grid-template-columns:1fr}}
+
+/* ---------- hasil dari foto kamera ---------- */
+.photo-note{display:flex;gap:.6rem;align-items:flex-start;font-size:.86rem;line-height:1.45;color:#8a4a00;background:var(--warn-bg);border:1px solid #f6d39f;border-radius:14px;padding:.75rem .9rem;margin-bottom:1rem}
+.photo-note .ic{flex:none;margin-top:.15rem;width:1.25em;height:1.25em}
+.camera-box{flex-wrap:wrap}
+.camera-box .btn{max-width:100%;padding-left:1.1rem;padding-right:1.1rem}   /* tombol tidak lagi melewati tepi kotak pada layar 1300–1440 px */
+.camera-hint{flex:0 0 100%;margin:.8rem 0 0;text-align:center}

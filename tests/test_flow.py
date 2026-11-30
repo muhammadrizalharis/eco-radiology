@@ -335,3 +335,47 @@ def test_one_account_one_device(make_client):
     assert phone.get("/pasien", follow_redirects=False).status_code == 303
     login(laptop, "dokter@satuperangkat.test", "Dokter123")
     laptop.get("/keluar"); admin.get("/keluar")
+
+
+def test_camera_photo_result_carries_a_caution(make_client, tmp_path):
+    """Hasil dari foto kamera tidak boleh tampil sama andalnya dengan hasil dari citra ekspor."""
+    import numpy as np
+    from PIL import Image
+
+    rs = make_client()
+    register(rs, "RS Uji Foto Kamera", "admin@fotokamera.test")
+    csrf = token(rs, "/pasien/baru")
+    assert rs.post("/pasien/baru", data={"csrf_token": csrf, "name": "Pasien Foto Kamera", "birth_date": "1980-05-05", "sex": "P"},
+                   follow_redirects=False).status_code == 303
+    with SessionLocal() as db:
+        patient_id = str(db.scalar(select(Patient.id).where(Patient.name == "Pasien Foto Kamera")))
+    with Image.open(SAMPLES / "ct-ginjal-stone.jpg") as sample:
+        pixels = np.asarray(sample.convert("RGB"))
+    exif = Image.Exif()
+    exif.get_ifd(0x8769).update({0x829A: 1 / 60, 0x829D: 1.8, 0x8827: 200, 0x920A: 5.4})     # data pemotretan, seperti berkas kamera HP
+    Image.fromarray(pixels).save(tmp_path / "foto.jpg", exif=exif, quality=95)
+
+    def upload(path, name):
+        headers = {"X-CSRF-Token": token(rs, "/diagnosa"), "Accept": "application/json"}
+        study_id = rs.post("/api/pemeriksaan", headers=headers, data={"patient_id": patient_id, "modality": "CT", "region": "ginjal", "mode": "deteksi",
+                                                                      "study_date": date.today().isoformat()}).json()["id"]
+        with path.open("rb") as handle:
+            assert rs.post(f"/api/pemeriksaan/{study_id}/berkas", headers=headers, files=[("files", (name, handle, "image/jpeg"))]).json()["stored"] == 1
+        assert rs.post(f"/api/pemeriksaan/{study_id}/proses", headers=headers).status_code == 200
+        return study_id
+
+    exported, by_exif = upload(SAMPLES / "ct-ginjal-stone.jpg", "ct.jpg"), upload(tmp_path / "foto.jpg", "20250914_122723.jpg")
+    run_pending()
+    with SessionLocal() as db:
+        metas = {key: db.get(Study, __import__("uuid").UUID(key)).meta for key in (exported, by_exif)}
+    assert "camera_photos" not in metas[exported] and metas[by_exif]["camera_photos"] == 1
+
+    page = rs.get(f"/diagnosa/{exported}").text
+    assert "Hasil dari foto kamera" not in page and ">Belum tervalidasi</span>" not in page and "Confidence</span>" in page
+    page = rs.get(f"/diagnosa/{by_exif}").text
+    assert "Hasil dari foto kamera" in page and "sistem stroke hanya menandai 53,7%" in page and "Hasil normal tidak menyingkirkan kelainan" in page
+    assert ">Belum tervalidasi</span>" in page and "Confidence</span>" not in page          # lencana High/Medium/Low tidak ditampilkan
+    assert "1 foto kamera" in page and "tidak berlaku untuk foto kamera" in page
+    assert "Perhatian, hasil dari foto kamera" in rs.get(f"/pemeriksaan/{by_exif}/laporan").text
+    assert "Perhatian, hasil dari foto kamera" not in rs.get(f"/pemeriksaan/{exported}/laporan").text
+    assert "jauh kurang andal" in rs.get("/diagnosa").text                                             # petunjuk di halaman unggah

@@ -63,7 +63,7 @@ def process_study(db, study: Study) -> None:
     if result.slices:
         middle = result.slices[len(result.slices) // 2].pixels
         storage.put_bytes(thumb_key(study.id), to_thumbnail(middle), "image/jpeg")
-    meta = dict(study.meta or {})
+    meta = {key: value for key, value in (study.meta or {}).items() if key not in {"photo_cropped", "photo_no_scan", "camera_photos"}}
     meta.update(result.meta)
     meta["series"] = result.series
     meta["skipped"] = result.skipped[:50]

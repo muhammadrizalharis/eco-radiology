@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-from .photo import prepare_photo
+from .photo import CAMERA_NAME, has_camera_exif, prepare_photo
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
 MAX_ZIP_MEMBERS = 5000
@@ -105,16 +105,22 @@ def ct_window(region: str) -> tuple[int, int]:
 
 # ---------- gambar biasa ----------
 
-def load_image(path: Path) -> np.ndarray:
+def read_image(path: Path) -> tuple[np.ndarray, bool]:
+    """Mengembalikan (piksel, berasal_dari_kamera?). Asal kamera dikenali dari data pemotretan pada EXIF."""
     with Image.open(path) as opened:
         opened.load()
+        camera = has_camera_exif(opened)
         image = ImageOps.exif_transpose(opened)  # foto HP potret: putar sesuai orientasi EXIF
         if image.mode in {"I;16", "I;16B", "I", "F"}:
-            return percentile_to_uint8(np.asarray(image))
+            return percentile_to_uint8(np.asarray(image)), camera
         rgb = np.asarray(image.convert("RGB"))
     if np.array_equal(rgb[..., 0], rgb[..., 1]) and np.array_equal(rgb[..., 1], rgb[..., 2]):
-        return rgb[..., 0].copy()
-    return rgb
+        return rgb[..., 0].copy(), camera
+    return rgb, camera
+
+
+def load_image(path: Path) -> np.ndarray:
+    return read_image(path)[0]
 
 
 # ---------- DICOM ----------
@@ -258,11 +264,16 @@ def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, 
             elif kind == "nifti":
                 groups.append((f"NIfTI {path.name}", convert_nifti(path, modality, region)))
             elif kind == "image":
-                frame, cropped, found = prepare_photo(load_image(path))
+                pixels, camera = read_image(path)
+                frame, cropped, found = prepare_photo(pixels)
                 if cropped:
                     result.meta["photo_cropped"] = result.meta.get("photo_cropped", 0) + 1
                 if not found:
                     result.meta["photo_no_scan"] = result.meta.get("photo_no_scan", 0) + 1
+                # Foto kamera: data pemotretan pada EXIF, berkas dari tombol kamera, atau foto layar berwarna yang dikenali di atas.
+                # Hanya dicatat untuk peringatan di antarmuka; pra-pemrosesan citra tidak berubah.
+                if camera or cropped or CAMERA_NAME.search(path.name):
+                    result.meta["camera_photos"] = result.meta.get("camera_photos", 0) + 1
                 groups.append((path.name, [frame]))
             elif kind == "other" and len(head) >= 132 and head[128:132] == b"DICM":
                 dicoms.append(path)
