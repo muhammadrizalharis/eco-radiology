@@ -135,8 +135,88 @@ def test_vlm_falls_back_to_next_ollama(monkeypatch):
         return httpx.Response(200, json={"message": {"content": "KESAN: normal"}}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(vlm.httpx, "post", fake_post)
+    monkeypatch.setattr(vlm, "_failed_at", {})
     assert vlm._chat("medgemma1.5:4b", [{"role": "user", "content": "x"}]) == "KESAN: normal"
     assert calls == ["http://primary/api/chat", "http://cadangan/api/chat"]
+
+
+def _vlm_with(monkeypatch, behaviour, **changes):
+    """Pasang pengaturan dan httpx.post tiruan; behaviour(url, timeout) mengembalikan teks atau melempar galat httpx."""
+    import dataclasses
+
+    import httpx
+
+    from app.ai import vlm
+    from app.config import get_settings
+
+    settings = dataclasses.replace(get_settings(), **({"ollama_url": "http://utama", "ollama_fallback_urls": ("http://cadangan",),
+                                                       "vlm_timeout": 300, "vlm_quick_timeout": 60} | changes))
+    calls, clock = [], [1000.0]
+
+    def fake_post(url, json, timeout):
+        base = url.removesuffix("/api/chat")
+        calls.append((base, timeout))
+        result = behaviour(base, timeout)
+        if isinstance(result, int):
+            return httpx.Response(result, json={"error": "model tidak ditemukan"}, request=httpx.Request("POST", url))
+        return httpx.Response(200, json={"message": {"content": result}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(vlm, "get_settings", lambda: settings)
+    monkeypatch.setattr(vlm.httpx, "post", fake_post)
+    monkeypatch.setattr(vlm, "_failed_at", {})
+    monkeypatch.setattr(vlm.time, "monotonic", lambda: clock[0])
+    ask = lambda: vlm._chat("medgemma1.5:4b", [{"role": "user", "content": "x"}])
+    return vlm, calls, clock, ask
+
+
+def test_vlm_skips_an_instance_that_just_timed_out(monkeypatch):
+    import httpx
+
+    busy = [True]
+
+    def behaviour(url, timeout):
+        if url == "http://utama" and busy[0]:
+            raise httpx.ReadTimeout("timed out")
+        return "KESAN: normal"
+
+    vlm, calls, clock, ask = _vlm_with(monkeypatch, behaviour)
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://utama", 60), ("http://cadangan", 60)]          # batas waktu pendek, lalu pindah ke cadangan
+    calls.clear(); clock[0] += 30
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://cadangan", 60)]                                # instance yang baru gagal tidak ditunggu lagi
+    calls.clear(); clock[0] += vlm.COOLDOWN_SECONDS
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://utama", 60), ("http://cadangan", 60)]          # setelah masa jeda, instance utama dicoba lagi
+    calls.clear(); clock[0] += vlm.COOLDOWN_SECONDS + 1; busy[0] = False
+    assert ask() == "KESAN: normal" and ask() == "KESAN: normal"
+    assert calls == [("http://utama", 60), ("http://utama", 60)]             # instance utama pulih dan kembali jadi pilihan pertama
+
+
+def test_vlm_gives_full_timeout_when_every_instance_is_slow(monkeypatch):
+    import httpx
+
+    def behaviour(url, timeout):
+        if timeout < 300:
+            raise httpx.ReadTimeout("timed out")
+        return "KESAN: normal"
+
+    _, calls, _, ask = _vlm_with(monkeypatch, behaviour)
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://utama", 60), ("http://cadangan", 60), ("http://utama", 300)]
+
+
+def test_vlm_single_instance_uses_full_timeout_and_http_errors_do_not_rest_an_instance(monkeypatch):
+    _, calls, _, ask = _vlm_with(monkeypatch, lambda url, timeout: "KESAN: normal", ollama_fallback_urls=())
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://utama", 300)]                                  # tanpa cadangan tidak ada putaran pendek
+    _, calls, _, ask = _vlm_with(monkeypatch, lambda url, timeout: "KESAN: normal", vlm_quick_timeout=0)
+    assert ask() == "KESAN: normal"
+    assert calls == [("http://utama", 300)]                                  # VLM_QUICK_TIMEOUT=0 mematikan putaran pendek
+    # Model tidak terpasang di instance utama (HTTP 404): instance itu tetap dicoba lebih dulu pada permintaan berikutnya
+    _, calls, _, ask = _vlm_with(monkeypatch, lambda url, timeout: 404 if url == "http://utama" else "KESAN: normal")
+    assert ask() == "KESAN: normal" and ask() == "KESAN: normal"
+    assert calls == [("http://utama", 60), ("http://cadangan", 60)] * 2
 
 
 def test_whatsapp_number_card_png_and_barcode_viewbox():

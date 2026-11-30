@@ -161,7 +161,8 @@ flowchart LR
 - Citra asli, potongan hasil konversi, gambar mini, dan peta sorotan disimpan di penyimpanan objek. Bucket tidak publik;
   citra hanya disajikan lewat aplikasi setelah hak akses diperiksa.
 - Penyimpanan objek dapat diganti ke layanan S3 mana pun lewat `S3_ENDPOINT`, `S3_ACCESS_KEY`, dan `S3_SECRET_KEY`.
-- Bila instans Ollama utama tidak menjawab, instans di `OLLAMA_FALLBACK_URLS` dicoba berurutan.
+- Bila instans Ollama utama tidak menjawab dalam `VLM_QUICK_TIMEOUT` detik, instans di `OLLAMA_FALLBACK_URLS` dicoba berurutan.
+  Instans yang tidak menjawab dilewati selama 10 menit, agar permintaan berikutnya tidak ikut menunggu.
 
 ## Memulai
 
@@ -205,6 +206,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `SEED_DEMO`, `DEMO_PASSWORD` | | Membuat dua rumah sakit demo beserta akunnya. Jangan diaktifkan di situs sungguhan. |
 | `VLM_ENABLED`, `OLLAMA_URL`, `OLLAMA_FALLBACK_URLS` | | Draf narasi MedGemma dan alamat Ollama. |
 | `VLM_MODEL`, `VLM_FALLBACK_MODEL`, `TRANSLATE_MODELS`, `VLM_TIMEOUT` | | Nama model dan batas waktu. |
+| `VLM_QUICK_TIMEOUT` | | Batas waktu percobaan pertama bila ada instans Ollama cadangan (bawaan 60 detik; 0 untuk mematikan). |
 | `MAX_UPLOAD_MB`, `MAX_PREVIEW_SLICES` | | Batas ukuran unggahan dan jumlah potongan yang disimpan. |
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
 | `APP_PORT` | | Port aplikasi, bawaan 8096. |

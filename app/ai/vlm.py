@@ -5,6 +5,7 @@ import base64
 import io
 import logging
 import re
+import time
 from collections import Counter
 
 import httpx
@@ -20,8 +21,22 @@ SECTION_EN = ("FINDINGS", "IMPRESSION", "RECOMMENDATION")
 SECTION_ID = ("TEMUAN", "KESAN", "REKOMENDASI")
 
 
+COOLDOWN_SECONDS = 600
+_failed_at: dict[str, float] = {}   # instance Ollama → waktu terakhir tidak menjawab (dicatat per proses)
+
+
 class VLMError(RuntimeError):
     pass
+
+
+def _instances() -> list[str]:
+    """Urutan instance Ollama yang dicoba. Instance yang baru saja tidak menjawab dicoba paling akhir sampai masa jedanya habis,
+    agar permintaan berikutnya tidak menunggu lagi di instance yang sedang penuh."""
+    settings = get_settings()
+    now = time.monotonic()
+    urls = list(dict.fromkeys((settings.ollama_url, *settings.ollama_fallback_urls)))
+    resting = [u for u in urls if u in _failed_at and now - _failed_at[u] < COOLDOWN_SECONDS]
+    return [u for u in urls if u not in resting] + sorted(resting, key=_failed_at.__getitem__)
 
 
 def _encode(image: np.ndarray) -> str:
@@ -80,14 +95,25 @@ def _chat(model: str, messages: list[dict], max_tokens: int = 700, think: bool |
     if settings.ollama_keep_alive:
         body["keep_alive"] = settings.ollama_keep_alive
     error: Exception | None = None
-    for url in (settings.ollama_url, *settings.ollama_fallback_urls):  # instance cadangan bila GPU utama penuh/timeout
-        try:
-            response = httpx.post(f"{url}/api/chat", json=body, timeout=settings.vlm_timeout)
-            response.raise_for_status()
-            return clean_output(response.json().get("message", {}).get("content", ""))
-        except httpx.HTTPError as exc:
-            log.warning("Ollama %s gagal (%s); mencoba instance berikutnya", url, exc)
-            error = exc
+    # Bila ada instance cadangan, putaran pertama memakai batas waktu pendek supaya instance yang sedang penuh cepat dilewati.
+    # Bila semua instance gagal, putaran kedua memberi tiap instance batas waktu penuh.
+    quick = settings.vlm_quick_timeout
+    timeouts = [quick, settings.vlm_timeout] if len(_instances()) > 1 and 0 < quick < settings.vlm_timeout else [settings.vlm_timeout]
+    for timeout in timeouts:
+        for url in _instances():
+            try:
+                response = httpx.post(f"{url}/api/chat", json=body, timeout=timeout)
+                response.raise_for_status()
+            except httpx.TransportError as exc:   # tidak terhubung, atau tidak menjawab dalam batas waktu
+                _failed_at[url] = time.monotonic()
+                log.warning("Ollama %s tidak menjawab dalam %s detik (%s); mencoba instance berikutnya", url, timeout, exc)
+                error = exc
+            except httpx.HTTPError as exc:        # instance menjawab dengan galat, misalnya model tidak terpasang di sana
+                log.warning("Ollama %s gagal (%s); mencoba instance berikutnya", url, exc)
+                error = exc
+            else:
+                _failed_at.pop(url, None)
+                return clean_output(response.json().get("message", {}).get("content", ""))
     raise VLMError(f"Layanan AI umum tidak dapat dihubungi: {error}") from error
 
 
