@@ -253,3 +253,120 @@ def test_server_command_resets_two_factor(make_client):
     assert not _user("admin@perintah.test").totp_enabled
     assert akun.main(["reset-2fa", "tidakada@perintah.test"]) == 1
     assert akun.main([]) == 2
+
+
+# ---------- lupa kata sandi ----------
+
+def _smtp(monkeypatch):
+    """SMTP palsu: konfigurasi diisi, pengiriman ditangkap tanpa koneksi jaringan."""
+    import dataclasses
+
+    from app import mailer
+    from app.config import get_settings
+
+    configured = dataclasses.replace(get_settings(), smtp_host="smtp.contoh.test", smtp_from="noreply@contoh.test",
+                                     smtp_user="u", smtp_password="p")
+    monkeypatch.setattr(mailer, "get_settings", lambda: configured)
+    sent, sessions = [], []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None):
+            sessions.append((host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self, context=None):
+            sessions.append("starttls")
+
+        def login(self, user, password):
+            sessions.append(("login", user))
+
+        def send_message(self, message):
+            sent.append(message)
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(mailer, "_spawn", lambda target: target())
+    return sent, sessions
+
+
+def _ask_reset(client, email):
+    return client.post("/lupa-sandi", data={"csrf_token": token(client, "/welcome"), "email": email})
+
+
+def test_forgot_password_disabled_without_smtp(make_client):
+    anon = make_client()
+    login_page = anon.get("/welcome").text
+    assert 'href="/lupa-sandi"' not in login_page and "Hubungi admin rumah sakit" in login_page
+    assert "belum diaktifkan" in anon.get("/lupa-sandi").text
+    assert _ask_reset(anon, "siapa@saja.test").status_code == 404
+
+
+def test_forgot_password_flow_with_fake_smtp(make_client, monkeypatch):
+    from app.models import PasswordReset
+
+    rs = make_client()
+    register(rs, "RS Lupa Sandi", "admin@lupa.test")
+    sent, sessions = _smtp(monkeypatch)
+    anon = make_client()
+    assert 'href="/lupa-sandi"' in anon.get("/welcome").text
+
+    unknown = _ask_reset(anon, "tidakada@lupa.test")
+    known = _ask_reset(make_client(), "ADMIN@lupa.test")
+    assert unknown.status_code == known.status_code == 200
+    neutral = "Jika email tersebut terdaftar"
+    assert neutral in unknown.text and neutral in known.text
+    assert len(sent) == 1 and sent[0]["To"] == "admin@lupa.test"
+    assert ("smtp.contoh.test", 587) in sessions and "starttls" in sessions
+    body = sent[0].get_content()
+    link_token = re.search(r"/reset-sandi/([A-Za-z0-9_-]+)", body).group(1)
+    with SessionLocal() as db:
+        stored = db.scalar(select(PasswordReset).where(PasswordReset.user.has(email="admin@lupa.test")))
+        assert stored.token_hash != link_token and len(stored.token_hash) == 64
+
+    form = anon.get(f"/reset-sandi/{link_token}")
+    assert form.status_code == 200
+    weak = anon.post(f"/reset-sandi/{link_token}", data={"csrf_token": csrf_of(form.text), "password": "pendek", "password2": "pendek"})
+    assert weak.status_code == 400 and "minimal 8" in weak.text
+    ok = anon.post(f"/reset-sandi/{link_token}", data={"csrf_token": csrf_of(form.text), "password": "SandiBaru99",
+                                                       "password2": "SandiBaru99"}, follow_redirects=False)
+    assert ok.status_code == 303
+    # sesi lama di perangkat lain berakhir
+    assert rs.get("/dasbor", follow_redirects=False).status_code in (302, 303)
+    # tautan sekali pakai
+    assert anon.get(f"/reset-sandi/{link_token}").status_code == 400
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "reset_sandi", AuditLog.detail == "lewat email"))
+    assert _password_step(make_client(), "admin@lupa.test", "Rahasia123").status_code == 401
+    assert _password_step(make_client(), "admin@lupa.test", "SandiBaru99").status_code == 303
+
+
+def test_reset_token_expires_and_is_replaced(make_client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import PasswordReset
+
+    register(make_client(), "RS Kedaluwarsa", "admin@kedaluwarsa.test")
+    sent, _ = _smtp(monkeypatch)
+    _ask_reset(make_client(), "admin@kedaluwarsa.test")
+    _ask_reset(make_client(), "admin@kedaluwarsa.test")
+    first, second = (re.search(r"/reset-sandi/(\S+)", m.get_content()).group(1) for m in sent)
+    anon = make_client()
+    assert anon.get(f"/reset-sandi/{first}").status_code == 400   # diganti tautan yang lebih baru
+    assert anon.get(f"/reset-sandi/{second}").status_code == 200
+    with SessionLocal() as db:
+        for row in db.scalars(select(PasswordReset).where(PasswordReset.used_at.is_(None))):
+            row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+    assert anon.get(f"/reset-sandi/{second}").status_code == 400
+    assert anon.get("/reset-sandi/asal-tebak").status_code == 400
+
+
+def test_forgot_password_is_rate_limited(make_client, monkeypatch):
+    sent, _ = _smtp(monkeypatch)
+    client = make_client()
+    codes = [_ask_reset(client, "batas@lupa.test").status_code for _ in range(6)]
+    assert codes[:5] == [200] * 5 and codes[5] == 429
