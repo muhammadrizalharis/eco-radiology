@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -9,12 +10,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import facility, privacy
+from .. import facility, privacy, twofa
 from ..config import get_settings
 from ..db import get_db
 from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
 from ..models import Hospital, User
-from ..security import hash_password, login_limiter, password_problem, verify_csrf, verify_password
+from ..security import hash_password, login_limiter, password_problem, twofa_limiter, verify_csrf, verify_password
 from ..services import audit
 
 router = APIRouter()
@@ -92,20 +93,97 @@ def _do_login(request: Request, db: Session, email: str, password: str, next: st
     if user.hospital and user.hospital.status == "suspended":
         return _login_page(request, admin, next=next, email=email, status_code=403, error="Akun rumah sakit dinonaktifkan.")
     if session_active_elsewhere(user, request):
-        seen = user.session_seen_at if user.session_seen_at.tzinfo else user.session_seen_at.replace(tzinfo=timezone.utc)
-        audit(db, "login_ditolak_sesi_aktif", user, detail=f"aktif di {user.session_device}", ip=client_ip(request))
-        db.commit()
-        return _login_page(request, admin, next=next, email=email, status_code=409,
-                           error=(f"Akun ini sedang digunakan di perangkat lain ({user.session_device}, aktif terakhir "
-                                  f"{seen.astimezone(WITA):%H:%M} WITA). Keluar (logout) dulu dari perangkat tersebut. Jika perangkat itu "
-                                  f"tidak bisa diakses, sesi berakhir otomatis {get_settings().session_lock_minutes} menit setelah tidak ada "
-                                  "aktivitas, atau minta admin RS / Super Admin mengakhiri sesi."))
+        return _session_conflict(request, db, user, admin, next)
     login_limiter.reset(key)
+    if user.totp_enabled:
+        # Sandi benar; sesi baru dibuat setelah kode dua langkah diperiksa
+        request.session.pop("uid", None)
+        request.session.pop("sid", None)
+        request.session["2fa"] = {"uid": str(user.id), "next": _safe_next(next), "admin": admin,
+                                  "ts": int(datetime.now(timezone.utc).timestamp())}
+        return redirect(TWOFA_PATH)
+    return _finish_login(request, db, user, next)
+
+
+def _session_conflict(request: Request, db: Session, user: User, admin: bool, next: str):
+    seen = user.session_seen_at if user.session_seen_at.tzinfo else user.session_seen_at.replace(tzinfo=timezone.utc)
+    audit(db, "login_ditolak_sesi_aktif", user, detail=f"aktif di {user.session_device}", ip=client_ip(request))
+    db.commit()
+    return _login_page(request, admin, next=next, email=user.email, status_code=409,
+                       error=(f"Akun ini sedang digunakan di perangkat lain ({user.session_device}, aktif terakhir "
+                              f"{seen.astimezone(WITA):%H:%M} WITA). Keluar (logout) dulu dari perangkat tersebut. Jika perangkat itu "
+                              f"tidak bisa diakses, sesi berakhir otomatis {get_settings().session_lock_minutes} menit setelah tidak ada "
+                              "aktivitas, atau minta admin RS / Super Admin mengakhiri sesi."))
+
+
+def _finish_login(request: Request, db: Session, user: User, next: str, detail: str = ""):
     start_session(request, user)
     user.last_login_at = datetime.now(timezone.utc)
-    audit(db, "login", user, ip=client_ip(request))
+    audit(db, "login", user, detail=detail, ip=client_ip(request))
     db.commit()
     return redirect(_safe_next(next))
+
+
+TWOFA_PATH = "/masuk/verifikasi"
+TWOFA_TTL = 300
+
+
+def _pending_2fa(request: Request, db: Session) -> tuple[dict, User] | None:
+    pending = request.session.get("2fa")
+    if not isinstance(pending, dict):
+        return None
+    if datetime.now(timezone.utc).timestamp() - pending.get("ts", 0) > TWOFA_TTL:
+        request.session.pop("2fa", None)
+        return None
+    try:
+        user = db.get(User, uuid.UUID(pending["uid"]))
+    except (KeyError, ValueError):
+        user = None
+    if user is None or not user.totp_enabled or not user.is_active:
+        request.session.pop("2fa", None)
+        return None
+    return pending, user
+
+
+def _twofa_page(request: Request, status_code: int = 200, **context):
+    return render(request, "login_2fa.html", action=TWOFA_PATH, status_code=status_code, **context)
+
+
+@router.get(TWOFA_PATH)
+def twofa_page(request: Request, db: Session = Depends(get_db)):
+    found = _pending_2fa(request, db)
+    if found is None:
+        return redirect(LOGIN_PATH)
+    return _twofa_page(request)
+
+
+@router.post(TWOFA_PATH, dependencies=[Depends(verify_csrf)])
+def twofa_submit(request: Request, code: str = Form(""), db: Session = Depends(get_db)):
+    found = _pending_2fa(request, db)
+    if found is None:
+        flash(request, "Waktu verifikasi habis. Silakan masuk lagi.", "info")
+        return redirect(LOGIN_PATH)
+    pending, user = found
+    key = str(user.id)
+    if twofa_limiter.blocked(key):
+        return _twofa_page(request, status_code=429, error="Terlalu banyak percobaan kode. Coba lagi dalam 10 menit.")
+    method = twofa.check(db, user, code)
+    if method is None:
+        twofa_limiter.hit(key)
+        audit(db, "login_kode_salah", user, ip=client_ip(request))
+        db.commit()
+        return _twofa_page(request, status_code=401, error="Kode tidak cocok atau sudah dipakai.")
+    twofa_limiter.reset(key)
+    db.commit()  # simpan langkah waktu / kode pemulihan terpakai agar tidak bisa diulang
+    if session_active_elsewhere(user, request):
+        request.session.pop("2fa", None)
+        return _session_conflict(request, db, user, bool(pending.get("admin")), pending.get("next", ""))
+    if method == "kode pemulihan":
+        remaining = twofa.remaining_recovery_codes(db, user)
+        response = _finish_login(request, db, user, pending.get("next", ""), detail="dengan kode pemulihan")
+        flash(request, f"Anda masuk memakai kode pemulihan. Sisa kode: {remaining}. Buat kode baru di Pengaturan bila perlu.", "info")
+        return response
+    return _finish_login(request, db, user, pending.get("next", ""), detail="dua langkah")
 
 
 @router.get("/keluar")

@@ -1,0 +1,19 @@
+{% extends "auth_base.html" %}
+{% block title %}Verifikasi Dua Langkah{% endblock %}
+{% block content %}
+<div class="card" style="padding:2rem">
+  <h2>{{ icon('shield-check') }} Verifikasi dua langkah</h2>
+  <p class="muted">Masukkan 6 digit kode dari aplikasi autentikator di HP Anda. Jika HP tidak tersedia, masukkan salah satu kode pemulihan.</p>
+  {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <div class="field">
+      <label for="code">Kode</label>
+      <div class="input-icon">{{ icon('key-round') }}<input id="code" type="text" name="code" required autocomplete="one-time-code" inputmode="text" maxlength="20" autofocus></div>
+    </div>
+    <button class="btn lg block" type="submit">{{ icon('circle-check') }} Verifikasi</button>
+  </form>
+  <p class="small muted mt-1 center">Kehilangan HP dan kode pemulihan? Minta admin ECO-RADIOLOGY menonaktifkan verifikasi dua langkah akun Anda.</p>
+  <p class="tiny muted center mt-2"><a href="/keluar">Batal</a> · <a href="/kebijakan-privasi">Kebijakan Privasi</a></p>
+</div>
+{% endblock %}

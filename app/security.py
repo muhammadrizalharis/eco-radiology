@@ -105,6 +105,8 @@ class RateLimiter:
 login_limiter = RateLimiter("login", limit=8, window_seconds=600)
 birthdate_limiter = RateLimiter("tanggal_lahir", limit=5, window_seconds=900)
 scan_limiter = RateLimiter("pindai", limit=30, window_seconds=600)
+twofa_limiter = RateLimiter("dua_langkah", limit=5, window_seconds=600)     # kode autentikator salah, per akun
+reset_limiter = RateLimiter("lupa_sandi", limit=5, window_seconds=3600)     # permintaan email atur ulang, per IP dan per email
 
 
 class ForwardedHTTPS:

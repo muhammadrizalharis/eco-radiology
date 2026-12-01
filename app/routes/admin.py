@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import facility
+from .. import facility, twofa
 from ..db import get_db
 from ..deps import client_ip, flash, redirect, render, require_roles
 from ..models import AIResult, AuditLog, Hospital, Patient, Referral, Study, User
@@ -75,6 +75,20 @@ def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = 
     db.commit()
     flash(request, f"{hospital.name} {'diaktifkan' if status == 'active' else 'dinonaktifkan'}.")
     return redirect(next if re.fullmatch(r"/admin/rs/[0-9a-f-]{36}", next) else "/admin")
+
+
+@router.post("/admin/pengguna/{user_id}/reset-2fa", dependencies=[Depends(verify_csrf)])
+def reset_user_twofa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(superadmin)):
+    """Untuk pengguna RS yang kehilangan HP autentikator sekaligus kode pemulihannya."""
+    target = db.get(User, user_id)
+    if target is None or target.hospital_id is None:
+        raise HTTPException(404, "Pengguna tidak ditemukan.")
+    if target.totp_secret:
+        twofa.disable(db, target)
+        audit(db, "reset_2fa", user, hospital_id=target.hospital_id, detail=f"{target.email}", ip=client_ip(request))
+        db.commit()
+        flash(request, f"Verifikasi dua langkah {target.name} dinonaktifkan. Minta pengguna mengaktifkannya kembali.")
+    return redirect(f"/admin/rs/{target.hospital_id}")
 
 
 @router.post("/admin/mode-rs", dependencies=[Depends(verify_csrf)])

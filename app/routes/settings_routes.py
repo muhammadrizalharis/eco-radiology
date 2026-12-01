@@ -9,12 +9,12 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import facility
+from .. import codes, facility, totp, twofa
 from ..db import get_db
 from ..deps import WITA, client_ip, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere
 from ..labels import ROLES
 from ..models import Hospital, User
-from ..security import hash_password, password_problem, verify_csrf, verify_password
+from ..security import hash_password, password_problem, twofa_limiter, verify_csrf, verify_password
 from ..services import audit
 
 router = APIRouter()
@@ -27,7 +27,7 @@ def _require_admin(user: User) -> None:
 
 
 def _settings(request: Request, db: Session, user: User, tab: str, *, form: dict | None = None, errors: dict | None = None,
-              status_code: int = 200):
+              status_code: int = 200, recovery_codes: list[str] | None = None):
     users = []
     if user.can("admin") and user.hospital_id:
         users = db.scalars(select(User).where(User.hospital_id == user.hospital_id).order_by(User.role, User.name)).all()
@@ -39,6 +39,12 @@ def _settings(request: Request, db: Session, user: User, tab: str, *, form: dict
             seen = u.session_seen_at if u.session_seen_at.tzinfo else u.session_seen_at.replace(tzinfo=timezone.utc)
             sessions[u.id] = f"{u.session_device} · {seen.astimezone(WITA):%H:%M}"
     context = {}
+    if tab == "akun":
+        real = getattr(user, "real", user)
+        context = {"recovery_codes": recovery_codes, "twofa_remaining": twofa.remaining_recovery_codes(db, real) if real.totp_enabled else 0}
+        if real.totp_secret and not real.totp_enabled:
+            uri = totp.provisioning_uri(real.totp_secret, real.email)
+            context.update(twofa_qr=codes.qr_svg(uri, box_size=5), twofa_secret=real.totp_secret)
     if tab == "rs":
         hospital = user.hospital
         context = {"options": facility.form_options(), "form": form if form is not None else facility.form_values(hospital),
@@ -72,6 +78,95 @@ def update_account(request: Request, name: str = Form(...), current_password: st
         audit(db, "ganti_sandi", user, ip=client_ip(request))
     db.commit()
     flash(request, "Akun diperbarui.")
+    return redirect("/pengaturan")
+
+
+def _real(user):
+    return getattr(user, "real", user)
+
+
+def _twofa_guard(request: Request, db: Session, user: User, password: str, code: str) -> str | None:
+    """Periksa sandi + kode dua langkah (dengan batas percobaan). Mengembalikan pesan galat atau None."""
+    key = str(user.id)
+    if twofa_limiter.blocked(key):
+        return "Terlalu banyak percobaan kode. Coba lagi dalam 10 menit."
+    if not verify_password(password, user.password_hash) or twofa.check(db, user, code) is None:
+        twofa_limiter.hit(key)
+        return "Kata sandi atau kode tidak cocok."
+    twofa_limiter.reset(key)
+    return None
+
+
+@router.post("/pengaturan/2fa/mulai", dependencies=[Depends(verify_csrf)])
+def twofa_start(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    user = _real(user)
+    if user.totp_enabled:
+        flash(request, "Verifikasi dua langkah sudah aktif.", "info")
+        return redirect("/pengaturan")
+    twofa.begin(user)
+    db.commit()
+    return redirect("/pengaturan#dua-langkah")
+
+
+@router.post("/pengaturan/2fa/batal", dependencies=[Depends(verify_csrf)])
+def twofa_cancel(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    user = _real(user)
+    if not user.totp_enabled:
+        twofa.disable(db, user)
+        db.commit()
+    return redirect("/pengaturan")
+
+
+@router.post("/pengaturan/2fa/aktifkan", dependencies=[Depends(verify_csrf)])
+def twofa_enable(request: Request, code: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+    real = _real(user)
+    key = str(real.id)
+    if twofa_limiter.blocked(key):
+        flash(request, "Terlalu banyak percobaan kode. Coba lagi dalam 10 menit.", "danger")
+        return redirect("/pengaturan#dua-langkah")
+    codes = twofa.confirm(db, real, code)
+    if codes is None:
+        twofa_limiter.hit(key)
+        flash(request, "Kode tidak cocok. Pastikan jam HP tepat lalu masukkan kode terbaru.", "danger")
+        return redirect("/pengaturan#dua-langkah")
+    audit(db, "2fa_aktif", real, ip=client_ip(request))
+    db.commit()
+    twofa_limiter.reset(key)  # setelah commit: pembatas memakai koneksi sendiri (SQLite mengunci saat ada tulisan tertunda)
+    return _settings(request, db, user, "akun", recovery_codes=codes)
+
+
+@router.post("/pengaturan/2fa/kode-baru", dependencies=[Depends(verify_csrf)])
+def twofa_new_codes(request: Request, password: str = Form(""), code: str = Form(""), db: Session = Depends(get_db),
+                    user: User = Depends(require_user)):
+    real = _real(user)
+    if not real.totp_enabled:
+        return redirect("/pengaturan")
+    error = _twofa_guard(request, db, real, password, code)
+    if error:
+        db.commit()
+        flash(request, error, "danger")
+        return redirect("/pengaturan#dua-langkah")
+    codes = twofa._replace_recovery_codes(db, real)
+    audit(db, "2fa_kode_pemulihan_baru", real, ip=client_ip(request))
+    db.commit()
+    return _settings(request, db, user, "akun", recovery_codes=codes)
+
+
+@router.post("/pengaturan/2fa/nonaktifkan", dependencies=[Depends(verify_csrf)])
+def twofa_disable(request: Request, password: str = Form(""), code: str = Form(""), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    real = _real(user)
+    if not real.totp_enabled:
+        return redirect("/pengaturan")
+    error = _twofa_guard(request, db, real, password, code)
+    if error:
+        db.commit()
+        flash(request, error, "danger")
+        return redirect("/pengaturan#dua-langkah")
+    twofa.disable(db, real)
+    audit(db, "2fa_nonaktif", real, ip=client_ip(request))
+    db.commit()
+    flash(request, "Verifikasi dua langkah dinonaktifkan.")
     return redirect("/pengaturan")
 
 

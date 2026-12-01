@@ -1,5 +1,7 @@
 """Uji fitur akun & kepatuhan: kebijakan privasi, persetujuan pasien, verifikasi dua langkah, lupa kata sandi, dokumen fasilitas."""
-from conftest import CONSENT
+import re
+
+from conftest import CONSENT, csrf_of
 from sqlalchemy import select
 from test_flow import register, token
 
@@ -90,3 +92,164 @@ def test_legacy_patient_without_consent_is_blocked_until_recorded(make_client):
         assert db.scalar(select(AuditLog.id).where(AuditLog.patient_id == pid, AuditLog.action == "persetujuan_pasien"))
     assert rs.get(f"/pasien/{pid}/kartu").status_code == 200
     assert rs.get(f"/pasien/{pid}/rujuk").status_code == 200
+
+
+# ---------- verifikasi dua langkah ----------
+
+def test_totp_matches_rfc6238_vectors():
+    from app import totp
+
+    key = b"12345678901234567890"
+    for at, expected in ((59, "94287082"), (1111111109, "07081804"), (1111111111, "14050471"), (1234567890, "89005924"),
+                         (2000000000, "69279037"), (20000000000, "65353130")):
+        assert totp.hotp(key, at // 30, 8) == expected
+    secret = totp.new_secret()
+    now = 1_700_000_000
+    code = totp.totp(secret, now)
+    step = totp.verify(secret, code, at=now)
+    assert step == now // 30
+    assert totp.verify(secret, code, at=now, last_step=step) is None  # tidak bisa diulang
+    assert totp.verify(secret, code, at=now + 300) is None
+    assert totp.verify(secret, "abc") is None
+    uri = totp.provisioning_uri(secret, "a@b.test")
+    assert uri.startswith("otpauth://totp/ECO-RADIOLOGY%3Aa%40b.test?") and f"secret={secret}" in uri
+
+
+def _user(email):
+    from app.models import User
+
+    with SessionLocal() as db:
+        return db.scalar(select(User).where(User.email == email))
+
+
+def _enable_2fa(client, email):
+    from app import totp
+
+    res = client.post("/pengaturan/2fa/mulai", data={"csrf_token": token(client, "/pengaturan")}, follow_redirects=False)
+    assert res.status_code == 303
+    page = client.get("/pengaturan").text
+    secret = _user(email).totp_secret
+    assert secret and secret in page and "<svg" in page and _user(email).totp_enabled is False
+    bad = client.post("/pengaturan/2fa/aktifkan", data={"csrf_token": token(client, "/pengaturan"), "code": "000000"}, follow_redirects=True)
+    assert "Kode tidak cocok" in bad.text and _user(email).totp_enabled is False
+    res = client.post("/pengaturan/2fa/aktifkan", data={"csrf_token": token(client, "/pengaturan"), "code": totp.totp(secret)})
+    assert res.status_code == 200 and "hanya ditampilkan" in res.text
+    codes = re.findall(r"<li>([a-z2-9]{5}-[a-z2-9]{5})</li>", res.text)
+    assert len(codes) == 10
+    assert "hanya ditampilkan" not in client.get("/pengaturan").text  # kode pemulihan tampil sekali saja
+    return secret, codes
+
+
+def _password_step(client, email, password="Rahasia123", door="/welcome"):
+    res = client.post(door, data={"csrf_token": csrf_of(client.get(door).text), "email": email, "password": password},
+                      follow_redirects=False)
+    return res
+
+
+def _code_step(client, code):
+    return client.post("/masuk/verifikasi", data={"csrf_token": csrf_of(client.get("/masuk/verifikasi").text), "code": code},
+                       follow_redirects=False)
+
+
+def test_two_factor_enable_login_recovery_and_disable(make_client):
+    from app import totp
+    from app.models import RecoveryCode
+
+    rs = make_client()
+    register(rs, "RS Dua Langkah", "admin@duafa.test")
+    secret, codes = _enable_2fa(rs, "admin@duafa.test")
+    with SessionLocal() as db:
+        stored = db.scalars(select(RecoveryCode.code_hash)).all()
+        assert not set(codes) & set(stored)  # disimpan sebagai hash
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "2fa_aktif"))
+    rs.get("/keluar")
+
+    other = make_client()
+    res = _password_step(other, "admin@duafa.test")
+    assert res.status_code == 303 and res.headers["location"] == "/masuk/verifikasi"
+    assert other.get("/dasbor", follow_redirects=False).status_code in (302, 303, 401)  # belum masuk
+    assert _code_step(other, "123456").status_code == 401
+    # kode yang sudah dipakai saat aktivasi tidak bisa dipakai lagi (langkah waktu sama)
+    used_step = _user("admin@duafa.test").totp_last_step
+    res = _code_step(other, totp.hotp(totp._key(secret), used_step))
+    assert res.status_code == 401
+    # kode langkah berikutnya diterima (masih dalam toleransi jendela)
+    res = _code_step(other, totp.hotp(totp._key(secret), used_step + 1))
+    assert res.status_code == 303 and res.headers["location"] == "/dasbor"
+    assert other.get("/dasbor").status_code == 200
+    other.get("/keluar")
+
+    # kode pemulihan: sekali pakai
+    third = make_client()
+    _password_step(third, "admin@duafa.test")
+    res = _code_step(third, codes[0].upper())
+    assert res.status_code == 303
+    assert "Sisa kode: 9" in third.get("/dasbor").text
+    third.get("/keluar")
+    fourth = make_client()
+    _password_step(fourth, "admin@duafa.test")
+    assert _code_step(fourth, codes[0]).status_code == 401
+    assert _code_step(fourth, codes[1]).status_code == 303
+
+    # nonaktifkan butuh sandi + kode
+    res = fourth.post("/pengaturan/2fa/nonaktifkan", data={"csrf_token": token(fourth, "/pengaturan"), "password": "salah",
+                                                           "code": codes[2]}, follow_redirects=True)
+    assert "tidak cocok" in res.text and _user("admin@duafa.test").totp_enabled
+    res = fourth.post("/pengaturan/2fa/nonaktifkan", data={"csrf_token": token(fourth, "/pengaturan"), "password": "Rahasia123",
+                                                           "code": codes[2]}, follow_redirects=True)
+    assert "dinonaktifkan" in res.text and not _user("admin@duafa.test").totp_enabled
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "2fa_nonaktif"))
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "login", AuditLog.detail == "dengan kode pemulihan"))
+    fourth.get("/keluar")
+    fifth = make_client()
+    assert _password_step(fifth, "admin@duafa.test").headers["location"] == "/dasbor"
+
+
+def test_two_factor_attempts_are_rate_limited(make_client):
+    rs = make_client()
+    register(rs, "RS Batas Kode", "admin@bataskode.test")
+    secret, _ = _enable_2fa(rs, "admin@bataskode.test")
+    rs.get("/keluar")
+    other = make_client()
+    _password_step(other, "admin@bataskode.test")
+    for _ in range(5):
+        assert _code_step(other, "000000").status_code == 401
+    from app import totp
+
+    res = _code_step(other, totp.totp(secret, __import__("time").time() + 30))
+    assert res.status_code == 429
+
+
+def test_superadmin_can_reset_hospital_two_factor(make_client):
+    from test_flow import login
+
+    rs = make_client()
+    register(rs, "RS Reset Dua", "admin@resetdua.test")
+    _enable_2fa(rs, "admin@resetdua.test")
+    target = _user("admin@resetdua.test")
+    rs_other = make_client()
+    res = rs_other.post(f"/admin/pengguna/{target.id}/reset-2fa", data={"csrf_token": token(rs_other, "/welcome")}, follow_redirects=False)
+    assert res.status_code in (302, 303, 401, 403) and _user("admin@resetdua.test").totp_enabled
+    admin = make_client()
+    login(admin, "super@eco.test", "Super12345")
+    page = admin.get(f"/admin/rs/{target.hospital_id}").text
+    assert f"/admin/pengguna/{target.id}/reset-2fa" in page
+    res = admin.post(f"/admin/pengguna/{target.id}/reset-2fa", data={"csrf_token": token(admin, f"/admin/rs/{target.hospital_id}")},
+                     follow_redirects=False)
+    assert res.status_code == 303 and not _user("admin@resetdua.test").totp_enabled
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "reset_2fa", AuditLog.detail == "admin@resetdua.test"))
+    admin.get("/keluar")  # Super Admin hanya boleh satu sesi; bebaskan untuk uji lain
+
+
+def test_server_command_resets_two_factor(make_client):
+    from app import akun
+
+    rs = make_client()
+    register(rs, "RS Perintah", "admin@perintah.test")
+    _enable_2fa(rs, "admin@perintah.test")
+    assert akun.main(["reset-2fa", "ADMIN@perintah.test"]) == 0
+    assert not _user("admin@perintah.test").totp_enabled
+    assert akun.main(["reset-2fa", "tidakada@perintah.test"]) == 1
+    assert akun.main([]) == 2
