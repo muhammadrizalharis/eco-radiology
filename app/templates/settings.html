@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_facility_fields.html" import facility_fields %}
+{% from "_documents.html" import document_list %}
 {% block title %}Pengaturan{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -83,6 +84,20 @@
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     {{ facility_fields(form, errors, options, locked) }}
     <button class="btn mt-1" type="submit">{{ icon('circle-check') }} Simpan</button>
+  </form>
+</section>
+<section class="card mt-2" style="max-width:820px" id="dokumen">
+  <div class="section-title">{{ icon('file-text') }} Dokumen izin dan akreditasi</div>
+  <p class="hint">Hanya dapat dilihat admin fasilitas ini dan admin ECO-RADIOLOGY. Unggah versi baru bila izin atau sertifikat diperpanjang.</p>
+  {{ document_list(docs, doc_kinds, '/pengaturan/rs/dokumen', doc_required) }}
+  <form method="post" action="/pengaturan/rs/dokumen" enctype="multipart/form-data" class="mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <div class="grid grid-2">
+      <div class="field"><label for="d-kind">Jenis dokumen</label>
+        <select id="d-kind" name="kind" required>{% for key, label in doc_kinds.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="d-file">Berkas (PDF/JPG/PNG, maks. 5 MB)</label><input id="d-file" type="file" name="file" accept="{{ doc_accept }}" required></div>
+    </div>
+    <button class="btn outline" type="submit">{{ icon('cloud-upload') }} Unggah dokumen</button>
   </form>
 </section>
 {% else %}

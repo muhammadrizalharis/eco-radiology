@@ -1,0 +1,21 @@
+{# Daftar dokumen pendukung fasilitas. base_url: awalan tautan unduh, mis. /admin/rs/<id>/dokumen #}
+{% macro document_list(docs, kinds, base_url, required_kinds) %}
+<div class="table-wrap mt-1"><table class="tbl">
+  <thead><tr><th>Dokumen</th><th>Berkas</th><th>Diunggah</th></tr></thead>
+  <tbody>
+  {% for kind, label in kinds.items() %}
+    {% set rows = docs|selectattr('kind', 'equalto', kind)|list %}
+    {% if rows %}
+      {% for d in rows %}
+      <tr><td>{{ label }}{% if not loop.first %} <span class="tiny muted">(versi lama)</span>{% endif %}</td>
+        <td><a href="{{ base_url }}/{{ d.id }}" target="_blank" rel="noopener">{{ icon('file-text') }} {{ d.filename }}</a>
+          <div class="tiny muted">{{ (d.size / 1024)|round(0)|int }} KB</div></td>
+        <td class="nowrap small">{{ d.created_at|tgl }}{% if d.uploaded_by %}<div class="tiny muted">{{ d.uploaded_by.name }}</div>{% endif %}</td></tr>
+      {% endfor %}
+    {% else %}
+      <tr><td>{{ label }}</td><td colspan="2">{% if kind in required_kinds %}<span class="badge badge-warn">Belum diunggah</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

@@ -370,3 +370,94 @@ def test_forgot_password_is_rate_limited(make_client, monkeypatch):
     client = make_client()
     codes = [_ask_reset(client, "batas@lupa.test").status_code for _ in range(6)]
     assert codes[:5] == [200] * 5 and codes[5] == 429
+
+
+# ---------- dokumen izin & akreditasi ----------
+
+def _register_raw(client, name, email, files, **changes):
+    from conftest import registration_form
+
+    form = registration_form(name, email, "Rahasia123", **changes)
+    return client.post("/daftar", data={"csrf_token": token(client, "/daftar"), **form}, files=files, follow_redirects=False)
+
+
+def test_registration_requires_valid_documents(make_client):
+    from conftest import TINY_PDF, registration_files
+
+    from app.models import Hospital
+
+    client = make_client()
+    page = client.get("/daftar").text
+    assert 'enctype="multipart/form-data"' in page and 'name="license_file"' in page and 'name="accreditation_file"' in page
+    res = _register_raw(client, "RS Tanpa Dokumen", "admin@tanpadok.test", {})
+    assert res.status_code == 400 and "Unggah izin operasional" in res.text and "Unggah sertifikat akreditasi" in res.text
+    fake = {"license_file": ("izin.pdf", b"MZ\x90\x00 bukan pdf", "application/pdf"),
+            "accreditation_file": ("besar.pdf", b"%PDF-" + b"0" * (5 * 1024 * 1024), "application/pdf")}
+    res = _register_raw(client, "RS Dokumen Palsu", "admin@palsu.test", fake)
+    assert res.status_code == 400 and "Hanya berkas PDF, JPG, atau PNG" in res.text and "maksimal 5 MB" in res.text
+    # belum terakreditasi: sertifikat tidak wajib
+    only_license = {"license_file": ("izin.pdf", TINY_PDF, "application/pdf")}
+    res = _register_raw(client, "RS Belum Akreditasi", "admin@belumakr.test", only_license, accreditation_status="belum")
+    assert res.status_code == 303, res.text[:600]
+    with SessionLocal() as db:
+        assert db.scalar(select(Hospital.id).where(Hospital.name.in_(["RS Tanpa Dokumen", "RS Dokumen Palsu"]))) is None
+    assert registration_files()  # dipakai helper pendaftaran lain
+
+
+def test_documents_visible_only_to_superadmin_and_own_admin(make_client):
+    from conftest import TINY_PDF, TINY_PNG
+    from test_flow import login
+
+    from app.models import HospitalDocument, User
+    from app.storage import get_storage
+
+    rs = make_client()
+    register(rs, "RS Dokumen", "admin@dokumen.test")
+    hospital_id = _user("admin@dokumen.test").hospital_id
+    with SessionLocal() as db:
+        docs = db.scalars(select(HospitalDocument).where(HospitalDocument.hospital_id == hospital_id)).all()
+        assert {d.kind for d in docs} == {"izin", "akreditasi"}
+        izin = next(d for d in docs if d.kind == "izin")
+        assert izin.object_key.startswith(f"hospital-docs/{hospital_id}/") and len(izin.object_key.rsplit("/", 1)[1]) >= 30
+        assert izin.filename == "izin operasional.pdf" and izin.content_type == "application/pdf" and izin.size == len(TINY_PDF)
+        assert get_storage().get_bytes(izin.object_key) == TINY_PDF
+
+    # admin RS melihat & mengunggah ulang di Pengaturan
+    page = rs.get("/pengaturan?tab=rs").text
+    assert f"/pengaturan/rs/dokumen/{izin.id}" in page
+    own = rs.get(f"/pengaturan/rs/dokumen/{izin.id}")
+    assert own.status_code == 200 and own.content == TINY_PDF and own.headers["cache-control"].startswith("no-store")
+    bad = rs.post("/pengaturan/rs/dokumen", data={"csrf_token": token(rs, "/pengaturan?tab=rs"), "kind": "izin"},
+                  files={"file": ("x.png", b"GIF89a", "image/png")}, follow_redirects=True)
+    assert "Hanya berkas PDF, JPG, atau PNG" in bad.text
+    res = rs.post("/pengaturan/rs/dokumen", data={"csrf_token": token(rs, "/pengaturan?tab=rs"), "kind": "izin"},
+                  files={"file": ("izin baru.png", TINY_PNG, "image/png")}, follow_redirects=True)
+    assert "Izin operasional diunggah" in res.text and "versi lama" in res.text
+
+    # dokter RS yang sama, RS lain, dan anonim tidak bisa mengunduh
+    rs.post("/pengaturan/pengguna", data={"csrf_token": token(rs, "/pengaturan?tab=pengguna"), "name": "dr. Dok",
+                                         "email": "dokter@dokumen.test", "role": "dokter", "password": "Dokter123"})
+    doctor = make_client()
+    login(doctor, "dokter@dokumen.test", "Dokter123")
+    assert doctor.get(f"/pengaturan/rs/dokumen/{izin.id}").status_code == 403
+    other = make_client()
+    register(other, "RS Lain Dokumen", "admin@laindok.test")
+    assert other.get(f"/pengaturan/rs/dokumen/{izin.id}").status_code == 404
+    assert other.get(f"/admin/rs/{hospital_id}/dokumen/{izin.id}").status_code in (302, 303, 403)
+    anon = make_client()
+    assert anon.get(f"/admin/rs/{hospital_id}/dokumen/{izin.id}", follow_redirects=False).status_code in (302, 303, 401, 403)
+    assert anon.get(f"/pengaturan/rs/dokumen/{izin.id}", follow_redirects=False).status_code in (302, 303, 401, 403)
+
+    # Super Admin melihat di halaman verifikasi; unduhan tercatat di audit log
+    admin = make_client()
+    login(admin, "super@eco.test", "Super12345")
+    page = admin.get(f"/admin/rs/{hospital_id}").text
+    assert f"/admin/rs/{hospital_id}/dokumen/{izin.id}" in page and "Dokumen yang diunggah" in page
+    got = admin.get(f"/admin/rs/{hospital_id}/dokumen/{izin.id}")
+    assert got.status_code == 200 and got.content == TINY_PDF
+    with SessionLocal() as db:
+        other_hospital = db.scalar(select(User.hospital_id).where(User.email == "admin@laindok.test"))
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "lihat_dokumen_rs", AuditLog.hospital_id == hospital_id))
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "unggah_dokumen_rs", AuditLog.hospital_id == hospital_id))
+    assert admin.get(f"/admin/rs/{other_hospital}/dokumen/{izin.id}").status_code == 404
+    admin.get("/keluar")

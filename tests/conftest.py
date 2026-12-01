@@ -58,6 +58,16 @@ def registration_form(name: str, email: str, password: str, **overrides) -> dict
     return form
 
 
+# Berkas kecil yang sah untuk dokumen wajib pendaftaran (izin operasional + sertifikat akreditasi)
+TINY_PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TINY_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+def registration_files() -> dict:
+    return {"license_file": ("izin operasional.pdf", TINY_PDF, "application/pdf"),
+            "accreditation_file": ("sertifikat.png", TINY_PNG, "image/png")}
+
+
 # Isian persetujuan pasien/wali yang wajib saat mendaftarkan pasien baru
 CONSENT = {"consent": "1", "consent_by": "pasien", "consent_method": "lisan", "consent_obtained_by": "Petugas Uji"}
 

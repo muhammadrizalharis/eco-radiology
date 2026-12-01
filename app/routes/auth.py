@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import facility, privacy, twofa
+from .. import documents, facility, privacy, twofa
 from ..config import get_settings
 from ..db import get_db
 from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
@@ -213,7 +213,7 @@ def session_heartbeat(user=Depends(require_user)):
 def register_page(request: Request, user=Depends(current_user)):
     if user:
         return redirect("/dasbor")
-    return render(request, "register.html", options=facility.form_options(), form={}, errors={})
+    return render(request, "register.html", doc_accept=documents.ACCEPT, options=facility.form_options(), form={}, errors={})
 
 
 def _hospital_code(db: Session, name: str) -> str:
@@ -230,8 +230,11 @@ DUPLICATE_CODE = "Kode ini sudah terdaftar di ECO-RADIOLOGY. Hubungi admin fasil
 
 
 @router.post("/daftar", dependencies=[Depends(verify_csrf)])
-def register(request: Request, data: dict = Depends(form_fields), db: Session = Depends(get_db)):
+async def register(request: Request, data: dict = Depends(form_fields), db: Session = Depends(get_db)):
     clean, errors = facility.validate_facility(data)
+    required_docs = documents.required_kinds(clean.get("accreditation_status"))
+    uploads, file_errors = await documents.collect(await request.form(), required_docs)
+    errors.update(file_errors)
     email = data.get("admin_email", "").strip().lower()
     password = data.get("password", "")
     if not facility.EMAIL_RE.fullmatch(email) or len(email) > 200:
@@ -250,7 +253,7 @@ def register(request: Request, data: dict = Depends(form_fields), db: Session = 
         errors["registry_code"] = DUPLICATE_CODE
     if errors:
         form = {key: value for key, value in data.items() if key not in {"password", "password2", "csrf_token"}}
-        return render(request, "register.html", options=facility.form_options(), form=form, errors=errors, status_code=400)
+        return render(request, "register.html", doc_accept=documents.ACCEPT, options=facility.form_options(), form=form, errors=errors, status_code=400)
     settings = get_settings()
     hospital = Hospital(code=_hospital_code(db, clean["name"]), status="active" if settings.rs_auto_approve else "pending",
                         profile_updated_at=datetime.now(timezone.utc), **clean)
@@ -260,11 +263,13 @@ def register(request: Request, data: dict = Depends(form_fields), db: Session = 
     except IntegrityError:
         db.rollback()
         form = {key: value for key, value in data.items() if key not in {"password", "password2", "csrf_token"}}
-        return render(request, "register.html", options=facility.form_options(), form=form,
+        return render(request, "register.html", doc_accept=documents.ACCEPT, options=facility.form_options(), form=form,
                       errors={"registry_code": DUPLICATE_CODE}, status_code=400)
     admin = User(hospital_id=hospital.id, name=clean["pic_name"], email=email, password_hash=hash_password(password), role="admin")
     db.add(admin)
     db.flush()
+    for kind, upload in uploads.items():
+        documents.store(db, hospital, kind, upload, admin.id)
     audit(db, "daftar_rs", admin, detail=f"{hospital.name} ({hospital.code}; kode Kemenkes {hospital.registry_code or '—'})", ip=client_ip(request))
     db.commit()
     if hospital.status == "active":

@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from conftest import CONSENT, SAMPLES, csrf_of, registration_form
+from conftest import CONSENT, SAMPLES, csrf_of, registration_files, registration_form
 from sqlalchemy import select
 
 from app.db import SessionLocal
@@ -13,7 +13,8 @@ from app.worker import run_pending
 
 def register(client, name, email, password="Rahasia123"):
     page = client.get("/daftar")
-    res = client.post("/daftar", data={"csrf_token": csrf_of(page.text), **registration_form(name, email, password)}, follow_redirects=False)
+    res = client.post("/daftar", data={"csrf_token": csrf_of(page.text), **registration_form(name, email, password)},
+                      files=registration_files(), follow_redirects=False)
     assert res.status_code == 303 and res.headers["location"] == "/dasbor", res.text[:500]
 
 

@@ -7,12 +7,21 @@
   <h2>Daftarkan Rumah Sakit</h2>
   <p class="muted">Rumah sakit, klinik, puskesmas, dan laboratorium radiologi dapat memiliki akun ECO-RADIOLOGY.</p>
   <div class="steps-note">{{ icon('info') }}<div><strong>Siapkan dokumen berikut sebelum mengisi:</strong>
-    <ul><li>Kode Rumah Sakit 7 digit dari Kemenkes (RS Online)</li><li>Sertifikat akreditasi (lembaga, tingkat, nomor, masa berlaku)</li><li>NIB dan izin operasional / perizinan berusaha</li></ul>
+    <ul><li>Kode Rumah Sakit 7 digit dari Kemenkes (RS Online)</li><li>Sertifikat akreditasi (lembaga, tingkat, nomor, masa berlaku)</li><li>NIB dan izin operasional / perizinan berusaha</li><li>Pindaian/foto dokumen izin operasional dan sertifikat akreditasi (PDF/JPG/PNG, maks. 5 MB)</li></ul>
     Data diperiksa admin ECO-RADIOLOGY sebelum akun diaktifkan.</div></div>
   {% if errors %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ errors|length }} isian perlu diperbaiki. Lihat keterangan di bawah isian yang ditandai merah.</span></div>{% endif %}
-  <form method="post" action="/daftar" data-facility-form data-hospital-kind="{{ options.hospital }}">
+  <form method="post" action="/daftar" enctype="multipart/form-data" data-facility-form data-hospital-kind="{{ options.hospital }}">
     <input type="hidden" name="csrf_token" value="{{ csrf }}">
     {{ facility_fields(form, errors, options) }}
+
+    <div class="section-title mt-2">{{ icon('file-text') }} Dokumen pendukung</div>
+    <p class="hint" style="margin-top:-.6rem">PDF, JPG, atau PNG, maksimal 5 MB per berkas. Hanya dapat dilihat admin ECO-RADIOLOGY untuk verifikasi dan admin fasilitas Anda.{% if errors %} <strong>Pilih ulang berkas</strong> setelah memperbaiki isian.{% endif %}</p>
+    <div class="grid grid-2">
+      <div class="{{ cls(errors, 'license_file') }}"><label for="f-license-file">Dokumen izin operasional</label>
+        <input id="f-license-file" type="file" name="license_file" accept="{{ doc_accept }}" required>{{ err(errors, 'license_file') }}</div>
+      <div class="{{ cls(errors, 'accreditation_file') }}" data-when="accreditation_status=terakreditasi"><label for="f-acc-file">Sertifikat akreditasi</label>
+        <input id="f-acc-file" type="file" name="accreditation_file" accept="{{ doc_accept }}" required>{{ err(errors, 'accreditation_file') }}</div>
+    </div>
 
     <div class="section-title mt-2">{{ icon('key-round') }} Akun admin fasilitas</div>
     <p class="hint" style="margin-top:-.6rem">Akun ini dipegang penanggung jawab di atas dan dipakai untuk menambah akun dokter serta petugas.</p>

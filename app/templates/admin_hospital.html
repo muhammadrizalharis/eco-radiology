@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_documents.html" import document_list %}
 {% block title %}Verifikasi {{ h.name }}{% endblock %}
 {% macro row(label, value, mono=False) %}<dt>{{ label }}</dt><dd class="{{ 'mono' if mono }}">{{ value if value else '—' }}</dd>{% endmacro %}
 {% block content %}
@@ -36,6 +37,9 @@
         {{ row('Sertifikat berlaku sampai', h.accreditation_valid_until.strftime('%d-%m-%Y') if h.accreditation_valid_until else '') }}
         {% endif %}
       </dl>
+      <div class="section-title mt-2">{{ icon('file-text') }} Dokumen yang diunggah</div>
+      {{ document_list(docs, doc_kinds, '/admin/rs/' ~ h.id ~ '/dokumen', doc_required) }}
+      <p class="hint mt-1">Cocokkan nomor, nama fasilitas, dan masa berlaku pada dokumen dengan isian di atas.</p>
     </section>
     <section class="card mt-2">
       <div class="section-title">{{ icon('map-pin') }} Alamat dan kontak</div>

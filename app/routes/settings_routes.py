@@ -9,11 +9,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import codes, facility, totp, twofa
+from .. import codes, documents, facility, totp, twofa
 from ..db import get_db
 from ..deps import WITA, client_ip, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere
 from ..labels import ROLES
-from ..models import Hospital, User
+from ..models import Hospital, HospitalDocument, User
 from ..security import hash_password, password_problem, twofa_limiter, verify_csrf, verify_password
 from ..services import audit
 
@@ -47,7 +47,9 @@ def _settings(request: Request, db: Session, user: User, tab: str, *, form: dict
             context.update(twofa_qr=codes.qr_svg(uri, box_size=5), twofa_secret=real.totp_secret)
     if tab == "rs":
         hospital = user.hospital
-        context = {"options": facility.form_options(), "form": form if form is not None else facility.form_values(hospital),
+        context = {"docs": documents.for_hospital(db, hospital.id), "doc_kinds": documents.KINDS, "doc_accept": documents.ACCEPT,
+                   "doc_required": documents.required_kinds(hospital.accreditation_status),
+                   "options": facility.form_options(), "form": form if form is not None else facility.form_values(hospital),
                    "errors": errors or {}, "complete": facility.is_complete(hospital),
                    "locked": facility.locked_fields(hospital, superadmin=user.role == "superadmin")}
     return render(request, "settings.html", db=db, user=user, tab=tab, users=users, status_code=status_code,
@@ -168,6 +170,37 @@ def twofa_disable(request: Request, password: str = Form(""), code: str = Form("
     db.commit()
     flash(request, "Verifikasi dua langkah dinonaktifkan.")
     return redirect("/pengaturan")
+
+
+@router.post("/pengaturan/rs/dokumen", dependencies=[Depends(verify_csrf)])
+async def upload_hospital_document(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    _require_admin(user)
+    form = await request.form()
+    kind = form.get("kind")
+    upload = form.get("file")
+    if kind not in documents.KINDS or not documents.present(upload):
+        flash(request, "Pilih jenis dokumen dan berkasnya.", "danger")
+        return redirect("/pengaturan?tab=rs#dokumen")
+    parsed, error = await documents.read_upload(upload)
+    if error:
+        flash(request, error, "danger")
+        return redirect("/pengaturan?tab=rs#dokumen")
+    hospital = user.hospital
+    documents.store(db, hospital, kind, parsed, _real(user).id)
+    audit(db, "unggah_dokumen_rs", _real(user), hospital_id=hospital.id, detail=f"{documents.KINDS[kind]}: {parsed['filename']}",
+          ip=client_ip(request))
+    db.commit()
+    flash(request, f"{documents.KINDS[kind]} diunggah. Admin ECO-RADIOLOGY dapat melihatnya saat verifikasi.")
+    return redirect("/pengaturan?tab=rs#dokumen")
+
+
+@router.get("/pengaturan/rs/dokumen/{doc_id}")
+def hospital_document(doc_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    _require_admin(user)
+    doc = db.get(HospitalDocument, doc_id)
+    if doc is None or doc.hospital_id != user.hospital_id:
+        raise HTTPException(404, "Dokumen tidak ditemukan.")
+    return documents.download_response(doc)
 
 
 @router.post("/pengaturan/rs", dependencies=[Depends(verify_csrf)])
