@@ -38,6 +38,10 @@ class Settings:
     vlm_quick_timeout: int
     translate_models: tuple[str, ...]
     ollama_keep_alive: str
+    vlm_max_parallel_per_instance: int
+    vlm_cache_hours: int
+    worker_heartbeat_seconds: int
+    worker_lease_seconds: int
     rs_auto_approve: bool
     superadmin_email: str
     admin_login_path: str
@@ -76,7 +80,13 @@ def get_settings() -> Settings:
         # batas waktu putaran pertama bila ada instance Ollama cadangan; 0 = langsung pakai VLM_TIMEOUT
         vlm_quick_timeout=int(os.environ.get("VLM_QUICK_TIMEOUT", "60")),
         translate_models=tuple(m.strip() for m in os.environ.get("TRANSLATE_MODELS", "gemma4:latest,qwen2.5:7b-instruct").split(",") if m.strip()),
-        ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "").strip(),
+        # model tetap dimuat sebentar setelah dipakai: memuat ulang medgemma/gemma ±14 detik per permintaan (kosongkan = bawaan Ollama)
+        ollama_keep_alive=os.environ.get("OLLAMA_KEEP_ALIVE", "10m").strip(),
+        # permintaan draf serentak dari aplikasi ini per instance Ollama (instance dipakai bersama pengguna lain); 0 = tanpa batas
+        vlm_max_parallel_per_instance=int(os.environ.get("VLM_MAX_PARALLEL_PER_INSTANCE", "2")),
+        vlm_cache_hours=int(os.environ.get("VLM_CACHE_HOURS", "168")),   # 0 = cache draf mati
+        worker_heartbeat_seconds=int(os.environ.get("WORKER_HEARTBEAT_SECONDS", "20")),
+        worker_lease_seconds=int(os.environ.get("WORKER_LEASE_SECONDS", "120")),
         rs_auto_approve=_bool("RS_AUTO_APPROVE", False),   # fasilitas baru menunggu verifikasi Super Admin
         superadmin_email=os.environ.get("SUPERADMIN_EMAIL", "superadmin@eco-radiology.local"),
         admin_login_path="/" + os.environ.get("ADMIN_LOGIN_PATH", "masuk-admin").strip("/"),

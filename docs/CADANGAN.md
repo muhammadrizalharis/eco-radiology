@@ -27,6 +27,11 @@ Dump basis data disimpan 30 hari dan versi lama objek 90 hari. Keduanya dapat di
 Berkas `.env` tidak ikut dicadangkan. Simpan salinannya sendiri di tempat aman, karena pemulihan ke server baru
 memerlukan `SECRET_KEY` dan kata sandi layanan yang sama.
 
+Bila enkripsi penyimpanan aktif ([OPERASIONAL.md](OPERASIONAL.md#enkripsi-penyimpanan)), objek dicadangkan apa adanya, yaitu
+tetap terenkripsi oleh aplikasi. **Berkas kunci penyimpanan (`STORAGE_KEY_ENV_FILE`) tidak ikut dicadangkan dan wajib disimpan
+bersama kunci cadangan** (`kunci-enkripsi.txt`). Tanpa kunci penyimpanan, citra di cadangan tidak dapat dibuka walaupun cadangannya
+berhasil dipulihkan; aplikasi yang dijalankan tanpa kunci itu menolak menyala.
+
 ## Menyiapkan
 
 Prasyarat: [rclone](https://rclone.org/install/) versi 1.60 atau lebih baru, dan layanan `db` serta `minio` sedang berjalan.
@@ -107,7 +112,8 @@ menyalakan layanan kembali. Data yang masuk setelah cadangan itu hilang, jadi sk
 
 Pemulihan ke server baru:
 
-1. Pasang Docker dan rclone, lalu salin repositori ini dan berkas `.env` lama.
+1. Pasang Docker dan rclone, lalu salin repositori ini, berkas `.env` lama, dan berkas kunci penyimpanan (letaknya sesuai
+   `STORAGE_KEY_ENV_FILE`, izin `600`).
 2. Buat kembali remote Google Drive dan remote `crypt` dengan dua kata sandi dari `kunci-enkripsi.txt`
    (`filename_encryption = standard`, `directory_name_encryption = true`).
 3. `docker compose up -d db minio`, lalu `scripts/pulihkan.sh --terapkan`.
@@ -130,6 +136,9 @@ Pemulihan ke server baru:
 
 - Cadangan dijalankan saat layanan hidup. Dump basis data konsisten, tetapi unggahan yang berlangsung tepat saat itu bisa
   baru ikut pada cadangan berikutnya.
-- Kegagalan cadangan otomatis tidak mengirim pemberitahuan. Tandanya adalah peringatan di halaman Super Admin dan catatan
-  `journalctl`.
+- Kegagalan cadangan otomatis tidak mengirim pemberitahuan sendiri. `scripts/pantau.py` (lihat
+  [OPERASIONAL.md](OPERASIONAL.md#pemantauan)) memberi tahu lewat email atau Telegram bila cadangan terakhir lebih tua dari
+  `PANTAU_CADANGAN_MAKS_JAM` (bawaan 48 jam); tanpa pemantauan, tandanya hanya peringatan di halaman Super Admin dan `journalctl`.
+- Setelah objek lama dienkripsi dengan `scripts/enkripsi_objek.py`, cadangan berikutnya mengunggah ulang semua objek, dan versi
+  polos sebelumnya tersimpan di `objek-lama/` sampai `CADANGAN_SIMPAN_OBJEK_LAMA_HARI` lewat (tetap terenkripsi oleh rclone).
 - Enkripsi melindungi isi cadangan dari pihak yang memegang akun penyimpanan, bukan dari orang yang menguasai server ini.

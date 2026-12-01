@@ -14,6 +14,7 @@ from ..deps import client_ip, flash, redirect, render, require_roles
 from ..models import AIResult, AuditLog, Hospital, Patient, Referral, Study, User
 from ..security import verify_csrf
 from ..services import audit
+from ..status_layanan import service_status
 
 router = APIRouter()
 superadmin = require_roles("superadmin")
@@ -42,7 +43,7 @@ def admin_home(request: Request, status: str = "", db: Session = Depends(get_db)
         made_at = backup.created_at if backup.created_at.tzinfo else backup.created_at.replace(tzinfo=timezone.utc)
         backup_stale = datetime.now(timezone.utc) - made_at > BACKUP_STALE_AFTER
     return render(request, "admin.html", db=db, user=user, hospitals=hospitals, stats=stats, status=status, user_counts=user_counts,
-                  backup=backup, backup_stale=backup_stale)
+                  backup=backup, backup_stale=backup_stale, layanan=service_status(db))
 
 
 @router.get("/admin/rs/{hospital_id}")

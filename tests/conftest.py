@@ -1,3 +1,4 @@
+import base64
 import itertools
 import os
 import re
@@ -17,7 +18,15 @@ os.environ.update({
     "RS_AUTO_APPROVE": "true",
     "SEED_DEMO": "false",
     "VLM_ENABLED": "true",
+    # seluruh alur web diuji dengan enkripsi penyimpanan aktif (kunci acak sekali pakai)
+    "STORAGE_ENCRYPTION_KEY": base64.b64encode(os.urandom(32)).decode(),
 })
+os.environ.pop("STORAGE_ENCRYPTION_KEY_FILE", None)
+
+import torch  # noqa: E402
+
+# torch tanpa batas membuka puluhan utas di server bersama; batasi lewat TORCH_NUM_THREADS (bawaan 4)
+torch.set_num_threads(max(1, int(os.environ.get("TORCH_NUM_THREADS", "4"))))
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -106,6 +115,15 @@ def use_specialists(monkeypatch, specialist_dir):
     yield
     specialist.registry.cache_clear()
     specialist.get.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_ollama_probe(monkeypatch):
+    """Pengujian tidak menghubungi Ollama sungguhan: status model termuat (/api/ps) dianggap tidak diketahui."""
+    from app.ai import vlm
+
+    monkeypatch.setattr(vlm, "_loaded_models", lambda url: None)
+    monkeypatch.setattr(vlm, "_latency", {})
 
 
 @pytest.fixture(autouse=True)

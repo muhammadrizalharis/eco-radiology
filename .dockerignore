@@ -8,5 +8,6 @@ storage
 .git
 tests
 scripts
+!scripts/enkripsi_objek.py
 android
 docs

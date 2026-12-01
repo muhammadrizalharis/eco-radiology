@@ -20,6 +20,14 @@
 {% else %}
 <p class="small muted mt-2" style="display:flex;gap:.4rem;align-items:center">{{ icon('shield-check') }} Cadangan terakhir {{ backup.created_at|tgl(true) }} WITA · {{ backup.detail.split(': ', 1)[-1] }}</p>
 {% endif %}
+<details class="card mt-2" id="status-layanan"{% if layanan.alive == 0 or layanan.alert_open %} open{% endif %}>
+  <summary><strong>Status layanan</strong> · {{ layanan.alive }} worker aktif · {{ layanan.pending }} job menunggu{% if layanan.oldest_minutes is not none %} (tertua {{ layanan.oldest_minutes }} menit){% endif %}, {{ layanan.running }} diproses{% if layanan.alert_open %} · <strong style="color:var(--danger,#c0392b)">ada masalah</strong>{% endif %}</summary>
+  <ul class="small mt-1">
+    {% for w in layanan.workers %}<li class="mono">{{ w.id }} — {{ 'aktif' if w.alive else 'tidak memberi detak' }}, {{ w.status }}, {{ w.jobs_done }} job, detak {{ w.seen_seconds }} detik lalu</li>{% else %}<li>Belum ada detak worker yang tercatat.</li>{% endfor %}
+    <li>Cadangan terakhir: {% if backup %}{{ backup.created_at|tgl(true) }} WITA{% else %}belum tercatat{% endif %}</li>
+    <li>Pemantauan: {% if layanan.alert %}{{ layanan.alert.created_at|tgl(true) }} WITA — {{ layanan.alert.detail }}{% else %}belum ada perubahan status yang tercatat (lihat <span class="mono">scripts/pasang_pantau.sh</span>){% endif %}</li>
+  </ul>
+</details>
 <section class="card mt-3">
   <div class="chips">
     <a class="chip {{ 'active' if not status }}" href="/admin">Semua</a>
