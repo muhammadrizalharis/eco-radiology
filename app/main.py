@@ -24,7 +24,9 @@ log = logging.getLogger("eco")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     from .seed import seed
+    from .storage import verify_storage_encryption
 
+    verify_storage_encryption()
     with bootstrap_lock():
         init_db()
         with SessionLocal() as db:
@@ -115,7 +117,9 @@ def create_app() -> FastAPI:
         except Exception:
             pass
         try:
-            status["storage"] = get_storage().healthy()
+            storage = get_storage()
+            status["storage"] = storage.healthy()
+            status["penyimpanan_terenkripsi"] = bool(getattr(storage, "encrypted", False))
         except Exception:
             pass
         status["ai_umum"] = vlm.available()

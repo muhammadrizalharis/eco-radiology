@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import re
+import secrets
 import signal
+import socket
 import tempfile
+import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -17,12 +21,16 @@ from .config import get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .imaging import convert_files, to_png, to_thumbnail
 from .labels import SPECIALIST_TASKS
-from .models import AIResult, Job, Study
-from .services import claim_job, enqueue, requeue_stale_jobs
+from .models import AIResult, Job, Study, VLMCache, WorkerHeartbeat
+from .services import MAX_JOB_ATTEMPTS, claim_job, enqueue, finish_job, renew_job_leases, requeue_expired_leases
 from .storage import get_storage
 
 log = logging.getLogger("eco.worker")
 _running = True
+MAINTENANCE_SECONDS = 60
+# Identitas unik per proses: semua worker memakai jaringan host dan PID 1 di kontainernya, jadi hostname/PID saja bisa sama
+WORKER_ID = f"{socket.gethostname()[:50]}-{os.getpid()}-{secrets.token_hex(4)}"
+_state: dict = {"job": None, "done": 0}
 
 
 def slice_key(study_id, index: int) -> str:
@@ -134,14 +142,46 @@ def _representative(study: Study, prefer: int | None) -> list[int]:
     return picks[:3]
 
 
-def run_vlm(db, study: Study, result: AIResult, prefer: int | None) -> None:
+def _cached_draft(db, images: list[np.ndarray], study: Study, use_cache: bool) -> dict:
+    """Draf MedGemma dengan cache untuk permintaan identik (citra, metadata, model, dan versi prompt sama).
+
+    Cache dilewati saat dokter meminta analisis ulang, agar permintaan itu benar-benar menghasilkan draf baru.
+    """
     from .ai import vlm
 
+    hours = get_settings().vlm_cache_hours
+    args = (images, study.modality, study.region, study.contrast, study.clinical_info)
+    if hours <= 0:
+        return vlm.analyze(*args)
+    key = vlm.cache_key(*args)
+    if use_cache:
+        hit = db.get(VLMCache, key)
+        created = hit.created_at if hit else None
+        if created is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if hit and created and created > _now() - timedelta(hours=hours):
+            log.info("Draf MedGemma diambil dari cache (%s)", key[:12])
+            return dict(hit.result)
+    output = vlm.analyze(*args)
+    try:
+        hit = db.get(VLMCache, key)
+        if hit:
+            hit.result, hit.created_at = output, _now()
+        else:
+            db.add(VLMCache(key=key, result=output, created_at=_now()))
+        db.commit()
+    except Exception:
+        log.warning("Draf MedGemma tidak dapat disimpan ke cache", exc_info=True)
+        db.rollback()
+    return output
+
+
+def run_vlm(db, study: Study, result: AIResult, prefer: int | None, use_cache: bool = True) -> None:
     result.status = "proses"
     db.commit()
     picks = _representative(study, prefer)
     images = [_load_slice(study.id, i) for i in picks]
-    output = vlm.analyze(images, study.modality, study.region, study.contrast, study.clinical_info)
+    output = _cached_draft(db, images, study, use_cache)
     result.summary = output["summary"]
     result.summary_en = output["summary_en"]
     result.label = output["label"]
@@ -152,7 +192,7 @@ def run_vlm(db, study: Study, result: AIResult, prefer: int | None) -> None:
     db.commit()
 
 
-def run_ai(db, study: Study) -> None:
+def run_ai(db, study: Study, use_cache: bool = True) -> None:
     settings = get_settings()
     storage = get_storage()
     for old in list(study.ai_results):
@@ -196,7 +236,7 @@ def run_ai(db, study: Study) -> None:
     vlm_result = results["medgemma"]
     if vlm_result.status != "dilewati":
         try:
-            run_vlm(db, study, vlm_result, prefer)
+            run_vlm(db, study, vlm_result, prefer, use_cache)
         except Exception as exc:
             log.exception("AI umum gagal")
             db.rollback()
@@ -215,38 +255,97 @@ def handle(db, job: Job) -> None:
     if job.kind == "process":
         process_study(db, study)
     elif job.kind == "ai":
-        run_ai(db, study)
+        # percobaan pertama job AI pada pemeriksaan yang sudah punya hasil = analisis ulang yang diminta dokter
+        rerun = job.attempts <= 1 and bool(study.ai_results)
+        run_ai(db, study, use_cache=not rerun)
 
 
-def run_pending(limit: int | None = None) -> int:
-    """Jalankan job yang antre (dipakai worker & pengujian)."""
+def run_pending(limit: int | None = None, worker_id: str | None = None) -> int:
+    """Jalankan job yang antre (dipakai worker & pengujian). Aman dijalankan oleh banyak proses sekaligus."""
+    worker_id = worker_id or WORKER_ID
     done = 0
     while limit is None or done < limit:
         with SessionLocal() as db:
-            job = claim_job(db)
+            job = claim_job(db, worker_id)
             if job is None:
                 return done
-            job_id = job.id
+            job_id, study_id = job.id, job.study_id
+            _state["job"] = job_id
             try:
                 handle(db, job)
-                job = db.get(Job, job_id)
-                job.status, job.finished_at = "done", _now()
-                db.commit()
+                if not finish_job(db, job_id, worker_id, "done"):
+                    log.warning("Job %s selesai, tetapi sewanya sudah diambil alih worker lain", job_id)
             except Exception as exc:
                 log.exception("Job %s gagal", job_id)
                 db.rollback()
-                job = db.get(Job, job_id)
-                job.error = str(exc)[:2000]
-                job.status = "pending" if job.attempts < 3 else "failed"
-                job.finished_at = _now()
-                if job.status == "failed":
-                    study = db.get(Study, job.study_id)
+                job = db.get(Job, job_id, populate_existing=True)
+                final = job is not None and job.attempts >= MAX_JOB_ATTEMPTS
+                if finish_job(db, job_id, worker_id, "failed" if final else "pending", str(exc)) and final:
+                    study = db.get(Study, study_id)
                     if study:
                         study.status = "gagal"
                         study.processing_error = f"Pemrosesan gagal: {str(exc)[:500]}"
-                db.commit()
+                        db.commit()
+            finally:
+                _state["job"] = None
+        _state["done"] += 1
         done += 1
     return done
+
+
+def beat(worker_id: str, status: str = "siap") -> None:
+    """Catat detak worker dan perpanjang sewa job yang sedang dikerjakannya."""
+    with SessionLocal() as db:
+        row = db.get(WorkerHeartbeat, worker_id)
+        if row is None:
+            row = WorkerHeartbeat(worker_id=worker_id, hostname=socket.gethostname()[:120], started_at=_now())
+            db.add(row)
+        row.seen_at, row.status = _now(), status
+        row.current_job_id, row.jobs_done = _state["job"], _state["done"]
+        db.commit()
+        renew_job_leases(db, worker_id)
+
+
+def maintenance(lease_seconds: int | None = None) -> None:
+    """Pulihkan job dari worker yang mati, buang detak lama dan cache draf kedaluwarsa. Boleh dijalankan semua worker."""
+    settings = get_settings()
+    with SessionLocal() as db:
+        requeued = requeue_expired_leases(db, lease_seconds or settings.worker_lease_seconds)
+        if requeued:
+            log.warning("%s job dari worker yang berhenti dikembalikan ke antrean", requeued)
+        db.query(WorkerHeartbeat).filter(WorkerHeartbeat.seen_at < _now() - timedelta(days=1)).delete(synchronize_session=False)
+        if settings.vlm_cache_hours > 0:
+            db.query(VLMCache).filter(VLMCache.created_at < _now() - timedelta(hours=settings.vlm_cache_hours)).delete(
+                synchronize_session=False)
+        db.commit()
+
+
+def _heartbeat_loop(stop: threading.Event, worker_id: str, every: int) -> None:
+    while not stop.wait(every):
+        try:
+            beat(worker_id, "bekerja" if _state["job"] else "siap")
+        except Exception as exc:
+            log.warning("Detak worker gagal dicatat (%s)", exc)
+
+
+def configure_threads() -> int | None:
+    """Batasi utas torch per worker: TORCH_NUM_THREADS, atau (CPU yang boleh dipakai ÷ WORKER_REPLICAS)."""
+    value = os.environ.get("TORCH_NUM_THREADS", "auto").strip().lower()
+    if value in {"", "auto"}:
+        cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+        threads = max(1, cpus // max(1, int(os.environ.get("WORKER_REPLICAS", "1") or 1)))
+    else:
+        threads = max(1, int(value))
+    try:
+        import torch
+    except ImportError:
+        return None
+    torch.set_num_threads(threads)
+    try:
+        torch.set_num_interop_threads(min(2, threads))
+    except RuntimeError:
+        pass   # sudah ditetapkan sebelumnya di proses ini
+    return threads
 
 
 def _stop(*_args):
@@ -258,6 +357,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    settings = get_settings()
+    threads = configure_threads()
+    from .storage import verify_storage_encryption
+
+    verify_storage_encryption()   # kunci enkripsi tidak cocok dengan isi penyimpanan → berhenti di sini, bukan saat memproses
     for _attempt in range(30):
         try:
             with bootstrap_lock():
@@ -266,16 +370,30 @@ def main() -> None:
         except Exception as exc:
             log.warning("Menunggu database (%s)", exc)
             time.sleep(2)
-    with SessionLocal() as db:
-        requeue_stale_jobs(db, minutes=15)
-    log.info("Worker ECO-RADIOLOGY siap")
+    beat(WORKER_ID)
+    stop = threading.Event()
+    threading.Thread(target=_heartbeat_loop, args=(stop, WORKER_ID, max(1, settings.worker_heartbeat_seconds)),
+                     name="detak-worker", daemon=True).start()
+    log.info("Worker ECO-RADIOLOGY siap (id %s, utas torch %s)", WORKER_ID, threads)
+    next_maintenance = 0.0
     while _running:
         try:
+            if time.monotonic() >= next_maintenance:
+                maintenance()
+                next_maintenance = time.monotonic() + MAINTENANCE_SECONDS
             if run_pending(limit=1) == 0:
                 time.sleep(2)
         except Exception:
             log.exception("Kesalahan loop worker")
             time.sleep(5)
+    stop.set()
+    try:
+        with SessionLocal() as db:
+            db.query(WorkerHeartbeat).filter(WorkerHeartbeat.worker_id == WORKER_ID).delete(synchronize_session=False)
+            db.commit()
+    except Exception:
+        pass
+    log.info("Worker %s berhenti", WORKER_ID)
 
 
 if __name__ == "__main__":

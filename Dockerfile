@@ -17,6 +17,7 @@ COPY app ./app
 COPY models ./models
 COPY samples ./samples
 COPY unduhan ./unduhan
+COPY scripts/enkripsi_objek.py ./scripts/
 
 RUN useradd --system --uid 10001 --home /app eco && chown -R eco /app
 USER eco

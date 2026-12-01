@@ -1,0 +1,11 @@
+[Unit]
+Description=Pemantauan ECO-RADIOLOGY tiap 5 menit
+
+[Timer]
+OnBootSec=3min
+OnCalendar=*:0/5
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# Templat: dipasang oleh scripts/pasang_pantau.sh (mengganti @ROOT@ dan @PATH@) ke ~/.config/systemd/user/
+[Unit]
+Description=Pemantauan ECO-RADIOLOGY (kesehatan situs, worker, antrean, disk, cadangan, Ollama)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+Environment="PATH=@PATH@"
+ExecStart=/usr/bin/env python3 @ROOT@/scripts/pantau.py
+TimeoutStartSec=4min
+Nice=10

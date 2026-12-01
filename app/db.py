@@ -47,6 +47,7 @@ def _add_missing_columns() -> None:
         return f"VARCHAR({length}) DEFAULT ''"
 
     wanted = {
+        "jobs": {"worker_id": varchar(80), "heartbeat_at": timestamp},
         "users": {"session_token": "VARCHAR(64)", "session_seen_at": timestamp, "session_device": varchar(200),
                   "totp_secret": "VARCHAR(64)", "totp_enabled_at": timestamp, "totp_last_step": "BIGINT"},
         "hospitals": {

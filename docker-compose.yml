@@ -2,15 +2,27 @@ name: eco-radiology
 
 # app & worker memakai host network agar bisa menjangkau Ollama yang hanya mendengarkan di localhost.
 # PostgreSQL & MinIO hanya dipublikasikan ke localhost.
+#
+# Batas CPU: semua layanan dipasangi cpuset ECO_CPUSET (bawaan 0-39, yaitu 40 core) agar server bersama tidak habis dipakai.
+# Hitungan bawaan: worker 3 replika × 8 utas torch = 24 + app 2 proses × 4 utas = 8 + PostgreSQL/MinIO ⇒ ≤ 40 core.
+# Mesin kecil: atur ECO_CPUSET (mis. 0-3), WORKER_REPLICAS, dan WORKER_TORCH_THREADS di .env sesuai jumlah core.
+#
+# Kunci enkripsi penyimpanan dibaca dari berkas STORAGE_KEY_ENV_FILE di host (hasil `python -m app.kunci buat`, izin 0600) yang
+# dibaca Docker Compose saat kontainer dibuat; tanpa variabel itu enkripsi tidak aktif. Lihat docs/OPERASIONAL.md.
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql+psycopg://eco:${POSTGRES_PASSWORD}@127.0.0.1:55446/eco
+  STORAGE_BACKEND: s3
+  S3_ENDPOINT: http://127.0.0.1:59096
+  S3_BUCKET: eco-radiology
+  OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11436}
+
 x-app-env: &app-env
-  env_file: .env
+  env_file:
+    - path: .env
+    - path: ${STORAGE_KEY_ENV_FILE:-/dev/null}
+      required: true
   network_mode: host
-  environment:
-    DATABASE_URL: postgresql+psycopg://eco:${POSTGRES_PASSWORD}@127.0.0.1:55446/eco
-    STORAGE_BACKEND: s3
-    S3_ENDPOINT: http://127.0.0.1:59096
-    S3_BUCKET: eco-radiology
-    OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11436}
+  cpuset: "${ECO_CPUSET:-0-39}"
   restart: unless-stopped
   depends_on:
     db:
@@ -22,6 +34,7 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    cpuset: "${ECO_CPUSET:-0-39}"
     environment:
       POSTGRES_DB: eco
       POSTGRES_USER: eco
@@ -39,6 +52,7 @@ services:
   minio:
     image: minio/minio:RELEASE.2025-01-20T14-49-07Z
     restart: unless-stopped
+    cpuset: "${ECO_CPUSET:-0-39}"
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY}
@@ -58,13 +72,28 @@ services:
     <<: *app-env
     build: .
     image: eco-radiology:local
+    environment:
+      <<: *app-environment
+      OMP_NUM_THREADS: ${APP_TORCH_THREADS:-4}
+      MKL_NUM_THREADS: ${APP_TORCH_THREADS:-4}
     command: ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $${APP_PORT:-8096} --workers 2 --proxy-headers"]
 
+  # Beberapa proses worker aman berjalan bersamaan (klaim job atomik + sewa/detak). Ubah jumlahnya dengan WORKER_REPLICAS di .env
+  # atau sementara: docker compose up -d --scale worker=N
   worker:
     <<: *app-env
     build: .
     image: eco-radiology:local
+    environment:
+      <<: *app-environment
+      WORKER_REPLICAS: ${WORKER_REPLICAS:-3}
+      TORCH_NUM_THREADS: ${WORKER_TORCH_THREADS:-8}
+      OMP_NUM_THREADS: ${WORKER_TORCH_THREADS:-8}
+      MKL_NUM_THREADS: ${WORKER_TORCH_THREADS:-8}
     command: ["python", "-m", "app.worker"]
+    deploy:
+      replicas: ${WORKER_REPLICAS:-3}
+    stop_grace_period: 60s
     healthcheck:
       disable: true
 

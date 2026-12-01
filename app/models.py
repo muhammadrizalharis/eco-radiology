@@ -253,6 +253,31 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Sewa (lease) job: worker pemegang memperbarui heartbeat_at; job yang heartbeat-nya kedaluwarsa dikembalikan ke antrean
+    worker_id: Mapped[str] = mapped_column(String(80), default="")
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkerHeartbeat(Base):
+    """Detak hidup tiap proses worker (untuk pemulihan job dan pemantauan)."""
+    __tablename__ = "worker_heartbeats"
+
+    worker_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    hostname: Mapped[str] = mapped_column(String(120), default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="siap")
+    current_job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    jobs_done: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class VLMCache(Base):
+    """Cache draf MedGemma untuk permintaan identik (citra, metadata, model, dan versi prompt sama)."""
+    __tablename__ = "vlm_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
 
 
 class Diagnosis(Base):

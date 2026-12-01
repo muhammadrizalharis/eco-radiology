@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -94,25 +94,82 @@ def enqueue(db: Session, kind: str, study_id: uuid.UUID) -> Job:
     return job
 
 
-def claim_job(db: Session) -> Job | None:
-    stmt = select(Job).where(Job.status == "pending").order_by(Job.created_at).limit(1).with_for_update(skip_locked=True)
-    job = db.scalar(stmt)
-    if job is None:
-        return None
-    job.status = "running"
-    job.attempts += 1
-    job.started_at = datetime.now(timezone.utc)
-    db.commit()
-    return job
+MAX_JOB_ATTEMPTS = 3
 
 
-def requeue_stale_jobs(db: Session, minutes: int = 30) -> int:
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes)
-    jobs = db.scalars(select(Job).where(Job.status == "running", Job.started_at < cutoff)).all()
-    for job in jobs:
-        job.status = "pending"
+def claim_job(db: Session, worker_id: str = "") -> Job | None:
+    """Ambil satu job antre secara atomik; aman untuk banyak proses worker sekaligus.
+
+    PostgreSQL: baris dikunci dengan FOR UPDATE SKIP LOCKED sehingga worker lain langsung melompat ke job berikutnya. Di semua
+    basis data (termasuk SQLite pada pengujian) status diubah dengan UPDATE bersyarat `status = 'pending'`: hanya satu worker
+    yang berhasil mengubahnya, worker lain mencoba job berikutnya.
+    """
+    for _ in range(10):
+        stmt = select(Job.id).where(Job.status == "pending").order_by(Job.created_at).limit(1)
+        if db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update(skip_locked=True)
+        job_id = db.scalar(stmt)
+        if job_id is None:
+            db.rollback()
+            return None
+        now = datetime.now(timezone.utc)
+        claimed = db.execute(
+            update(Job).where(Job.id == job_id, Job.status == "pending")
+            .values(status="running", attempts=Job.attempts + 1, started_at=now, heartbeat_at=now, finished_at=None,
+                    worker_id=worker_id[:80])
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        db.commit()
+        if claimed == 1:
+            return db.get(Job, job_id, populate_existing=True)
+    return None
+
+
+def renew_job_leases(db: Session, worker_id: str) -> int:
+    """Perpanjang sewa semua job yang sedang dikerjakan worker ini (dipanggil berkala oleh utas detak)."""
+    count = db.execute(update(Job).where(Job.status == "running", Job.worker_id == worker_id)
+                       .values(heartbeat_at=datetime.now(timezone.utc))
+                       .execution_options(synchronize_session=False)).rowcount
     db.commit()
-    return len(jobs)
+    return count
+
+
+def finish_job(db: Session, job_id: uuid.UUID, worker_id: str, status: str, error: str | None = None) -> bool:
+    """Tutup job hanya bila masih dipegang worker ini (sewa tidak diambil alih worker lain)."""
+    values: dict = {"status": status, "finished_at": datetime.now(timezone.utc)}
+    if error is not None:
+        values["error"] = error[:2000]
+    if status != "running":
+        values["worker_id"] = ""
+    done = db.execute(update(Job).where(Job.id == job_id, Job.status == "running", Job.worker_id == worker_id)
+                      .values(**values).execution_options(synchronize_session=False)).rowcount
+    db.commit()
+    return done == 1
+
+
+def requeue_expired_leases(db: Session, lease_seconds: int) -> int:
+    """Kembalikan job `running` yang detaknya berhenti (worker mati/macet) ke antrean, atau gagalkan setelah 3 percobaan."""
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=lease_seconds)
+    expired = or_(Job.heartbeat_at < cutoff, and_(Job.heartbeat_at.is_(None), Job.started_at < cutoff))
+    stmt = select(Job).where(Job.status == "running", expired)
+    if db.get_bind().dialect.name == "postgresql":
+        stmt = stmt.with_for_update(skip_locked=True)
+    count = 0
+    for job in db.scalars(stmt).all():
+        final = job.attempts >= MAX_JOB_ATTEMPTS
+        message = f"Worker {job.worker_id or '?'} berhenti memberi detak saat mengerjakan job ini."
+        changed = db.execute(update(Job).where(Job.id == job.id, Job.status == "running", expired)
+                             .values(status="failed" if final else "pending", worker_id="", error=message,
+                                     finished_at=datetime.now(timezone.utc) if final else None)
+                             .execution_options(synchronize_session=False)).rowcount
+        if changed and final:
+            study = db.get(Study, job.study_id)
+            if study:
+                study.status = "gagal"
+                study.processing_error = "Pemrosesan gagal: worker berhenti berulang kali saat memproses pemeriksaan ini."
+        count += changed
+    db.commit()
+    return count
 
 
 def age_years(birth: date, today: date | None = None) -> int:
