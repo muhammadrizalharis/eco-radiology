@@ -1,4 +1,4 @@
-"""Lupa kata sandi lewat email. Hanya aktif bila SMTP sudah dikonfigurasi (lihat SMTP_* di README)."""
+"""Lupa kata sandi lewat email. Hanya aktif bila SMTP sudah dikonfigurasi (lihat SMTP_* di docs/PEMASANGAN.md)."""
 from __future__ import annotations
 
 import hashlib
