@@ -1,7 +1,7 @@
 """Pendaftaran fasilitas dengan identitas resmi lengkap, profil fasilitas, dan halaman verifikasi Super Admin."""
 from datetime import date, timedelta
 
-from conftest import csrf_of, registration_form
+from conftest import csrf_of, registration_files, registration_form
 from sqlalchemy import select
 
 from app import facility
@@ -104,11 +104,12 @@ def test_non_hospital_facility_has_lighter_identity_rules():
     assert "accreditation_body_other" in errors_of(**{**clinic, "accreditation_body_other": ""})
 
 
-def _post_registration(client, **changes):
+def _post_registration(client, files=None, **changes):
+    files = registration_files() if files is None else files
     page = client.get("/daftar")
     form = registration_form(changes.pop("name", "RS Uji Daftar"), changes.pop("admin_email", "admin@daftar.test"), "Daftar12345")
     form.update(changes)
-    return client.post("/daftar", data={"csrf_token": csrf_of(page.text), **form}, follow_redirects=False)
+    return client.post("/daftar", data={"csrf_token": csrf_of(page.text), **form}, files=files, follow_redirects=False)
 
 
 def test_registration_rejects_incomplete_data_and_explains_each_field(make_client):

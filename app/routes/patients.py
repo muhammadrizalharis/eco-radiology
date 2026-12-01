@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import codes
+from .. import codes, privacy
 from ..card import card_png, wa_number
 from ..config import get_settings
 from ..db import get_db
@@ -29,6 +29,12 @@ def get_patient(db: Session, user: User, patient_id: uuid.UUID) -> Patient:
     if patient is None or not has_patient_access(db, user, patient.id):
         raise HTTPException(404, "Pasien tidak ditemukan atau belum ada akses. Pindai barcode pasien untuk membuka akses.")
     return patient
+
+
+def require_consent(patient: Patient) -> None:
+    """Kartu, QR, dan rujukan hanya boleh dibagikan setelah persetujuan pasien/wali dicatat."""
+    if patient.consent is None:
+        raise HTTPException(403, privacy.CONSENT_MISSING)
 
 
 def patient_url(patient: Patient) -> str:
@@ -93,13 +99,15 @@ def patient_list(request: Request, q: str = "", rs: str = "", modalitas: str = "
             .order_by(Referral.created_at.desc())).all()
         detail = {"access": access, "studies": studies, "latest": latest, "referrals": referrals,
                   "accesses": sorted(selected.accesses, key=lambda a: a.created_at),
-                  "qr": codes.qr_svg(patient_url(selected), box_size=6), "age": age_years(selected.birth_date)}
+                  "qr": codes.qr_svg(patient_url(selected), box_size=6) if selected.consent else "",
+                  "age": age_years(selected.birth_date)}
         audit(db, "lihat_pasien", user, patient_id=selected.id, ip=client_ip(request))
         db.commit()
     hospitals = db.scalars(select(Hospital).where(Hospital.status == "active").order_by(Hospital.name)).all()
     filters = {"q": term, "rs": rs, "modalitas": modalitas, "dari": dari, "sampai": sampai, "urut": urut}
     return render(request, "patients.html", db=db, user=user, rows=rows, total=total, page=page, pages=pages,
-                  selected=selected, detail=detail, tab=tab, hospitals=hospitals, filters=filters, age_years=age_years)
+                  selected=selected, detail=detail, tab=tab, hospitals=hospitals, filters=filters, age_years=age_years,
+                  consent_methods=privacy.CONSENT_METHODS, consent_givers=privacy.CONSENT_GIVERS)
 
 
 def _validate(name: str, nik: str, birth_date: str, sex: str) -> tuple[str | None, date | None]:
@@ -120,24 +128,38 @@ def _validate(name: str, nik: str, birth_date: str, sex: str) -> tuple[str | Non
 
 @router.get("/pasien/baru")
 def new_patient_page(request: Request, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
-    return render(request, "patient_form.html", db=db, user=user, form={}, patient=None)
+    return render(request, "patient_form.html", db=db, user=user, form={"consent_by": "pasien"}, patient=None, **_consent_options())
+
+
+def _consent_options() -> dict:
+    return {"consent_methods": privacy.CONSENT_METHODS, "consent_givers": privacy.CONSENT_GIVERS,
+            "privacy_version": privacy.PRIVACY_VERSION}
 
 
 @router.post("/pasien/baru", dependencies=[Depends(verify_csrf)])
 def new_patient(request: Request, name: str = Form(...), nik: str = Form(""), birth_date: str = Form(...), sex: str = Form(""),
-                phone: str = Form(""), address: str = Form(""), mrn: str = Form(""),
-                db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
+                phone: str = Form(""), address: str = Form(""), mrn: str = Form(""), consent: str = Form(""),
+                consent_by: str = Form("pasien"), guardian_name: str = Form(""), consent_method: str = Form(""),
+                consent_obtained_by: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     nik = nik.strip()
     form = {"name": name, "nik": nik, "birth_date": birth_date, "sex": sex, "phone": phone, "address": address, "mrn": mrn}
+    consent_data, consent_error = privacy.consent_from_form(
+        {"consent": consent, "consent_by": consent_by, "guardian_name": guardian_name, "consent_method": consent_method,
+         "consent_obtained_by": consent_obtained_by}, user)
+    form.update(consent_data)
     error, born = _validate(name, nik, birth_date, sex)
+    error = error or consent_error
     if not error and nik and db.scalar(select(Patient.id).where(Patient.nik == nik)):
         error = ("NIK ini sudah terdaftar di ECO-RADIOLOGY. Minta pasien menunjukkan kartu/barcode ECO, "
                  "lalu pindai di menu Pindai QR untuk membuka rekam pencitraannya.")
     if error:
-        return render(request, "patient_form.html", db=db, user=user, form=form, patient=None, error=error, status_code=400)
+        return render(request, "patient_form.html", db=db, user=user, form=form, patient=None, error=error, status_code=400,
+                      **_consent_options())
     patient = create_patient(db, hospital_id=user.hospital_id, user=user, mrn=mrn.strip()[:50], name=name.strip()[:200],
                              nik=nik or None, birth_date=born, sex=sex, phone=phone.strip()[:40], address=address.strip()[:1000])
     audit(db, "pasien_baru", user, patient_id=patient.id, ip=client_ip(request))
+    record = privacy.record_consent(db, patient, user, consent_data)
+    audit(db, "persetujuan_pasien", user, patient_id=patient.id, detail=privacy.consent_summary(record), ip=client_ip(request))
     db.commit()
     flash(request, f"Pasien {patient.name} terdaftar dengan ID {patient.patient_no}. Cetak kartu atau kirim kartu ke WhatsApp pasien.")
     return redirect(f"/pasien?id={patient.id}&tab=qr")
@@ -180,6 +202,7 @@ def edit_patient(patient_id: uuid.UUID, request: Request, name: str = Form(""), 
 @router.get("/pasien/{patient_id}/kartu")
 def patient_card(patient_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     audit(db, "cetak_kartu", user, patient_id=patient.id, ip=client_ip(request))
     db.commit()
     return render(request, "patient_card.html", db=db, user=user, patient=patient, qr=codes.qr_svg(patient_url(patient), box_size=6),
@@ -198,6 +221,7 @@ def card_message(patient: Patient, hospital_name: str) -> str:
 def patient_card_png(patient_id: uuid.UUID, request: Request, unduh: int = 0, db: Session = Depends(get_db),
                      user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     audit(db, "unduh_kartu", user, patient_id=patient.id, ip=client_ip(request))
     db.commit()
     data = card_png(name=patient.name, patient_no=patient.patient_no, birth=patient.birth_date.strftime("%d-%m-%Y"),
@@ -213,6 +237,7 @@ def patient_card_png(patient_id: uuid.UUID, request: Request, unduh: int = 0, db
 def send_card_whatsapp(patient_id: uuid.UUID, request: Request, ke: str = "pasien", db: Session = Depends(get_db),
                        user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     number = wa_number(patient.phone) if ke == "pasien" else None
     audit(db, "kirim_kartu_wa", user, patient_id=patient.id, detail=f"ke {'pasien' if number else 'kontak pilihan'}", ip=client_ip(request))
     db.commit()
@@ -223,6 +248,7 @@ def send_card_whatsapp(patient_id: uuid.UUID, request: Request, ke: str = "pasie
 @router.get("/pasien/{patient_id}/qr.png")
 def patient_qr_png(patient_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     filename = f"QR-{patient.patient_no}.png"
     return Response(codes.qr_png(patient_url(patient), box_size=12), media_type="image/png",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
@@ -238,4 +264,23 @@ def regenerate_codes(patient_id: uuid.UUID, request: Request, db: Session = Depe
     audit(db, "ganti_barcode", user, patient_id=patient.id, ip=client_ip(request))
     db.commit()
     flash(request, "Barcode baru dibuat. Kartu lama tidak berlaku lagi — cetak ulang kartu pasien.", "info")
+    return redirect(f"/pasien?id={patient.id}&tab=qr")
+
+
+@router.post("/pasien/{patient_id}/persetujuan", dependencies=[Depends(verify_csrf)])
+def record_patient_consent(patient_id: uuid.UUID, request: Request, consent: str = Form(""), consent_by: str = Form("pasien"),
+                           guardian_name: str = Form(""), consent_method: str = Form(""), consent_obtained_by: str = Form(""),
+                           db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
+    """Mencatat persetujuan untuk pasien lama (didaftarkan sebelum persetujuan wajib) atau memperbaruinya."""
+    patient = get_patient(db, user, patient_id)
+    data, error = privacy.consent_from_form(
+        {"consent": consent, "consent_by": consent_by, "guardian_name": guardian_name, "consent_method": consent_method,
+         "consent_obtained_by": consent_obtained_by}, user)
+    if error:
+        flash(request, error, "danger")
+        return redirect(f"/pasien?id={patient.id}&tab=profil")
+    record = privacy.record_consent(db, patient, user, data)
+    audit(db, "persetujuan_pasien", user, patient_id=patient.id, detail=privacy.consent_summary(record), ip=client_ip(request))
+    db.commit()
+    flash(request, "Persetujuan pasien tercatat. Kartu dan rujukan sekarang dapat dibuat.")
     return redirect(f"/pasien?id={patient.id}&tab=qr")

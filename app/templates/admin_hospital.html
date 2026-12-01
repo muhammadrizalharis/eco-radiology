@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_documents.html" import document_list %}
 {% block title %}Verifikasi {{ h.name }}{% endblock %}
 {% macro row(label, value, mono=False) %}<dt>{{ label }}</dt><dd class="{{ 'mono' if mono }}">{{ value if value else '—' }}</dd>{% endmacro %}
 {% block content %}
@@ -36,6 +37,9 @@
         {{ row('Sertifikat berlaku sampai', h.accreditation_valid_until.strftime('%d-%m-%Y') if h.accreditation_valid_until else '') }}
         {% endif %}
       </dl>
+      <div class="section-title mt-2">{{ icon('file-text') }} Dokumen yang diunggah</div>
+      {{ document_list(docs, doc_kinds, '/admin/rs/' ~ h.id ~ '/dokumen', doc_required) }}
+      <p class="hint mt-1">Cocokkan nomor, nama fasilitas, dan masa berlaku pada dokumen dengan isian di atas.</p>
     </section>
     <section class="card mt-2">
       <div class="section-title">{{ icon('map-pin') }} Alamat dan kontak</div>
@@ -60,8 +64,12 @@
         {{ row('HP/WhatsApp', h.pic_phone, True) }}
       </dl>
       <div class="table-wrap mt-2"><table class="tbl">
-        <thead><tr><th>Akun</th><th>Email masuk</th><th>Peran</th><th>Dibuat</th></tr></thead>
-        <tbody>{% for u in staff %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ labels.ROLES[u.role] }}</td><td class="nowrap">{{ u.created_at|tgl }}</td></tr>{% endfor %}</tbody>
+        <thead><tr><th>Akun</th><th>Email masuk</th><th>Peran</th><th>Dibuat</th><th>Dua langkah</th></tr></thead>
+        <tbody>{% for u in staff %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ labels.ROLES[u.role] }}</td><td class="nowrap">{{ u.created_at|tgl }}</td>
+          <td>{% if u.totp_enabled %}{{ badge(('Aktif', 'ok')) }}
+            <form method="post" action="/admin/pengguna/{{ u.id }}/reset-2fa" class="mt-1" data-confirm="Nonaktifkan verifikasi dua langkah {{ u.name }}? Lakukan hanya setelah identitas pengguna dipastikan.">
+              <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm ghost">Reset</button></form>
+          {% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}</tbody>
       </table></div>
     </section>
   </div>

@@ -14,7 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import DEFAULT_SECRET_KEY, get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .deps import LoginRequired, current_user, redirect, render
-from .routes import admin, auth, dashboard, diagnose, hospitals, mobile, news, patients, portal, referrals, settings_routes
+from .routes import admin, auth, dashboard, diagnose, hospitals, mobile, news, password_reset, patients, portal, referrals, settings_routes
 from .security import ForwardedHTTPS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -81,7 +81,7 @@ def create_app() -> FastAPI:
     app.add_middleware(ForwardedHTTPS, base_url=settings.public_base_url)
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    for module in (auth, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin, mobile):
+    for module in (auth, password_reset, dashboard, diagnose, patients, hospitals, referrals, portal, news, settings_routes, admin, mobile):
         app.include_router(module.router)
 
     @app.get("/manifest.webmanifest", include_in_schema=False)

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_consent_fields.html" import consent_fields %}
 {% import "_macros.html" as m with context %}
 {% block title %}Daftar Pasien{% endblock %}
 {% block content %}
@@ -94,12 +95,26 @@
               <dt>Alamat</dt><dd>{{ p.address or '-' }}</dd>
               <dt>Telepon</dt><dd>{{ p.phone or '-' }}</dd>
               <dt>Rumah Sakit</dt><dd>{{ p.created_by_hospital.name }}</dd>
+              {% set c = p.consent %}
+              <dt>Persetujuan data</dt><dd>{% if c %}{{ icon('circle-check') }} {{ consent_givers.get(c.given_by, c.given_by) }}{% if c.guardian_name %} ({{ c.guardian_name }}){% endif %},
+                {{ consent_methods.get(c.method, c.method)|lower }} — diminta {{ c.obtained_by }}, {{ c.consented_at|tgl(true) }}
+                <span class="tiny muted">(kebijakan v{{ c.policy_version }})</span>{% else %}<strong style="color:var(--danger)">Belum dicatat</strong>{% endif %}</dd>
             </dl>
           </div>
+          {% if not p.consent %}
+          <div class="alert alert-warn">{{ icon('triangle-alert') }}<span>Pasien ini terdaftar sebelum persetujuan data wajib dicatat.
+            Kartu pasien, QR Code, dan rujukan baru dapat dibuat setelah persetujuan pasien/wali dicatat.</span></div>
+          <form method="post" action="/pasien/{{ p.id }}/persetujuan" class="card tint" style="box-shadow:none">
+            {{ m.hidden_csrf() }}
+            <div class="section-title">{{ icon('shield-check') }} Catat persetujuan pasien</div>
+            {{ consent_fields({}, consent_givers, consent_methods, user.name) }}
+            <button class="btn sm" type="submit">{{ icon('circle-check') }} Simpan persetujuan</button>
+          </form>
+          {% endif %}
           <div class="row wrap">
             <a class="btn sm outline" href="/pasien/{{ p.id }}/ubah">{{ icon('pencil') }} Ubah data</a>
             <a class="btn sm" href="/diagnosa?pasien={{ p.id }}">{{ icon('brain') }} Unggah CT/MRI</a>
-            <a class="btn sm soft" href="/pasien/{{ p.id }}/rujuk">{{ icon('send') }} Buat rujukan</a>
+            {% if p.consent %}<a class="btn sm soft" href="/pasien/{{ p.id }}/rujuk">{{ icon('send') }} Buat rujukan</a>{% endif %}
           </div>
           {% endif %}
 
@@ -192,6 +207,12 @@
         </div>
 
         <aside>
+          {% if not p.consent %}
+          <div class="qr-card">
+            <h4>QR Code Data Pasien</h4>
+            <p class="small">{{ icon('lock') }} QR Code dan kartu pasien tersedia setelah persetujuan pasien/wali dicatat.</p>
+          </div>
+          {% else %}
           <div class="qr-card">
             <h4>QR Code Data Pasien</h4>
             <div class="qr">{{ detail.qr|safe }}</div>
@@ -207,6 +228,7 @@
             </div>
             <p class="tiny muted mt-1">Scan QR untuk melihat data pasien dan hasil CT Scan di rumah sakit lain</p>
           </div>
+          {% endif %}
           <div class="easy">
             {{ icon('shield-check') }}
             <h4 class="mt-1">Akses Data Lebih Mudah</h4>

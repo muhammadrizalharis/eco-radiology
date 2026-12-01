@@ -26,13 +26,13 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 
 | Hal | Keadaan |
 |---|---|
-| Verifikasi fasilitas | Platform memeriksa format dan konsistensi identitas yang diisi, lalu Super Admin mencocokkannya secara manual. Platform tidak menanyakan registri Kemenkes atau OSS secara otomatis dan tidak mengumpulkan salinan izin atau sertifikat. |
+| Verifikasi fasilitas | Platform memeriksa format dan konsistensi identitas yang diisi, lalu Super Admin mencocokkannya secara manual. Platform tidak menanyakan registri Kemenkes atau OSS secara otomatis. Salinan izin operasional dan sertifikat akreditasi kini diunggah saat pendaftaran, tetapi keasliannya tetap diperiksa manual oleh Super Admin; platform hanya memeriksa jenis dan ukuran berkas. Fasilitas yang mendaftar sebelum fitur ini belum punya dokumen sampai admin RS-nya mengunggah di Pengaturan. |
 | Content-Security-Policy | Skrip dibatasi ke berkas situs sendiri. Gaya sebaris (`style="…"`) masih diizinkan karena dipakai di banyak templat. |
 | Enkripsi saat diam | Citra dan basis data di server tidak dienkripsi oleh aplikasi. Cadangan ke luar server dienkripsi. |
-| Login | Email dan kata sandi saja. Belum ada verifikasi dua langkah. |
-| Lupa kata sandi | Belum ada layanan mandiri. Kata sandi direset oleh admin RS atau Super Admin; aplikasi tidak mengirim email. |
+| Login | Verifikasi dua langkah (TOTP) tersedia tetapi opsional, termasuk untuk Super Admin; platform tidak mewajibkannya. Rahasia TOTP disimpan di basis data tanpa enkripsi tambahan (kode pemulihan disimpan sebagai hash), sehingga siapa pun yang memegang salinan basis data dapat membuat kode. |
+| Lupa kata sandi | Reset mandiri lewat email hanya berfungsi setelah `SMTP_*` diisi. Tanpa itu, kata sandi direset oleh admin RS atau Super Admin. Email dikirim dari proses aplikasi tanpa antrean ulang; bila server SMTP gagal, kegagalan hanya tercatat di log dan pengguna perlu meminta ulang. |
 | Pembatas percobaan | Percobaan login, tanggal lahir di portal pasien, dan pindai kode dihitung di basis data, sehingga batasnya sama untuk semua proses aplikasi. Batas berlaku per alamat pengunjung dan akun; serangan dari banyak alamat sekaligus tidak tertahan oleh pembatas ini. |
-| Persetujuan pasien | Belum ada halaman kebijakan privasi, dan persetujuan pasien tidak dicatat di sistem. |
+| Persetujuan pasien | Halaman kebijakan privasi tersedia, dan persetujuan pasien/wali dicatat saat pendaftaran pasien (cara, petugas, waktu, versi kebijakan). Sistem hanya mencatat pernyataan petugas; formulir tertulis yang ditandatangani tetap disimpan rumah sakit di luar platform. Pasien lama perlu dicatat persetujuannya sebelum kartu atau rujukan baru dibuat. Teks kebijakan belum ditinjau ahli hukum. |
 | Ketersediaan | Dirancang untuk satu server dan satu pekerja. Analisis antre satu per satu. |
 | Pemantauan | Tidak ada peringatan otomatis bila layanan mati. Cadangan yang terlewat ditandai di halaman Super Admin. |
 | Uji otomatis | Berjalan di GitHub Actions pada tiap perubahan, dengan SQLite dan MedGemma tiruan. Belum ada uji lewat peramban, uji rutin pada PostgreSQL, atau uji keamanan oleh pihak lain. |
@@ -42,7 +42,6 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 - Integrasi PACS/DICOMweb dan SATUSEHAT.
 - Pemberitahuan rujukan masuk lewat WhatsApp atau email.
 - Panduan pengguna untuk rumah sakit.
-- Unggah salinan izin dan sertifikat akreditasi saat pendaftaran.
 
 ## Pengujian yang belum dilakukan
 

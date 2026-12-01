@@ -24,11 +24,13 @@
     </div>
     <button class="btn lg block" type="submit">{{ icon('log-out') }} Masuk</button>
   </form>
+  <p class="small muted mt-1 center">{% if smtp_ready() %}<a href="/lupa-sandi">Lupa kata sandi?</a>{% elif admin_login %}Lupa kata sandi? Atur ulang melalui server (lihat panduan pengelola).{% else %}Lupa kata sandi? Hubungi admin rumah sakit Anda atau admin ECO-RADIOLOGY.{% endif %}</p>
   {% if not admin_login %}
   <div class="or">belum punya akun?</div>
   <a class="btn outline block" href="/daftar">{{ icon('building-2') }} Daftarkan Rumah Sakit</a>
   <p class="small muted mt-2">Pasien: pindai QR pada kartu ECO-RADIOLOGY dengan kamera HP untuk melihat hasil pemeriksaan Anda.</p>
   {% if android_app() %}<p class="small mt-1"><a href="/android">{{ icon('download') }} Pasang aplikasi Android</a></p>{% endif %}
   {% endif %}
+  <p class="tiny muted center mt-2"><a href="/kebijakan-privasi">Kebijakan Privasi</a></p>
 </div>
 {% endblock %}

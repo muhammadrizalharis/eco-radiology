@@ -18,11 +18,21 @@ os.environ.update({
     "SEED_DEMO": "false",
     "VLM_ENABLED": "true",
 })
+# Batasi utas komputasi agar uji tidak memakai seluruh inti CPU server bersama
+for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(_var, "4")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+
+try:
+    import torch  # noqa: E402
+
+    torch.set_num_threads(int(os.environ.get("TORCH_NUM_THREADS", "4")))
+except ImportError:  # pragma: no cover
+    pass
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "samples"
@@ -46,6 +56,20 @@ def registration_form(name: str, email: str, password: str, **overrides) -> dict
     }
     form.update(overrides)
     return form
+
+
+# Berkas kecil yang sah untuk dokumen wajib pendaftaran (izin operasional + sertifikat akreditasi)
+TINY_PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TINY_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+def registration_files() -> dict:
+    return {"license_file": ("izin operasional.pdf", TINY_PDF, "application/pdf"),
+            "accreditation_file": ("sertifikat.png", TINY_PNG, "image/png")}
+
+
+# Isian persetujuan pasien/wali yang wajib saat mendaftarkan pasien baru
+CONSENT = {"consent": "1", "consent_by": "pasien", "consent_method": "lisan", "consent_obtained_by": "Petugas Uji"}
 
 
 def csrf_of(html: str) -> str:

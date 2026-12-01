@@ -8,10 +8,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import facility
+from .. import documents, facility, twofa
 from ..db import get_db
 from ..deps import client_ip, flash, redirect, render, require_roles
-from ..models import AIResult, AuditLog, Hospital, Patient, Referral, Study, User
+from ..models import AIResult, AuditLog, Hospital, HospitalDocument, Patient, Referral, Study, User
 from ..security import verify_csrf
 from ..services import audit
 
@@ -51,11 +51,25 @@ def hospital_verification(hospital_id: uuid.UUID, request: Request, db: Session 
     if hospital is None:
         raise HTTPException(404, "Rumah sakit tidak ditemukan.")
     staff = db.scalars(select(User).where(User.hospital_id == hospital.id).order_by(User.created_at)).all()
-    return render(request, "admin_hospital.html", db=db, user=user, h=hospital, staff=staff,
+    docs = documents.for_hospital(db, hospital.id)
+    return render(request, "admin_hospital.html", db=db, user=user, h=hospital, staff=staff, docs=docs, doc_kinds=documents.KINDS,
+                  doc_required=documents.required_kinds(hospital.accreditation_status),
                   notes=facility.verification_notes(hospital), sirs_url=facility.sirs_url(hospital),
                   accreditation_status=facility.ACCREDITATION_STATUS, bodies=facility.HOSPITAL_ACCREDITATION_BODIES,
                   changed_after_verification=bool(hospital.verified_at and hospital.profile_updated_at
                                                   and hospital.profile_updated_at > hospital.verified_at))
+
+
+@router.get("/admin/rs/{hospital_id}/dokumen/{doc_id}")
+def hospital_document(hospital_id: uuid.UUID, doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(superadmin)):
+    doc = db.get(HospitalDocument, doc_id)
+    if doc is None or doc.hospital_id != hospital_id:
+        raise HTTPException(404, "Dokumen tidak ditemukan.")
+    audit(db, "lihat_dokumen_rs", user, hospital_id=hospital_id, detail=f"{documents.KINDS.get(doc.kind, doc.kind)}: {doc.filename}",
+          ip=client_ip(request))
+    db.commit()
+    return documents.download_response(doc)
 
 
 @router.post("/admin/rs/{hospital_id}/status", dependencies=[Depends(verify_csrf)])
@@ -75,6 +89,20 @@ def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = 
     db.commit()
     flash(request, f"{hospital.name} {'diaktifkan' if status == 'active' else 'dinonaktifkan'}.")
     return redirect(next if re.fullmatch(r"/admin/rs/[0-9a-f-]{36}", next) else "/admin")
+
+
+@router.post("/admin/pengguna/{user_id}/reset-2fa", dependencies=[Depends(verify_csrf)])
+def reset_user_twofa(user_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(superadmin)):
+    """Untuk pengguna RS yang kehilangan HP autentikator sekaligus kode pemulihannya."""
+    target = db.get(User, user_id)
+    if target is None or target.hospital_id is None:
+        raise HTTPException(404, "Pengguna tidak ditemukan.")
+    if target.totp_secret:
+        twofa.disable(db, target)
+        audit(db, "reset_2fa", user, hospital_id=target.hospital_id, detail=f"{target.email}", ip=client_ip(request))
+        db.commit()
+        flash(request, f"Verifikasi dua langkah {target.name} dinonaktifkan. Minta pengguna mengaktifkannya kembali.")
+    return redirect(f"/admin/rs/{target.hospital_id}")
 
 
 @router.post("/admin/mode-rs", dependencies=[Depends(verify_csrf)])

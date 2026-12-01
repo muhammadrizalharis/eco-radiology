@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_consent_fields.html" import consent_fields %}
 {% block title %}{{ 'Ubah Pasien' if patient else 'Pasien Baru' }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -28,6 +29,11 @@
       </fieldset>
       <div class="field"><label>No. Rekam Medis RS Anda</label><input type="text" name="mrn" value="{{ form.mrn or '' }}" placeholder="Kosongkan untuk otomatis">
       </div>
+      {% if not patient %}
+      <div class="section-title mt-2">{{ icon('shield-check') }} Persetujuan pasien</div>
+      {{ consent_fields(form, consent_givers, consent_methods, user.name) }}
+      <p class="hint" style="margin-top:-.4rem">Dicatat dengan waktu, nama petugas, dan versi kebijakan privasi (v{{ privacy_version }}).</p>
+      {% endif %}
       {% if identity_locked %}{% for k in ('name', 'nik', 'birth_date', 'sex', 'phone', 'address') %}<input type="hidden" name="{{ k }}" value="{{ form[k] }}">{% endfor %}{% endif %}
       <div class="row">
         <button class="btn" type="submit">{{ icon('circle-check') }} Simpan</button>
