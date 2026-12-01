@@ -1,5 +1,4 @@
 import io
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -35,8 +34,8 @@ def test_window():
     assert out.tolist() == [0, 128, 255]
 
 
-def test_convert_dicom_nifti_zip_image():
-    tmp = Path(tempfile.mkdtemp())
+def test_convert_dicom_nifti_zip_image(tmp_path):
+    tmp = tmp_path
     ct = Path(get_testdata_file("CT_small.dcm"))
     assert detect_kind(ct.name, ct.read_bytes()[:132]) == "dicom"
     result = convert_files([ct], "CT", "ginjal", tmp)
@@ -58,8 +57,8 @@ def test_convert_dicom_nifti_zip_image():
     assert len(result.slices) == 5 and result.meta["sampled"]
 
 
-def test_zip_slip_is_neutralised():
-    tmp = Path(tempfile.mkdtemp())
+def test_zip_slip_is_neutralised(tmp_path):
+    tmp = tmp_path
     archive = tmp / "evil.zip"
     with zipfile.ZipFile(archive, "w") as handle:
         handle.writestr("../../etc/evil.png", b"not an image")

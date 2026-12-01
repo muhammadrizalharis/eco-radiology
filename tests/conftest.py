@@ -1,12 +1,17 @@
+import atexit
 import base64
 import itertools
 import os
 import re
+import shutil
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="eco_test_"))
+# Folder uji (database + penyimpanan, ±80 MB) dihapus saat proses uji selesai; dulu tertinggal
+# di /tmp setiap kali uji dijalankan dan menumpuk sampai gigabyte.
+atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
 os.environ.update({
     "DATABASE_URL": f"sqlite:///{_TMP / 'test.db'}",
     "STORAGE_BACKEND": "local",
