@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from sqlalchemy import (
-    JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Table, Text,
+    JSON, BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Table, Text,
     UniqueConstraint, Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -94,8 +94,16 @@ class User(Base):
     session_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
     session_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     session_device: Mapped[str] = mapped_column(String(200), default="")
+    # Verifikasi dua langkah (TOTP, RFC 6238). `totp_secret` terisi hanya setelah pengguna mengonfirmasi kode pertama.
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)   # cegah kode yang sama dipakai dua kali
 
     hospital: Mapped[Hospital | None] = relationship(back_populates="users")
+
+    @property
+    def totp_enabled(self) -> bool:
+        return bool(self.totp_secret and self.totp_enabled_at)
 
     def can(self, *roles: str) -> bool:
         """Super Admin (pengembang platform) memiliki semua hak peran RS."""
@@ -121,6 +129,33 @@ class Patient(Base):
     created_by_hospital: Mapped[Hospital] = relationship()
     studies: Mapped[list[Study]] = relationship(back_populates="patient", order_by="Study.created_at.desc()")
     accesses: Mapped[list[PatientAccess]] = relationship(back_populates="patient")
+    consents: Mapped[list[PatientConsent]] = relationship(back_populates="patient", order_by="PatientConsent.consented_at.desc()")
+
+    @property
+    def consent(self) -> PatientConsent | None:
+        """Persetujuan terbaru; None untuk pasien lama yang belum dicatat persetujuannya."""
+        return self.consents[0] if self.consents else None
+
+
+class PatientConsent(Base):
+    """Catatan persetujuan pasien/wali atas pemrosesan data (UU 27/2022 tentang Pelindungan Data Pribadi)."""
+
+    __tablename__ = "patient_consents"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    patient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("patients.id"), index=True)
+    hospital_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True)
+    given_by: Mapped[str] = mapped_column(String(10), default="pasien")     # pasien | wali
+    guardian_name: Mapped[str] = mapped_column(String(200), default="")
+    method: Mapped[str] = mapped_column(String(10))                         # lisan | tertulis
+    obtained_by: Mapped[str] = mapped_column(String(200))                   # petugas yang meminta persetujuan
+    recorded_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    policy_version: Mapped[str] = mapped_column(String(20))
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+    patient: Mapped[Patient] = relationship(back_populates="consents")
+    hospital: Mapped[Hospital | None] = relationship()
+    recorded_by: Mapped[User | None] = relationship()
 
 
 class PatientAccess(Base):
@@ -306,6 +341,53 @@ class RateHit(Base):
     bucket: Mapped[str] = mapped_column(String(20))
     key_hash: Mapped[str] = mapped_column(String(64))
     at: Mapped[float] = mapped_column(Float, index=True)   # detik sejak epoch
+
+
+class RecoveryCode(Base):
+    """Kode pemulihan sekali pakai untuk verifikasi dua langkah; hanya hash SHA-256 yang disimpan."""
+
+    __tablename__ = "user_recovery_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PasswordReset(Base):
+    """Token atur ulang kata sandi lewat email: sekali pakai, berlaku 30 menit, disimpan sebagai hash."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ip: Mapped[str] = mapped_column(String(64), default="")
+
+    user: Mapped[User] = relationship()
+
+
+class HospitalDocument(Base):
+    """Dokumen izin operasional / sertifikat akreditasi yang diunggah fasilitas. Tidak pernah disajikan publik."""
+
+    __tablename__ = "hospital_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    hospital_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))            # izin | akreditasi
+    filename: Mapped[str] = mapped_column(String(255))
+    object_key: Mapped[str] = mapped_column(String(500))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+    uploaded_by: Mapped[User | None] = relationship()
 
 
 class AuditLog(Base):

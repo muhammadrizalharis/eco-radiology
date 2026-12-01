@@ -51,6 +51,13 @@ class Settings:
     session_lock_minutes: int
     csp_extra_script_src: tuple[str, ...]
     csp_extra_connect_src: tuple[str, ...]
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    privacy_contact: str = ""
 
 
 @lru_cache
@@ -90,4 +97,13 @@ def get_settings() -> Settings:
         session_lock_minutes=int(os.environ.get("SESSION_LOCK_MINUTES", "10")),
         csp_extra_script_src=tuple(os.environ.get("CSP_EXTRA_SCRIPT_SRC", "").split()),
         csp_extra_connect_src=tuple(os.environ.get("CSP_EXTRA_CONNECT_SRC", "").split()),
+        # Email lupa kata sandi; fitur nonaktif selama SMTP_HOST atau SMTP_FROM kosong
+        smtp_host=os.environ.get("SMTP_HOST", "").strip(),
+        smtp_port=int(os.environ.get("SMTP_PORT", "587") or "587"),
+        smtp_user=os.environ.get("SMTP_USER", "").strip(),
+        smtp_password=os.environ.get("SMTP_PASSWORD", ""),
+        smtp_from=os.environ.get("SMTP_FROM", "").strip(),
+        smtp_starttls=_bool("SMTP_STARTTLS", True),
+        # Kontak pengelola data di halaman kebijakan privasi; kosong = teks netral
+        privacy_contact=os.environ.get("PRIVACY_CONTACT", "").strip(),
     )
