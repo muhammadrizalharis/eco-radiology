@@ -93,10 +93,15 @@ Semua nama, nomor, dan kode pada gambar adalah data demo rekaan. Citra CT pada g
 | Fitur | Keterangan |
 |---|---|
 | Pendaftaran fasilitas | Kode Rumah Sakit Kemenkes, jenis pelayanan, kelas, kepemilikan, NIB, nomor izin, akreditasi, alamat sampai kelurahan, kontak, pimpinan, dan penanggung jawab akun. Setiap isian diperiksa dan kesalahannya dijelaskan di tempat. |
-| Verifikasi | Super Admin melihat seluruh data pendaftar, catatan pemeriksaan otomatis, dan tautan ke profil RS Online Kemenkes sebelum mengaktifkan. |
+| Dokumen perizinan | Pendaftar mengunggah izin operasional (wajib) dan sertifikat akreditasi (wajib bila terakreditasi): PDF, JPG, atau PNG, maks. 5 MB, diperiksa dari isi berkasnya. Berkas tidak pernah disajikan publik; hanya Super Admin dan admin RS itu sendiri yang dapat membukanya, dan admin RS dapat mengunggah versi baru di Pengaturan. |
+| Verifikasi | Super Admin melihat seluruh data pendaftar, dokumen yang diunggah, catatan pemeriksaan otomatis, dan tautan ke profil RS Online Kemenkes sebelum mengaktifkan. |
 | Peran | Super Admin, admin RS, dokter atau radiolog, dan petugas atau radiografer. |
 | Mode RS | Super Admin dapat membuka semua menu atas nama satu rumah sakit. Jejaknya tetap tercatat atas nama Super Admin. |
-| Audit log | Setiap lihat, unduh, pindai, rujukan, diagnosa, dan perubahan profil dicatat. |
+| Kebijakan privasi | Halaman publik `/kebijakan-privasi` berdasarkan UU 27/2022 dan Permenkes 24/2022, bernomor versi, ditautkan dari kaki halaman, halaman masuk, dan pendaftaran. |
+| Persetujuan pasien | Saat mendaftarkan pasien, petugas mencatat persetujuan pasien/wali (lisan atau tertulis, siapa yang memintanya, waktu, versi kebijakan). Kartu, QR Code, WhatsApp, dan rujukan baru terkunci sampai persetujuan tercatat. |
+| Verifikasi dua langkah | Opsional untuk semua akun, termasuk Super Admin: kode 6 digit dari aplikasi autentikator (TOTP) dan 10 kode pemulihan sekali pakai. Super Admin dapat mereset dua langkah akun rumah sakit. |
+| Lupa kata sandi | Tautan reset lewat email, berlaku 30 menit dan sekali pakai. Hanya aktif setelah SMTP diatur; tanpa SMTP, kata sandi direset oleh admin RS. |
+| Audit log | Setiap lihat, unduh, pindai, rujukan, diagnosa, persetujuan, perubahan profil, dan peristiwa akun (dua langkah, reset kata sandi, dokumen) dicatat. |
 | Berita | Artikel edukasi penyakit dengan editor untuk admin. |
 | Aplikasi | PWA, dan APK Android yang diunduh dari situs sendiri tanpa toko aplikasi. |
 | Cadangan | Cadangan terenkripsi ke penyimpanan luar, uji pulih, dan pemulihan. Lihat [docs/CADANGAN.md](docs/CADANGAN.md). |
@@ -211,6 +216,11 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
 | `APP_PORT` | | Port aplikasi, bawaan 8096. |
 | `CSP_EXTRA_SCRIPT_SRC`, `CSP_EXTRA_CONNECT_SRC` | | Asal HTTPS tambahan yang diizinkan Content-Security-Policy, dipisah spasi. Hanya perlu bila proxy Anda menyisipkan skrip pihak ketiga. |
+| `SMTP_HOST`, `SMTP_PORT` | | Server email untuk tautan lupa kata sandi. Kosong (bawaan) berarti fitur lupa kata sandi mati. Port bawaan 587; port 465 memakai SSL langsung. |
+| `SMTP_USER`, `SMTP_PASSWORD` | | Akun SMTP bila server meminta login. |
+| `SMTP_FROM` | | Alamat pengirim, misalnya `ECO-RADIOLOGY <no-reply@contoh.id>`. Wajib bersama `SMTP_HOST` agar fitur aktif. |
+| `SMTP_STARTTLS` | | `true` (bawaan): naikkan koneksi ke TLS dengan STARTTLS. |
+| `PRIVACY_CONTACT` | | Kontak pengelola data yang ditampilkan di halaman kebijakan privasi. Kosong: teks netral yang mengarahkan ke rumah sakit dan admin platform. |
 
 ### HTTPS
 
@@ -237,7 +247,11 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
 - Header Content-Security-Policy hanya mengizinkan skrip dari berkas situs sendiri, sehingga skrip sisipan tidak berjalan.
 - Akses ke data pasien diberikan per rumah sakit lewat tiga jalan: pendaftaran pasien, pindai kode, atau rujukan.
 - Satu akun hanya dapat dibuka di satu perangkat pada satu waktu, termasuk Super Admin.
-- Percobaan login, verifikasi tanggal lahir, dan pindai kode dibatasi.
+- Verifikasi dua langkah (TOTP) dapat diaktifkan setiap pengguna di **Pengaturan → Akun Saya**. Kode pemulihan disimpan sebagai hash.
+- Token lupa kata sandi disimpan sebagai hash, berlaku 30 menit, sekali pakai, dan jawabannya sama untuk email terdaftar maupun tidak. Reset mengakhiri sesi yang sedang terbuka.
+- Bila Super Admin terkunci (kehilangan HP autentikator dan kode pemulihan), jalankan di server:
+  `python -m app.akun reset-2fa EMAIL`, `python -m app.akun akhiri-sesi EMAIL`, atau `python -m app.akun atur-sandi EMAIL`.
+- Percobaan login, kode dua langkah, permintaan reset kata sandi, verifikasi tanggal lahir, dan pindai kode dibatasi.
 - Fasilitas baru hanya aktif setelah diverifikasi, dan identitas yang menjadi dasar verifikasi terkunci bagi admin fasilitas.
 - Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan.
 

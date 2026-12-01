@@ -39,6 +39,9 @@ Buka halaman masuk, lalu pilih **Daftarkan Rumah Sakit**. Siapkan data berikut s
 | Kontak | Telepon dan email fasilitas, nama pimpinan |
 | Penanggung jawab akun | Nama, jabatan, nomor telepon |
 | Akun admin | Email untuk masuk dan kata sandi (minimal 8 karakter, gabungan huruf dan angka) |
+| Dokumen pendukung | Pindaian atau foto izin operasional (wajib) dan sertifikat akreditasi (wajib bila terakreditasi). PDF, JPG, atau PNG, masing-masing maksimal 5 MB |
+
+Dokumen hanya dapat dibuka admin platform dan admin RS Anda. Bila izin atau sertifikat diperpanjang, unggah versi barunya di **Pengaturan → Profil Rumah Sakit → Dokumen izin dan akreditasi**. Fasilitas yang mendaftar sebelum fitur ini ada dapat mengunggahnya di tempat yang sama.
 
 Setelah formulir terkirim, admin platform memeriksa datanya. Selama menunggu, akun belum bisa dipakai masuk.
 
@@ -52,13 +55,26 @@ Hanya admin RS yang bisa melakukan ini.
 2. Isi nama, email, peran, dan kata sandi awal.
 3. Sampaikan kata sandi awal itu langsung kepada orangnya, lalu minta ia menggantinya di **Pengaturan → Akun Saya**.
 
-Dari halaman yang sama, admin RS bisa mengatur ulang kata sandi, menonaktifkan akun, dan mengakhiri sesi pengguna. Platform tidak mengirim email, jadi kata sandi yang lupa hanya bisa diatur ulang oleh admin RS.
+Dari halaman yang sama, admin RS bisa mengatur ulang kata sandi, menonaktifkan akun, dan mengakhiri sesi pengguna.
+
+**Lupa kata sandi.** Bila pengelola platform sudah mengatur server email, halaman masuk menampilkan tautan **Lupa kata sandi?**. Masukkan email akun; tautan reset dikirim ke email itu, berlaku 30 menit, dan hanya bisa dipakai sekali. Bila tautan itu tidak muncul, platform belum bisa mengirim email, jadi minta admin RS mengatur ulang kata sandi Anda.
+
+**Verifikasi dua langkah.** Setiap pengguna dapat mengaktifkannya di **Pengaturan → Akun Saya → Verifikasi dua langkah**:
+
+1. Pilih **Aktifkan**, lalu pindai QR Code dengan aplikasi autentikator di HP (Google Authenticator, Microsoft Authenticator, Aegis, atau sejenisnya).
+2. Masukkan kode 6 digit yang muncul di aplikasi.
+3. Simpan 10 kode pemulihan yang ditampilkan. Kode ini hanya ditampilkan sekali; setiap kode hanya bisa dipakai sekali bila HP tidak tersedia.
+
+Setelah aktif, setiap kali masuk Anda diminta kode dari aplikasi setelah kata sandi. Untuk mematikannya, masukkan kata sandi dan kode. Bila HP hilang dan kode pemulihan habis, minta admin platform mereset verifikasi dua langkah akun Anda.
 
 ## 3. Mendaftarkan pasien
 
 1. Buka **Daftar Pasien → Daftarkan pasien**.
 2. Isi nama lengkap, tanggal lahir, dan jenis kelamin. NIK, telepon, alamat, dan nomor rekam medis rumah sakit boleh dikosongkan.
-3. Simpan.
+3. Centang **Pasien/wali telah memberikan persetujuan**, pilih siapa yang memberi persetujuan (pasien atau wali, dengan nama wali), caranya (lisan atau tertulis), dan nama petugas yang memintanya. Jelaskan dulu isi [kebijakan privasi](/kebijakan-privasi) kepada pasien atau walinya.
+4. Simpan.
+
+Persetujuan tampil di halaman pasien dan tercatat di audit log. Pasien yang terdaftar sebelum persetujuan wajib dicatat diberi peringatan di halaman pasien; kartu pasien, QR Code, kiriman WhatsApp, dan rujukan baru untuk pasien itu baru bisa dibuat setelah persetujuannya dicatat lewat formulir di halaman yang sama.
 
 Pastikan **tanggal lahir** benar. Pasien memakainya untuk membuka hasilnya sendiri.
 
@@ -158,6 +174,8 @@ Buka `/android` di alamat platform dari HP, unduh berkas APK, lalu pasang. Andro
 | "Rumah sakit Anda masih menunggu verifikasi" | Pendaftaran belum disetujui | Tunggu, atau hubungi admin platform |
 | "Akun ini sedang digunakan di perangkat lain" | Akun masih terbuka di perangkat lain | Keluar dari perangkat itu, tunggu sesinya berakhir, atau minta admin RS mengakhiri sesi |
 | "Terlalu banyak percobaan" | Kata sandi salah 8 kali dalam 10 menit | Tunggu 10 menit, atau minta admin RS mengatur ulang kata sandi |
+| "Kode tidak cocok" saat masuk | Jam HP tidak tepat, atau kode sudah lewat | Atur jam HP ke otomatis lalu masukkan kode terbaru, atau pakai kode pemulihan |
+| Tab kartu pasien terkunci | Persetujuan pasien belum dicatat | Catat persetujuan pasien/wali di halaman pasien |
 | "Barcode tidak dikenali atau sudah tidak berlaku" | Kode salah ketik, atau barcode pasien sudah diganti | Periksa kodenya, atau minta kartu terbaru dari rumah sakit asal |
 | Analisis lama tidak selesai | Antrean, atau pemeriksaan berisi banyak potongan | Biarkan halaman terbuka; hasil muncul sendiri |
 | Hanya draf umum yang muncul | Jenis pemeriksaan tidak punya model spesialis | Lihat daftar di bagian 5 |
