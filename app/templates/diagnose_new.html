@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% import "_viewer.html" as v with context %}
 {% block title %}Diagnosa with AI{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -78,24 +79,11 @@
     </section>
   </div>
 
-  <section class="viewer" id="viewer">
-    <div class="viewer-bar"><span class="title" id="viewer-title">Citra CT Scan</span>
-      <button type="button" data-zoom="in" title="Perbesar">{{ icon('zoom-in') }}</button>
-      <button type="button" data-zoom="plus" title="Zoom +">{{ icon('plus') }}</button>
-      <button type="button" data-zoom="minus" title="Zoom −">{{ icon('minus') }}</button>
-      <button type="button" data-zoom="reset" title="Reset">{{ icon('rotate-ccw') }}</button>
-      <button type="button" data-fullscreen title="Layar penuh">{{ icon('maximize') }}</button>
-    </div>
-    <div class="viewer-stage" data-stage>
+  {% call v.viewer({"count": 0}, "Citra CT Scan", 0, title_id="viewer-title") %}
       <div class="placeholder" data-placeholder>
         <div>{{ icon('image') }}<p>Pratinjau citra akan muncul di sini.<br><span class="small">DICOM/NIfTI ditampilkan setelah diproses server.</span></p></div>
       </div>
-      <div class="layer" data-layer></div>
-      <span class="marker r">R</span><span class="marker l">L</span>
-      <span class="hud" data-hud></span>
-    </div>
-    <div class="thumbs" data-thumbs></div>
-  </section>
+  {% endcall %}
 
   <section class="card col-result">
     <div class="section-title">{{ icon('circle-check') }} Hasil Analisis AI</div>

@@ -1,4 +1,8 @@
-"""Konversi berkas CT/MRI (DICOM, NIfTI, ZIP, JPG/PNG) menjadi slice preview 8-bit untuk viewer & AI."""
+"""Konversi berkas CT/MRI (DICOM, NIfTI, ZIP, JPG/PNG) menjadi slice preview 8-bit untuk viewer & AI.
+
+Untuk DICOM dan NIfTI, nilai asli tiap piksel (HU untuk CT, sesudah RescaleSlope/Intercept) juga disimpan
+sebagai PNG 16-bit agar penampil dapat mengatur window/level, mengukur, dan membaca nilai piksel.
+"""
 from __future__ import annotations
 
 import io
@@ -33,9 +37,18 @@ SAFE_DICOM_TAGS = [
 
 
 @dataclass
+class Frame:
+    pixels: np.ndarray                 # preview 8-bit (dipakai AI, thumbnail, dan penampil versi lama)
+    raw: np.ndarray | None = None      # nilai asli; int16 bila bulat (HU), selain itu float32
+    info: dict = field(default_factory=dict)  # ps (mm baris, kolom), th, loc, wc, ww, inv
+
+
+@dataclass
 class Slice:
     pixels: np.ndarray
     series: int
+    raw: np.ndarray | None = None
+    info: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -44,6 +57,7 @@ class ConversionResult:
     series: list[dict] = field(default_factory=list)
     meta: dict = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)
+    viewer_series: list[dict] = field(default_factory=list)
 
 
 def detect_kind(name: str, head: bytes) -> str:
@@ -93,6 +107,54 @@ def _limit_size(pixels: np.ndarray) -> np.ndarray:
     return np.asarray(image)
 
 
+def _limit_raw(raw: np.ndarray, shape: tuple[int, ...], info: dict) -> np.ndarray:
+    """Samakan ukuran data asli dengan preview 8-bit; jarak piksel ikut disesuaikan."""
+    height, width = shape[:2]
+    if raw.shape[:2] == (height, width):
+        return raw
+    if info.get("ps"):
+        info["ps"] = [info["ps"][0] * raw.shape[0] / height, info["ps"][1] * raw.shape[1] / width]
+    resized = np.asarray(Image.fromarray(raw.astype(np.float32)).resize((width, height), Image.BILINEAR))
+    return resized.round().astype(np.int16) if raw.dtype == np.int16 else resized.astype(np.float32)
+
+
+def as_raw(values: np.ndarray) -> np.ndarray:
+    """Simpan hemat: int16 bila semua nilai bulat dan muat (HU CT), selain itu float32."""
+    values = np.asarray(values)
+    finite = np.isfinite(values)
+    if not finite.all():
+        values = np.where(finite, values, 0)
+    if values.size and values.min() >= -32768 and values.max() <= 32767 and np.array_equal(values, np.round(values)):
+        return values.astype(np.int16)
+    return values.astype(np.float32)
+
+
+def hf_mapping(raws: list[np.ndarray]) -> dict:
+    """Pemetaan nilai asli → PNG 16-bit tak bertanda: nilai = simpanan × slope + intercept."""
+    if all(r.dtype == np.int16 for r in raws):
+        return {"slope": 1.0, "intercept": -32768.0}
+    low = min(float(r.min()) for r in raws)
+    high = max(float(r.max()) for r in raws)
+    return {"slope": (high - low) / 65535 if high > low else 1.0, "intercept": low}
+
+
+def auto_window(raws: list[np.ndarray]) -> list[float]:
+    """Window bawaan [level, width] dari persentil 0,5–99,5 seri."""
+    step = max(1, len(raws) // 32)
+    sample = np.concatenate([r[::4, ::4].ravel() for r in raws[::step]]).astype(np.float32)
+    low, high = (float(v) for v in np.percentile(sample, [0.5, 99.5])) if sample.size else (0.0, 1.0)
+    if high <= low:
+        high = low + 1.0
+    return [round((low + high) / 2, 3), round(high - low, 3)]
+
+
+def to_png16(raw: np.ndarray, mapping: dict) -> bytes:
+    stored = np.clip(np.round((raw.astype(np.float64) - mapping["intercept"]) / mapping["slope"]), 0, 65535).astype(np.uint16)
+    buffer = io.BytesIO()
+    Image.fromarray(stored).save(buffer, format="PNG", compress_level=6)
+    return buffer.getvalue()
+
+
 def _sample_indices(count: int, limit: int) -> list[int]:
     if count <= limit:
         return list(range(count))
@@ -135,15 +197,53 @@ def _dicom_sort_key(ds) -> tuple:
         return (1, float(getattr(ds, "InstanceNumber", 0) or 0))
 
 
-def _dicom_frames(ds, modality: str, region: str) -> list[np.ndarray]:
+def _first_float(value) -> float | None:
+    try:
+        if value is None or value == "":
+            return None
+        if not isinstance(value, (str, bytes)) and hasattr(value, "__len__"):
+            value = value[0]
+        number = float(value)
+        return number if np.isfinite(number) else None
+    except Exception:
+        return None
+
+
+def _dicom_info(ds) -> dict:
+    """Data teknis non-identitas per slice untuk penampil."""
+    info: dict = {}
+    spacing = getattr(ds, "PixelSpacing", None) or getattr(ds, "ImagerPixelSpacing", None)
+    try:
+        row, col = float(spacing[0]), float(spacing[1])
+        if row > 0 and col > 0:
+            info["ps"] = [row, col]
+    except Exception:
+        pass
+    for key, tag in (("th", "SliceThickness"), ("wc", "WindowCenter"), ("ww", "WindowWidth")):
+        value = _first_float(getattr(ds, tag, None))
+        if value is not None:
+            info[key] = round(value, 3)
+    location = _first_float(getattr(ds, "SliceLocation", None))
+    if location is None:
+        key = _dicom_sort_key(ds)
+        location = key[1] if key[0] == 0 else None
+    if location is not None:
+        info["loc"] = round(location, 3)
+    if str(getattr(ds, "PhotometricInterpretation", "")).upper() == "MONOCHROME1":
+        info["inv"] = True
+    return info
+
+
+def _dicom_frames(ds, modality: str, region: str, keep_raw: bool = True) -> list[Frame]:
     from pydicom.pixels import apply_modality_lut
 
     array = ds.pixel_array
     samples = int(getattr(ds, "SamplesPerPixel", 1) or 1)
     frames_count = int(getattr(ds, "NumberOfFrames", 1) or 1)
+    info = _dicom_info(ds)
     if samples == 3:
         frames = array if frames_count > 1 else array[None]
-        return [np.ascontiguousarray(f.astype(np.uint8) if f.dtype != np.uint8 else f) for f in frames]
+        return [Frame(np.ascontiguousarray(f.astype(np.uint8) if f.dtype != np.uint8 else f), None, dict(info)) for f in frames]
     frames = array if frames_count > 1 and array.ndim == 3 else array[None]
     output = []
     for frame in frames:
@@ -153,13 +253,14 @@ def _dicom_frames(ds, modality: str, region: str) -> list[np.ndarray]:
             pixels = window_to_uint8(values, width, level)
         else:
             pixels = percentile_to_uint8(values)
-        if str(getattr(ds, "PhotometricInterpretation", "")).upper() == "MONOCHROME1":
+        if info.get("inv"):
             pixels = 255 - pixels
-        output.append(pixels)
+        output.append(Frame(pixels, as_raw(values) if keep_raw else None, dict(info)))
     return output
 
 
-def convert_dicoms(paths: list[Path], modality: str, region: str, result: ConversionResult) -> list[tuple[str, list[np.ndarray]]]:
+def convert_dicoms(paths: list[Path], modality: str, region: str, result: ConversionResult,
+                   keep_raw: bool = True) -> list[tuple[str, list[Frame], dict]]:
     import pydicom
 
     series: dict[str, list] = {}
@@ -180,23 +281,36 @@ def convert_dicoms(paths: list[Path], modality: str, region: str, result: Conver
     converted = []
     for uid, datasets in sorted(series.items(), key=lambda item: -len(item[1])):
         datasets.sort(key=_dicom_sort_key)
-        frames: list[np.ndarray] = []
+        frames: list[Frame] = []
+        series_modality = str(getattr(datasets[0], "Modality", "") or modality).upper()
         for ds in datasets:
             try:
-                frames.extend(_dicom_frames(ds, modality, region))
+                frames.extend(_dicom_frames(ds, modality, region, keep_raw))
             except Exception as exc:
                 result.skipped.append(f"{getattr(ds, 'filename', 'dicom')}: {exc}")
+            # data piksel sudah dikonversi; lepaskan agar memori worker tidak berlipat
+            for tag in ("PixelData", "FloatPixelData", "DoubleFloatPixelData"):
+                if tag in ds:
+                    del ds[tag]
+            if getattr(ds, "_pixel_array", None) is not None:
+                ds._pixel_array = None
         if frames:
-            converted.append((descriptions.get(uid) or f"Seri DICOM ({len(frames)} slice)", frames))
+            is_ct = series_modality == "CT" or (modality == "CT" and series_modality in {"", "OT"})
+            extra = {"modality": series_modality, "unit": "HU" if is_ct else "", "desc": descriptions.get(uid, "")}
+            if is_ct:
+                width, level = ct_window(region)
+                extra["wl0"] = [level, width]
+            converted.append((descriptions.get(uid) or f"Seri DICOM ({len(frames)} slice)", frames, extra))
     return converted
 
 
 # ---------- NIfTI ----------
 
-def convert_nifti(path: Path, modality: str, region: str) -> list[np.ndarray]:
+def convert_nifti(path: Path, modality: str, region: str, keep_raw: bool = True) -> tuple[list[Frame], dict]:
     import nibabel as nib
 
     image = nib.as_closest_canonical(nib.load(str(path)))
+    zooms = [float(z) for z in image.header.get_zooms()[:3]] + [0.0, 0.0, 0.0]
     data = np.asanyarray(image.dataobj)
     if data.ndim == 4:
         data = data[..., 0]
@@ -212,12 +326,25 @@ def convert_nifti(path: Path, modality: str, region: str) -> list[np.ndarray]:
     for index in range(data.shape[2]):
         # RAS+ → tampilan radiologis: anterior di atas, kanan pasien di kiri layar.
         axial = data[:, :, index].T[::-1, ::-1]
+        info: dict = {}
+        if zooms[0] > 0 and zooms[1] > 0:
+            info["ps"] = [zooms[1], zooms[0]]
+        if zooms[2] > 0:
+            info["th"] = round(zooms[2], 3)
+        info["loc"] = round(float(image.affine[2] @ np.array([0, 0, index, 1])), 3)
         if is_ct:
             width, level = ct_window(region)
-            frames.append(window_to_uint8(axial, width, level))
+            pixels = window_to_uint8(axial, width, level)
         else:
-            frames.append(percentile_to_uint8(axial, bounds=bounds))
-    return frames
+            pixels = percentile_to_uint8(axial, bounds=bounds)
+        frames.append(Frame(pixels, as_raw(np.ascontiguousarray(axial)) if keep_raw else None, info))
+    extra = {"modality": modality, "unit": "HU" if is_ct else ""}
+    if is_ct:
+        width, level = ct_window(region)
+        extra["wl0"] = [level, width]
+    elif bounds:
+        extra["wl0"] = [round((bounds[0] + bounds[1]) / 2, 3), round(max(bounds[1] - bounds[0], 1e-3), 3)]
+    return frames, extra
 
 
 # ---------- ZIP ----------
@@ -244,11 +371,12 @@ def extract_zip(path: Path, target: Path) -> list[Path]:
     return extracted
 
 
-def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, max_slices: int = 600) -> ConversionResult:
+def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, max_slices: int = 600,
+                  keep_raw: bool = True) -> ConversionResult:
     result = ConversionResult()
     queue = list(paths)
     dicoms: list[Path] = []
-    groups: list[tuple[str, list[np.ndarray]]] = []
+    groups: list[tuple[str, list[Frame], dict]] = []
     while queue:
         path = queue.pop(0)
         with path.open("rb") as handle:
@@ -262,7 +390,8 @@ def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, 
             elif kind == "dicom":
                 dicoms.append(path)
             elif kind == "nifti":
-                groups.append((f"NIfTI {path.name}", convert_nifti(path, modality, region)))
+                frames, extra = convert_nifti(path, modality, region, keep_raw)
+                groups.append((f"NIfTI {path.name}", frames, extra))
             elif kind == "image":
                 pixels, camera = read_image(path)
                 frame, cropped, found = prepare_photo(pixels)
@@ -274,38 +403,74 @@ def convert_files(paths: list[Path], modality: str, region: str, workdir: Path, 
                 # Hanya dicatat untuk peringatan di antarmuka; pra-pemrosesan citra tidak berubah.
                 if camera or cropped or CAMERA_NAME.search(path.name):
                     result.meta["camera_photos"] = result.meta.get("camera_photos", 0) + 1
-                groups.append((path.name, [frame]))
+                groups.append((path.name, [Frame(frame)], {}))
             elif kind == "other" and len(head) >= 132 and head[128:132] == b"DICM":
                 dicoms.append(path)
         except Exception as exc:
             result.skipped.append(f"{path.name}: {exc}")
     if dicoms:
-        groups = convert_dicoms(dicoms, modality, region, result) + groups
+        groups = convert_dicoms(dicoms, modality, region, result, keep_raw) + groups
 
     # Gambar tunggal berurutan digabung menjadi satu seri agar viewer rapi.
-    merged: list[tuple[str, list[np.ndarray]]] = []
-    singles: list[np.ndarray] = []
-    for name, frames in groups:
-        if len(frames) == 1 and not name.startswith(("Seri", "NIfTI")):
+    merged: list[tuple[str, list[Frame], dict]] = []
+    singles: list[Frame] = []
+    for name, frames, extra in groups:
+        if len(frames) == 1 and not name.startswith(("Seri", "NIfTI")) and frames[0].raw is None:
             singles.extend(frames)
         else:
-            merged.append((name, frames))
+            merged.append((name, frames, extra))
     if singles:
-        merged.append(("Gambar unggahan", singles))
+        merged.append(("Gambar unggahan", singles, {}))
 
-    total = sum(len(frames) for _, frames in merged)
+    total = sum(len(frames) for _, frames, _ in merged)
     keep = set(_sample_indices(total, max_slices))
     position = 0
-    for series_index, (name, frames) in enumerate(merged):
+    for series_index, (name, frames, extra) in enumerate(merged):
         start = len(result.slices)
         for frame in frames:
             if position in keep:
-                result.slices.append(Slice(_limit_size(frame), series_index))
+                pixels = _limit_size(frame.pixels)
+                raw = _limit_raw(frame.raw, pixels.shape, frame.info) if frame.raw is not None else None
+                result.slices.append(Slice(pixels, series_index, raw, frame.info))
             position += 1
         result.series.append({"name": name, "start": start, "count": len(result.slices) - start, "original": len(frames)})
+        kept = result.slices[start:]
+        entry = {"name": name, "start": start, "count": len(kept), "modality": extra.get("modality") or modality,
+                 "unit": extra.get("unit", ""), "desc": extra.get("desc", ""), "wl0": extra.get("wl0"), "hf": None}
+        raws = [s.raw for s in kept if s.raw is not None]
+        if raws and len(raws) == len(kept):
+            entry["hf"] = hf_mapping(raws)
+            if not entry["wl0"]:
+                entry["wl0"] = auto_window(raws)
+        else:
+            for item in kept:
+                item.raw = None
+        result.viewer_series.append(entry)
     result.meta["sampled"] = total > max_slices
     result.meta["original_slices"] = total
     return result
+
+
+def _tidy(value):
+    """Bulatkan angka float32 (mis. 0.6000000238) agar viewer.json ringkas dan rapi."""
+    if isinstance(value, (list, tuple)):
+        return [_tidy(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return round(float(value), 5)
+    return value
+
+
+def viewer_info(result: ConversionResult) -> dict:
+    """Isi viewer.json: data teknis seri dan slice (tanpa identitas pasien)."""
+    slices = []
+    for item in result.slices:
+        entry = {"s": item.series}
+        for key, value in item.info.items():
+            if key in {"ps", "th", "loc", "wc", "ww", "inv"}:
+                entry[key] = _tidy(value)
+        entry["hf"] = item.raw is not None
+        slices.append(entry)
+    return {"version": 1, "series": result.viewer_series, "slices": slices}
 
 
 def to_png(pixels: np.ndarray) -> bytes:

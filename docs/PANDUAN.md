@@ -115,6 +115,34 @@ Halaman hasil menampilkan citra, hasil model, dan formulir diagnosa dokter.
 
 Sensitivitas model tidak sama untuk semua penyakit. Yang terendah pada data uji: tumor ginjal 67,1%, pneumonia COVID-19 72,7%, dan stroke iskemik 85,9%. Hasil "normal" dari model tidak menyingkirkan penyakit.
 
+### Penampil citra
+
+Penampil di halaman hasil dan di halaman rujukan sama. Ia membantu telaah cepat, tetapi bukan penampil diagnostik
+bersertifikat. Bacaan akhir tetap memakai PACS atau workstation rumah sakit bila tersedia.
+
+| Untuk | Di komputer | Di HP |
+|---|---|---|
+| Pindah slice | Roda tetikus, ↑ ↓, PgUp/PgDn (10 slice), Home/End, atau penggeser di bawah citra | Usap naik/turun dengan alat **Gulir** (bawaan di HP), atau penggeser |
+| Cine | Tombol putar atau spasi; pilih 5–30 fps | Tombol putar |
+| Perbesar dan geser | Ctrl + roda, tombol + dan −, seret dengan alat **Geser** (bawaan di komputer) atau tombol tengah; klik ganda menyesuaikan layar, tombol 0 mengembalikan tampilan | Cubit dua jari untuk perbesar dan geser; ketuk ganda untuk menyesuaikan layar |
+| Window/level | Seret klik kanan, atau alat **W/L**: geser kiri–kanan mengubah lebar (W), naik–turun mengubah level (L). Atau pilih preset | Alat **W/L** lalu seret satu jari, atau pilih preset |
+| Ukur jarak | Alat **Ukur**, lalu seret dari titik ke titik | Sama |
+| Nilai HU | Alat **Nilai piksel**, lalu klik atau seret | Sama |
+| Putar, balik, balik warna | Tombol pada bilah alat, atau tombol R, H, V, I | Tombol pada bilah alat |
+| Layar penuh | Tombol layar penuh atau F; Esc untuk keluar | Tombol layar penuh |
+
+Preset window untuk CT: Otak 40/80, Subdural 75/215, Stroke 32/8 dan 40/40, Tulang 500/2000, Paru −600/1500,
+Abdomen/jaringan lunak 40/400, Mediastinum 50/350 (L/W dalam HU).
+
+- Window/level dalam HU, ukur dalam mm, dan nilai HU hanya tersedia untuk **seri DICOM** yang diunggah setelah
+  pembaruan penampil. Untuk foto, JPG/PNG, dan pemeriksaan lama, penampil menampilkan "Pratinjau 8-bit" dan pengaturannya
+  menjadi kecerahan dan kontras.
+- Bila jarak piksel tidak tercatat di berkas, hasil ukur ditulis dalam **px**, bukan mm.
+- Keterangan di sudut citra memuat modalitas, deskripsi seri, nomor dan lokasi slice, tebal slice, dan window. Nama dan
+  nomor pasien dari berkas DICOM tidak ditampilkan. Tombol **i** menyembunyikan keterangan.
+- Bila ada heatmap model, tombol heatmap memunculkan pilihan **Tumpang** atau **Berdampingan** dan pengatur opasitas.
+- Ukuran yang digambar tidak disimpan; hilang saat halaman ditutup.
+
 ## 6. Menyimpan diagnosa dokter
 
 Hanya akun dokter yang bisa menyimpan diagnosa.

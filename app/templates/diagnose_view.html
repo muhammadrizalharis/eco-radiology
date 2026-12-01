@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% import "_viewer.html" as v with context %}
 {% block title %}{{ study.accession }}{% endblock %}
 {% block content %}
 {% set processing = study.status in ('diproses', 'analisis_ai') %}
@@ -109,49 +110,20 @@
     </section>
   </div>
 
-  <section class="viewer" id="viewer"
-           data-viewer='{{ {"count": study.num_slices, "base": "/pemeriksaan/" ~ study.id ~ "/slice/", "series": study.meta.get("series", []),
-                            "box": kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": kd.get("short", "") if kd.get("box") else "",
-                            "heat": ("/pemeriksaan/" ~ study.id ~ "/heatmap/" ~ primary.id ~ ".png") if primary and primary.heatmap_key else None,
-                            "start": kd.get("slice", (study.num_slices // 2) if study.num_slices else 0)}|tojson }}'>
-    <div class="viewer-bar"><span class="title">Citra {{ labels.MODALITIES[study.modality] }}</span>
-      {% if primary and primary.heatmap_key %}<button type="button" data-heat title="Tampilkan heatmap Grad-CAM">{{ icon('activity') }}</button>{% endif %}
-      <button type="button" data-zoom="in" title="Perbesar">{{ icon('zoom-in') }}</button>
-      <button type="button" data-zoom="plus" title="Zoom +">{{ icon('plus') }}</button>
-      <button type="button" data-zoom="minus" title="Zoom −">{{ icon('minus') }}</button>
-      <button type="button" data-zoom="reset" title="Reset">{{ icon('rotate-ccw') }}</button>
-      <button type="button" data-fullscreen title="Layar penuh">{{ icon('maximize') }}</button>
-    </div>
-    <div class="viewer-stage" data-stage>
+  {% set vcfg = {"count": study.num_slices, "base": "/pemeriksaan/" ~ study.id ~ "/slice/",
+                  "hfBase": "/pemeriksaan/" ~ study.id ~ "/slice16/", "info": "/pemeriksaan/" ~ study.id ~ "/viewer.json",
+                  "modality": study.modality, "series": study.meta.get("series", []),
+                  "box": kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": kd.get("short", "") if kd.get("box") else "",
+                  "heat": ("/pemeriksaan/" ~ study.id ~ "/heatmap/" ~ primary.id ~ ".png") if primary and primary.heatmap_key else None,
+                  "start": kd.get("slice", (study.num_slices // 2) if study.num_slices else 0)} %}
+  {% call v.viewer(vcfg, "Citra " ~ labels.MODALITIES[study.modality], study.num_slices, study.meta.get("series", []),
+                   heat=(primary and primary.heatmap_key),
+                   note="Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi." if kd.get("box") else "") %}
       {% if not study.num_slices %}
       <div class="placeholder"><div>{% if processing %}<span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Citra sedang diproses…</p>
         {% else %}{{ icon('image') }}<p>Tidak ada citra untuk ditampilkan.</p>{% endif %}</div></div>
       {% endif %}
-      <div class="layer" data-layer></div>
-      <span class="marker r">R</span><span class="marker l">L</span>
-      <span class="hud" data-hud></span>
-    </div>
-    {% if study.num_slices > 1 %}
-    <div class="viewer-controls">
-      <span>Slice</span><input type="range" min="0" max="{{ study.num_slices - 1 }}" value="0" data-slider aria-label="Slice">
-      {% if study.meta.get('series', [])|length > 1 %}
-      <select data-series style="width:auto;padding:.3rem 2rem .3rem .6rem;font-size:.8rem;background-color:#1b2f3a;color:#e7f3f5;border-color:#2b4652">
-        {% for s in study.meta.series %}<option value="{{ s.start }}">{{ s.name }} ({{ s.count }})</option>{% endfor %}
-      </select>{% endif %}
-    </div>
-    {% endif %}
-    {% if study.num_slices %}
-    <div class="viewer-controls">
-      <span>Kecerahan</span><input type="range" min="40" max="200" value="100" data-brightness aria-label="Kecerahan">
-      <span>Kontras</span><input type="range" min="40" max="250" value="100" data-contrast aria-label="Kontras">
-      <label class="check" style="margin:0;color:#e7f3f5;font-weight:500"><input type="checkbox" data-invert> Invert</label>
-    </div>
-    {% endif %}
-    {% if kd.get('box') %}
-    <div class="viewer-controls" style="padding-top:0;color:#9fb6bf;font-size:.74rem">Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi.</div>
-    {% endif %}
-    <div class="thumbs" data-thumbs></div>
-  </section>
+  {% endcall %}
 
   <section class="card col-result">
     <div class="section-title">{{ icon('circle-check') }} Hasil Analisis AI</div>

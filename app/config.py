@@ -50,6 +50,7 @@ class Settings:
     demo_password: str
     max_upload_mb: int
     max_preview_slices: int
+    viewer_hifi: bool
     session_https_only: bool
     session_hours: int
     session_lock_minutes: int
@@ -102,6 +103,7 @@ def get_settings() -> Settings:
         demo_password=os.environ.get("DEMO_PASSWORD", ""),
         max_upload_mb=int(os.environ.get("MAX_UPLOAD_MB", "2048")),
         max_preview_slices=int(os.environ.get("MAX_PREVIEW_SLICES", "600")),
+        viewer_hifi=_bool("VIEWER_HIFI", True),
         session_https_only=_bool("SESSION_HTTPS_ONLY", False),
         session_hours=int(os.environ.get("SESSION_HOURS", "12")),
         session_lock_minutes=int(os.environ.get("SESSION_LOCK_MINUTES", "10")),
