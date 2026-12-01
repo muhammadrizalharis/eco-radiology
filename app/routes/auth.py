@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import facility
+from .. import facility, privacy
 from ..config import get_settings
 from ..db import get_db
 from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
@@ -117,6 +117,12 @@ def logout(request: Request, db: Session = Depends(get_db), user=Depends(current
         db.commit()
     request.session.clear()
     return redirect(ADMIN_LOGIN_PATH if was_admin else LOGIN_PATH)
+
+
+@router.get("/kebijakan-privasi")
+def privacy_policy(request: Request, user=Depends(current_user)):
+    return render(request, "privacy.html", user=user, version=privacy.PRIVACY_VERSION, updated=privacy.PRIVACY_DATE,
+                  contact=get_settings().privacy_contact, back="/dasbor" if user else LOGIN_PATH)
 
 
 @router.get("/api/sesi")

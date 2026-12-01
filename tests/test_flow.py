@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from conftest import SAMPLES, csrf_of, registration_form
+from conftest import CONSENT, SAMPLES, csrf_of, registration_form
 from sqlalchemy import select
 
 from app.db import SessionLocal
@@ -44,7 +44,7 @@ def test_full_referral_flow(make_client):
     # Pasien baru
     csrf = token(rs_a, "/pasien/baru")
     res = rs_a.post("/pasien/baru", data={"csrf_token": csrf, "name": "Andi Uji", "nik": "7371010101900001",
-                                         "birth_date": "1990-01-01", "sex": "L"}, follow_redirects=False)
+                                         "birth_date": "1990-01-01", "sex": "L", **CONSENT}, follow_redirects=False)
     assert res.status_code == 303
     with SessionLocal() as db:
         patient = db.scalar(select(Patient).where(Patient.name == "Andi Uji"))
@@ -52,7 +52,7 @@ def test_full_referral_flow(make_client):
 
     # NIK ganda ditolak
     res = rs_b.post("/pasien/baru", data={"csrf_token": token(rs_b, "/pasien/baru"), "name": "Andi Lain", "nik": "7371010101900001",
-                                         "birth_date": "1990-01-01", "sex": "L"})
+                                         "birth_date": "1990-01-01", "sex": "L", **CONSENT})
     assert res.status_code == 400 and "sudah terdaftar" in res.text
 
     # Unggah CT ginjal via API bertahap
@@ -232,7 +232,7 @@ def test_superadmin_opens_every_menu_and_feature(make_client):
 
     # Pasien + unggah CT + AI + diagnosa dokter + rujukan, semuanya oleh Super Admin
     res = sa.post("/pasien/baru", data={"csrf_token": token(sa, "/pasien/baru"), "name": "Budi Mode", "birth_date": "1985-05-05",
-                                       "sex": "L", "phone": "0812 1111 2222"}, follow_redirects=False)
+                                       "sex": "L", "phone": "0812 1111 2222", **CONSENT}, follow_redirects=False)
     assert res.status_code == 303
     with SessionLocal() as db:
         patient = db.scalar(select(Patient).where(Patient.name == "Budi Mode"))
@@ -345,7 +345,7 @@ def test_camera_photo_result_carries_a_caution(make_client, tmp_path):
     rs = make_client()
     register(rs, "RS Uji Foto Kamera", "admin@fotokamera.test")
     csrf = token(rs, "/pasien/baru")
-    assert rs.post("/pasien/baru", data={"csrf_token": csrf, "name": "Pasien Foto Kamera", "birth_date": "1980-05-05", "sex": "P"},
+    assert rs.post("/pasien/baru", data={"csrf_token": csrf, "name": "Pasien Foto Kamera", "birth_date": "1980-05-05", "sex": "P", **CONSENT},
                    follow_redirects=False).status_code == 303
     with SessionLocal() as db:
         patient_id = str(db.scalar(select(Patient.id).where(Patient.name == "Pasien Foto Kamera")))

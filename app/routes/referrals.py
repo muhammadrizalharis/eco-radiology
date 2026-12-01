@@ -15,7 +15,7 @@ from ..labels import REFERRAL_STATUS, URGENCY
 from ..models import Hospital, Referral, User
 from ..security import verify_csrf
 from ..services import audit, grant_access, unique_code
-from .patients import get_patient, patient_url
+from .patients import get_patient, patient_url, require_consent
 
 router = APIRouter()
 
@@ -46,6 +46,7 @@ def referral_list(request: Request, tab: str = "masuk", status: str = "", db: Se
 def referral_form(patient_id: uuid.UUID, request: Request, ke: str = "", db: Session = Depends(get_db),
                   user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", Hospital.id != user.hospital_id)
                            .order_by(Hospital.name)).all()
     studies = [s for s in patient.studies if s.status not in {"unggah"}]
@@ -57,6 +58,7 @@ def referral_form(patient_id: uuid.UUID, request: Request, ke: str = "", db: Ses
 async def create_referral(patient_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
                           user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
+    require_consent(patient)
     form = await request.form()
     to = str(form.get("to_hospital_id", ""))
     urgency = str(form.get("urgency", "biasa"))

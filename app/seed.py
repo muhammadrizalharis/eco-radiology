@@ -242,6 +242,10 @@ def seed_demo(db: Session) -> None:
     db.flush()
     patient = create_patient(db, hospital_id=origin.id, user=users[2], name="Andi Pratama", nik=None,
                              birth_date=date(1993, 6, 15), sex="L", phone="081200000000", address="Jl. Pendidikan No. 10, Makassar")
+    from .privacy import record_consent
+
+    record_consent(db, patient, users[2], {"consent_by": "pasien", "guardian_name": "", "consent_method": "tertulis",
+                                           "consent_obtained_by": users[2].name})
     samples = BASE_DIR / "samples"
     storage = get_storage()
     for offset, (filename, note) in enumerate([("ct-ginjal-nonstone.jpg", "Kontrol nyeri pinggang"),

@@ -1,0 +1,98 @@
+{% extends "portal_base.html" %}
+{% block title %}Kebijakan Privasi{% endblock %}
+{% block top_actions %}<a class="btn sm outline" style="margin-left:auto" href="{{ back }}">{{ icon('arrow-left') }} Kembali</a>{% endblock %}
+{% block content %}
+<article class="card policy" style="padding:2rem">
+  <h1 style="margin-top:0">Kebijakan Privasi ECO-RADIOLOGY</h1>
+  <p class="small muted">Versi {{ version }} · berlaku sejak {{ updated|tgl_panjang }}</p>
+  <p>ECO-RADIOLOGY adalah platform berbagi rekam pencitraan CT Scan dan MRI antar fasilitas pelayanan kesehatan. Kebijakan ini
+    menjelaskan data apa yang diproses, untuk apa, siapa yang dapat mengaksesnya, dan hak Anda. Kebijakan disusun dengan mengacu pada
+    Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP) dan Peraturan Menteri Kesehatan Nomor 24 Tahun 2022
+    tentang Rekam Medis.</p>
+
+  <h2>1. Peran para pihak</h2>
+  <ul>
+    <li><strong>Rumah sakit / fasilitas kesehatan</strong> yang mendaftarkan pasien dan mengunggah pemeriksaan adalah
+      <em>pengendali data pribadi</em> atas rekam medis pasiennya.</li>
+    <li><strong>Pengelola platform ECO-RADIOLOGY</strong> memproses data atas nama fasilitas tersebut (<em>prosesor data pribadi</em>):
+      menyimpan, mengamankan, dan menampilkan data sesuai hak akses.</li>
+  </ul>
+
+  <h2>2. Data yang dikumpulkan</h2>
+  <ul>
+    <li><strong>Identitas pasien:</strong> nama, NIK (opsional), tanggal lahir, jenis kelamin, nomor telepon, alamat, nomor rekam medis RS.</li>
+    <li><strong>Data kesehatan</strong> (data pribadi yang bersifat spesifik menurut UU PDP): citra CT/MRI beserta metadatanya, keterangan
+      klinis, hasil analisis AI, diagnosa dokter, dan data rujukan.</li>
+    <li><strong>Catatan persetujuan pasien:</strong> siapa yang memberi persetujuan, caranya, petugas yang memintanya, waktu, dan versi kebijakan.</li>
+    <li><strong>Akun tenaga kesehatan:</strong> nama, email, peran, data fasilitas, dan dokumen perizinan/akreditasi fasilitas.</li>
+    <li><strong>Catatan keamanan:</strong> log akses (audit log) berisi waktu, akun, tindakan, alamat IP, dan jenis perangkat.</li>
+  </ul>
+
+  <h2>3. Tujuan pemrosesan</h2>
+  <ul>
+    <li>Menyimpan dan menampilkan rekam pencitraan untuk pelayanan kesehatan pasien.</li>
+    <li>Memudahkan rujukan: rumah sakit rujukan dapat melihat citra dan diagnosa tanpa pemeriksaan ulang.</li>
+    <li>Memberikan analisis AI sebagai bahan pertimbangan dokter.</li>
+    <li>Menjaga keamanan sistem, mencegah penyalahgunaan, dan memenuhi kewajiban hukum (termasuk audit akses).</li>
+  </ul>
+  <p>Data tidak dijual dan tidak digunakan untuk iklan.</p>
+
+  <h2>4. Dasar pemrosesan</h2>
+  <ul>
+    <li><strong>Persetujuan</strong> pasien atau walinya, yang dicatat oleh rumah sakit sebelum kartu pasien diterbitkan atau rujukan dibuat.
+      Kartu, QR Code, dan rujukan tidak dapat dibuat bila persetujuan belum dicatat.</li>
+    <li><strong>Kewajiban hukum</strong> fasilitas kesehatan untuk menyelenggarakan rekam medis (Permenkes 24/2022).</li>
+    <li><strong>Pelindungan kepentingan vital</strong> pasien, misalnya pada keadaan gawat darurat.</li>
+  </ul>
+
+  <h2>5. Siapa yang dapat mengakses data</h2>
+  <ul>
+    <li><strong>Rumah sakit yang mengunggah</strong> pemeriksaan dan mendaftarkan pasien.</li>
+    <li><strong>Rumah sakit rujukan</strong> yang menerima rujukan, atau yang memindai kartu/QR pasien atas persetujuan pasien yang
+      menunjukkan kartunya. Setiap pembukaan akses tercatat.</li>
+    <li><strong>Pasien sendiri</strong> melalui QR pada kartu, setelah memasukkan tanggal lahir.</li>
+    <li><strong>Admin platform (Super Admin)</strong>, terbatas untuk verifikasi fasilitas, dukungan teknis, dan penanganan insiden.
+      Tindakannya juga tercatat di audit log.</li>
+  </ul>
+  <p>Data tidak dibagikan kepada pihak lain kecuali diwajibkan oleh peraturan perundang-undangan.</p>
+
+  <h2>6. Hasil analisis AI</h2>
+  <p>Hasil analisis AI adalah <strong>draf pendukung keputusan, bukan diagnosis</strong>. Diagnosis ditetapkan dan ditandatangani oleh
+    dokter. Tidak ada keputusan tentang pasien yang diambil semata-mata oleh sistem otomatis. Analisis dijalankan pada server yang
+    dikelola pengelola platform, bukan layanan AI publik pihak ketiga.</p>
+
+  <h2>7. Masa simpan</h2>
+  <p>Rekam pencitraan disimpan selama diperlukan untuk pelayanan dan sesuai kewajiban penyimpanan rekam medis bagi fasilitas
+    kesehatan (Permenkes 24/2022 mengatur penyimpanan rekam medis elektronik paling singkat 25 tahun sejak kunjungan terakhir pasien).
+    Setelah masa itu, atau bila fasilitas berhenti menggunakan platform, data dihapus atau diserahkan kepada fasilitas pengendali
+    sesuai kesepakatan. Log keamanan disimpan selama diperlukan untuk audit.</p>
+
+  <h2>8. Keamanan</h2>
+  <ul>
+    <li>Koneksi ke platform dienkripsi (HTTPS); kata sandi disimpan sebagai hash, bukan teks asli.</li>
+    <li>Akses dibatasi per rumah sakit dan per peran; satu akun hanya aktif di satu perangkat; tersedia verifikasi dua langkah (kode
+      autentikator).</li>
+    <li>Berkas citra dan dokumen fasilitas tidak dapat diakses publik; setiap akses ke data pasien tercatat di audit log.</li>
+    <li>Data dicadangkan secara berkala dalam bentuk terenkripsi ke penyimpanan terpisah.</li>
+    <li>Bila terjadi kegagalan pelindungan data pribadi, pasien dan fasilitas terdampak diberi tahu paling lambat 3 × 24 jam sesuai UU PDP.</li>
+  </ul>
+
+  <h2>9. Hak pasien</h2>
+  <p>Sesuai UU PDP, pasien (atau walinya) berhak:</p>
+  <ul>
+    <li>mendapat informasi tentang pemrosesan datanya;</li>
+    <li>mengakses dan memperoleh salinan data, serta melengkapi atau memperbaiki data yang tidak akurat;</li>
+    <li>menarik kembali persetujuan, serta meminta penghentian pemrosesan, pembatasan, atau penghapusan data, sepanjang tidak
+      bertentangan dengan kewajiban penyimpanan rekam medis;</li>
+    <li>mengajukan keberatan atas keputusan yang semata-mata didasarkan pada pemrosesan otomatis;</li>
+    <li>menggugat dan menerima ganti rugi atas pelanggaran pemrosesan datanya.</li>
+  </ul>
+  <p>Permintaan diajukan melalui rumah sakit tempat pasien terdaftar. Rumah sakit menindaklanjutinya bersama pengelola platform.</p>
+
+  <h2>10. Kontak</h2>
+  <p>{{ contact or "Hubungi bagian rekam medis atau admin rumah sakit tempat Anda terdaftar. Rumah sakit akan meneruskan permintaan yang memerlukan tindakan pengelola platform ECO-RADIOLOGY." }}</p>
+
+  <h2>11. Perubahan kebijakan</h2>
+  <p>Kebijakan ini dapat diperbarui. Setiap versi diberi nomor dan tanggal; persetujuan pasien mencatat versi yang berlaku saat itu.</p>
+</article>
+{% endblock %}

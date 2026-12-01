@@ -27,7 +27,8 @@
     <p class="hint">Minimal 8 karakter, kombinasi huruf dan angka.</p>
     <div class="{{ cls(errors, 'agree') }}">
       <label class="check top"><input type="checkbox" name="agree" value="1" required {{ 'checked' if form.agree }}>
-        <span>Saya menyatakan data di atas benar sesuai dokumen resmi, dan saya berwenang mendaftarkan fasilitas ini.</span></label>
+        <span>Saya menyatakan data di atas benar sesuai dokumen resmi, saya berwenang mendaftarkan fasilitas ini, dan saya telah membaca
+          <a href="/kebijakan-privasi" target="_blank" rel="noopener">Kebijakan Privasi</a>.</span></label>
       {{ err(errors, 'agree') }}</div>
     <button class="btn lg block mt-1" type="submit">{{ icon('circle-check') }} Kirim pendaftaran</button>
   </form>

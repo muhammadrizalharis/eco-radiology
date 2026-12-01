@@ -1,0 +1,18 @@
+{% macro consent_fields(form, givers, methods, default_officer) -%}
+<div class="field">
+  <label class="check top"><input type="checkbox" name="consent" value="1" required {{ 'checked' if form.consent }}>
+    <span><strong>Pasien/wali telah memberikan persetujuan</strong> atas pencatatan, penyimpanan, dan pembagian data pencitraan
+      ke rumah sakit rujukan sesuai <a href="/kebijakan-privasi" target="_blank" rel="noopener">Kebijakan Privasi</a>.</span></label>
+</div>
+<div class="grid grid-2">
+  <div class="field"><label>Persetujuan diberikan oleh *</label>
+    <select name="consent_by" required>{% for k, v in givers.items() %}<option value="{{ k }}" {{ 'selected' if (form.consent_by or 'pasien') == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Nama wali</label><input type="text" name="guardian_name" value="{{ form.guardian_name or '' }}" maxlength="200">
+    <div class="hint">Wajib bila persetujuan diberikan wali/keluarga.</div></div>
+</div>
+<div class="grid grid-2">
+  <div class="field"><label>Cara persetujuan *</label>
+    <select name="consent_method" required><option value="">— Pilih —</option>{% for k, v in methods.items() %}<option value="{{ k }}" {{ 'selected' if form.consent_method == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Diminta oleh (petugas)</label><input type="text" name="consent_obtained_by" value="{{ form.consent_obtained_by or default_officer }}" maxlength="200"></div>
+</div>
+{%- endmacro %}
