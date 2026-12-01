@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import re
 import signal
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -15,7 +17,7 @@ from PIL import Image
 
 from .config import get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
-from .imaging import convert_files, to_png, to_thumbnail
+from .imaging import convert_files, to_png, to_png16, to_thumbnail, viewer_info
 from .labels import SPECIALIST_TASKS
 from .models import AIResult, Job, Study
 from .services import claim_job, enqueue, requeue_stale_jobs
@@ -27,6 +29,15 @@ _running = True
 
 def slice_key(study_id, index: int) -> str:
     return f"studies/{study_id}/slices/{index:04d}.png"
+
+
+def hf_key(study_id, index: int) -> str:
+    """PNG 16-bit nilai asli (HU untuk CT) untuk window/level di penampil."""
+    return f"studies/{study_id}/slices/hf/{index:04d}.png"
+
+
+def viewer_key(study_id) -> str:
+    return f"studies/{study_id}/slices/viewer.json"
 
 
 def thumb_key(study_id) -> str:
@@ -56,10 +67,12 @@ def process_study(db, study: Study) -> None:
             target = tmpdir / f"{index:05d}_{_safe_name(item.filename)}"
             storage.download_to(item.object_key, target)
             paths.append(target)
-        result = convert_files(paths, study.modality, study.region, tmpdir, settings.max_preview_slices)
+        result = convert_files(paths, study.modality, study.region, tmpdir, settings.max_preview_slices,
+                               keep_raw=settings.viewer_hifi)
     storage.delete_prefix(f"studies/{study.id}/slices/")
     for index, item in enumerate(result.slices):
         storage.put_bytes(slice_key(study.id, index), to_png(item.pixels), "image/png")
+    hifi_slices, hifi_bytes = _write_viewer_data(storage, study.id, result)
     if result.slices:
         middle = result.slices[len(result.slices) // 2].pixels
         storage.put_bytes(thumb_key(study.id), to_thumbnail(middle), "image/jpeg")
@@ -67,6 +80,7 @@ def process_study(db, study: Study) -> None:
     meta.update(result.meta)
     meta["series"] = result.series
     meta["skipped"] = result.skipped[:50]
+    meta["hifi_slices"], meta["hifi_bytes"] = hifi_slices, hifi_bytes
     study.meta = meta
     study.num_slices = len(result.slices)
     has_pdf = any(item.kind == "pdf" for item in study.files)
@@ -81,6 +95,89 @@ def process_study(db, study: Study) -> None:
     study.status = "analisis_ai"
     enqueue(db, "ai", study.id)
     db.commit()
+
+
+def _write_viewer_data(storage, study_id, result) -> tuple[int, int]:
+    """Simpan PNG 16-bit per slice + viewer.json. Mengembalikan (jumlah slice 16-bit, total byte)."""
+    if not result.slices:
+        return 0, 0
+    count = total = 0
+    for index, item in enumerate(result.slices):
+        if item.raw is None:
+            continue
+        data = to_png16(item.raw, result.viewer_series[item.series]["hf"])
+        storage.put_bytes(hf_key(study_id, index), data, "image/png")
+        count += 1
+        total += len(data)
+    info = json.dumps(viewer_info(result), separators=(",", ":")).encode()
+    storage.put_bytes(viewer_key(study_id), info, "application/json")
+    return count, total
+
+
+def load_viewer_info(study: Study) -> dict:
+    """viewer.json studi; studi lama (tanpa data 16-bit) mendapat versi ringkas dari meta seri."""
+    try:
+        info = json.loads(get_storage().get_bytes(viewer_key(study.id)))
+        if len(info.get("slices", [])) == study.num_slices:
+            return info
+    except Exception:
+        pass
+    series = (study.meta or {}).get("series") or [{"name": "Citra", "start": 0, "count": study.num_slices}]
+    slices = [{"s": 0} for _ in range(study.num_slices)]
+    output = []
+    for number, item in enumerate(series):
+        start, count = int(item.get("start", 0)), int(item.get("count", 0))
+        for index in range(max(0, start), min(study.num_slices, start + count)):
+            slices[index]["s"] = number
+        output.append({"name": item.get("name", ""), "start": start, "count": count, "modality": study.modality,
+                       "unit": "", "desc": "", "wl0": None, "hf": None})
+    return {"version": 1, "series": output, "slices": slices}
+
+
+def backfill_viewer(db, study: Study) -> bool:
+    """Lengkapi studi lama (hanya preview 8-bit) dengan data 16-bit, tanpa mengubah slice, AI, atau diagnosa."""
+    settings = get_settings()
+    storage = get_storage()
+    if study.status in {"unggah", "diproses"} or not study.num_slices:
+        return False
+    with tempfile.TemporaryDirectory(prefix="eco_") as tmp:
+        tmpdir = Path(tmp)
+        paths = []
+        for index, item in enumerate(study.files):
+            if item.kind == "pdf":
+                continue
+            target = tmpdir / f"{index:05d}_{_safe_name(item.filename)}"
+            storage.download_to(item.object_key, target)
+            paths.append(target)
+        result = convert_files(paths, study.modality, study.region, tmpdir, settings.max_preview_slices)
+    if len(result.slices) != study.num_slices:
+        log.warning("Studi %s: jumlah slice berbeda (%s ≠ %s), dilewati", study.id, len(result.slices), study.num_slices)
+        return False
+    storage.delete_prefix(f"studies/{study.id}/slices/hf/")
+    count, total = _write_viewer_data(storage, study.id, result)
+    meta = dict(study.meta or {})
+    meta["hifi_slices"], meta["hifi_bytes"] = count, total
+    study.meta = meta
+    db.commit()
+    return True
+
+
+def backfill_all(study_ids: list[str] | None = None) -> int:
+    done = 0
+    with SessionLocal() as db:
+        query = db.query(Study).filter(Study.num_slices > 0)
+        studies = [s for s in query.all() if not study_ids or str(s.id) in study_ids]
+        for study in studies:
+            if not study_ids and (study.meta or {}).get("hifi_slices") is not None:
+                continue
+            try:
+                if backfill_viewer(db, study):
+                    done += 1
+                    log.info("Studi %s: data penampil 16-bit dibuat", study.id)
+            except Exception:
+                db.rollback()
+                log.exception("Studi %s: gagal membuat data penampil", study.id)
+    return done
 
 
 def _load_slice(study_id, index: int) -> np.ndarray:
@@ -256,6 +353,11 @@ def _stop(*_args):
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if "--isi-penampil" in sys.argv:
+        # python -m app.worker --isi-penampil [id_studi ...] : lengkapi studi lama dengan data 16-bit.
+        ids = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+        log.info("Selesai: %s studi diperbarui", backfill_all(ids or None))
+        return
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     for _attempt in range(30):

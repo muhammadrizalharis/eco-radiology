@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from ..models import Patient, Referral, Study, User
 from ..security import birthdate_limiter, scan_limiter, verify_csrf
 from ..services import age_years, audit, grant_access
 from ..storage import get_storage
-from ..worker import slice_key, thumb_key
+from ..worker import hf_key, load_viewer_info, slice_key, thumb_key
 
 router = APIRouter()
 PORTAL_MINUTES = 30
@@ -144,6 +144,26 @@ def portal_slice(token: str, study_id: uuid.UUID, index: int, request: Request, 
         raise HTTPException(404, "Slice tidak ada.")
     return Response(get_storage().get_bytes(slice_key(study.id, index)), media_type="image/png",
                     headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/p/{token}/pemeriksaan/{study_id}/viewer.json")
+def portal_viewer_data(token: str, study_id: uuid.UUID, request: Request, db: Session = Depends(get_db)):
+    patient = _require_portal(request, db, token)
+    study = _portal_study(patient, study_id)
+    return JSONResponse(load_viewer_info(study), headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/p/{token}/pemeriksaan/{study_id}/slice16/{index}.png")
+def portal_slice16(token: str, study_id: uuid.UUID, index: int, request: Request, db: Session = Depends(get_db)):
+    patient = _require_portal(request, db, token)
+    study = _portal_study(patient, study_id)
+    if not 0 <= index < study.num_slices:
+        raise HTTPException(404, "Slice tidak ada.")
+    try:
+        data = get_storage().get_bytes(hf_key(study.id, index))
+    except Exception as exc:
+        raise HTTPException(404, "Data 16-bit tidak ada.") from exc
+    return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/p/{token}/pemeriksaan/{study_id}/thumb.jpg")

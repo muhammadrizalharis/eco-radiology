@@ -74,7 +74,7 @@ Semua nama, nomor, dan kode pada gambar adalah data demo rekaan. Citra CT pada g
 | Fitur | Keterangan |
 |---|---|
 | Unggah | DICOM, folder DICOM, ZIP, NIfTI, JPG/PNG, PDF, dan foto kamera. Orientasi foto dikoreksi dan area pemindaian dipotong otomatis. Hasil dari foto kamera diberi peringatan "belum tervalidasi". |
-| Penampil | Gulir potongan, perbesar dan geser, kecerahan dan kontras, balik warna, peta sorotan model. |
+| Penampil | Penampil kanvas untuk telaah cepat (bukan penampil diagnostik bersertifikat): gulir slice dengan roda tetikus, usap, penggeser, atau tombol ↑↓/PgUp/PgDn/Home/End; cine dengan pilihan fps; slice di sekitar dimuat lebih dulu. Seri DICOM baru: window/level langsung dalam HU (seret klik kanan, preset Otak, Subdural, Stroke, Tulang, Paru, Abdomen, Mediastinum), ukur jarak dalam mm dari PixelSpacing, dan nilai HU di titik. Perbesar, geser, cubit di HP, putar, balik, balik warna, layar penuh. Keterangan seri tanpa identitas pasien. Peta sorotan model ditumpuk atau berdampingan dengan pengatur opasitas. Citra non-DICOM dan pemeriksaan lama memakai kecerahan dan kontras. |
 | Hasil AI | Nama penyakit, saran kode ICD-10, tingkat keyakinan, sensitivitas dan presisi terukur, skor per potongan. |
 | Diagnosa dokter | Diagnosa kerja, kode ICD-10, temuan, kesan, rekomendasi, dan kesesuaian dengan AI. Laporan dapat dicetak atau disimpan sebagai PDF. |
 
@@ -160,6 +160,11 @@ flowchart LR
   (`SELECT … FOR UPDATE SKIP LOCKED`), mengonversi berkas, dan menjalankan model.
 - Citra asli, potongan hasil konversi, gambar mini, dan peta sorotan disimpan di penyimpanan objek. Bucket tidak publik;
   citra hanya disajikan lewat aplikasi setelah hak akses diperiksa.
+- Untuk penampil, worker juga menyimpan tiap slice sebagai PNG 16-bit tanpa kompresi rugi (`slices/hf/`) beserta
+  `viewer.json` (jarak piksel, tebal slice, lokasi, window bawaan). Satu slice 512×512 kira-kira 150–250 KB, dibanding
+  sekitar 45 KB untuk pratinjau 8-bit; 600 slice menambah paling banyak sekitar 120 MB per pemeriksaan. Pemeriksaan lama
+  yang berkas aslinya masih ada dapat dilengkapi dengan `docker compose exec worker python -m app.worker --isi-penampil
+  [id_pemeriksaan ...]`; tanpa argumen semua pemeriksaan diperiksa.
 - Penyimpanan objek dapat diganti ke layanan S3 mana pun lewat `S3_ENDPOINT`, `S3_ACCESS_KEY`, dan `S3_SECRET_KEY`.
 - Bila instans Ollama utama tidak menjawab dalam `VLM_QUICK_TIMEOUT` detik, instans di `OLLAMA_FALLBACK_URLS` dicoba berurutan.
   Instans yang tidak menjawab dilewati selama 10 menit, agar permintaan berikutnya tidak ikut menunggu.
@@ -208,6 +213,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `VLM_MODEL`, `VLM_FALLBACK_MODEL`, `TRANSLATE_MODELS`, `VLM_TIMEOUT` | | Nama model dan batas waktu. |
 | `VLM_QUICK_TIMEOUT` | | Batas waktu percobaan pertama bila ada instans Ollama cadangan (bawaan 60 detik; 0 untuk mematikan). |
 | `MAX_UPLOAD_MB`, `MAX_PREVIEW_SLICES` | | Batas ukuran unggahan dan jumlah potongan yang disimpan. |
+| `VIEWER_HIFI` | | `true` (bawaan): worker menyimpan salinan 16-bit tiap slice untuk window/level dan nilai HU di penampil. `false` menghemat penyimpanan; penampil kembali ke kecerahan dan kontras. |
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
 | `APP_PORT` | | Port aplikasi, bawaan 8096. |
 | `CSP_EXTRA_SCRIPT_SRC`, `CSP_EXTRA_CONNECT_SRC` | | Asal HTTPS tambahan yang diizinkan Content-Security-Policy, dipisah spasi. Hanya perlu bila proxy Anda menyisipkan skrip pihak ketiga. |

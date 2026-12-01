@@ -18,6 +18,16 @@ os.environ.update({
     "SEED_DEMO": "false",
     "VLM_ENABLED": "true",
 })
+# Batasi thread pustaka numerik agar pengujian tidak memakai semua inti server bersama.
+for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "TORCH_NUM_THREADS"):
+    os.environ.setdefault(_name, "4")
+try:
+    import torch
+
+    torch.set_num_threads(int(os.environ["TORCH_NUM_THREADS"]))
+    torch.set_num_interop_threads(2)
+except Exception:
+    pass
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

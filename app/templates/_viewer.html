@@ -1,0 +1,59 @@
+{# Penampil citra bersama (RS, analisis cepat, portal rujukan). Logika di /static/js/viewer.js. #}
+{% macro viewer(cfg, title, count=0, series=[], heat=false, auto=false, title_id="", note="") -%}
+<section class="viewer" id="viewer" data-viewer='{{ cfg|tojson }}'{% if auto %} data-viewer-auto{% endif %}>
+  <div class="viewer-bar">
+    <span class="title"{% if title_id %} id="{{ title_id }}"{% endif %}>{{ title }}</span>
+    <div class="vtools" role="toolbar" aria-label="Alat penampil">
+      <button type="button" data-tool="gulir" title="Alat gulir slice (seret naik/turun)" aria-label="Gulir slice">{{ icon('layers') }}</button>
+      <button type="button" data-tool="geser" title="Alat geser/pan (atau seret tombol tengah)" aria-label="Geser">{{ icon('move') }}</button>
+      <button type="button" data-tool="wl" title="Alat window/level (atau seret klik kanan)" aria-label="Window/level">{{ icon('sun-moon') }}</button>
+      <button type="button" data-tool="ukur" title="Ukur jarak (mm)" aria-label="Ukur jarak">{{ icon('ruler') }}</button>
+      <button type="button" data-tool="probe" title="Nilai piksel / HU di titik" aria-label="Nilai piksel">{{ icon('crosshair') }}</button>
+      <i class="vt-sep" aria-hidden="true"></i>
+      <button type="button" data-act="zoom-in" title="Perbesar (+)" aria-label="Perbesar">{{ icon('plus') }}</button>
+      <button type="button" data-act="zoom-out" title="Perkecil (−)" aria-label="Perkecil">{{ icon('minus') }}</button>
+      <button type="button" data-act="fit" title="Sesuaikan layar (klik ganda)" aria-label="Sesuaikan layar">{{ icon('scan') }}</button>
+      <button type="button" data-act="invert" title="Invert (i)" aria-label="Invert">{{ icon('contrast') }}</button>
+      <button type="button" data-act="rotate" title="Putar 90° (r)" aria-label="Putar">{{ icon('rotate-cw') }}</button>
+      <button type="button" data-act="flip-h" title="Balik kiri–kanan (h)" aria-label="Balik horizontal">{{ icon('flip-horizontal') }}</button>
+      <button type="button" data-act="flip-v" title="Balik atas–bawah (v)" aria-label="Balik vertikal">{{ icon('flip-vertical') }}</button>
+      <button type="button" data-act="clear" title="Hapus ukuran" aria-label="Hapus ukuran">{{ icon('trash-2') }}</button>
+      <button type="button" data-act="reset" title="Reset tampilan (0)" aria-label="Reset">{{ icon('rotate-ccw') }}</button>
+      <button type="button" data-act="info" class="on" title="Tampilkan/sembunyikan keterangan" aria-label="Keterangan">{{ icon('info') }}</button>
+      {% if heat %}<button type="button" data-heat title="Heatmap AI (Grad-CAM)" aria-label="Heatmap AI">{{ icon('activity') }}</button>{% endif %}
+      <button type="button" data-fullscreen title="Layar penuh (f)" aria-label="Layar penuh">{{ icon('maximize') }}</button>
+    </div>
+  </div>
+  <div class="viewer-stage" data-stage tabindex="0" aria-label="Citra; gulir untuk berpindah slice">
+    {% if caller is defined %}{{ caller() }}{% endif %}
+    <div class="vo tl" data-ov="tl"></div><div class="vo tr" data-ov="tr"></div>
+    <div class="vo bl" data-ov="bl"></div><div class="vo br" data-ov="br"></div>
+    <span class="marker r" data-marker="r">R</span><span class="marker l" data-marker="l">L</span>
+    <span class="vloading" data-loading hidden></span>
+  </div>
+  <div class="viewer-controls" data-row-slice{% if count < 2 %} hidden{% endif %}>
+    <button type="button" class="vbtn" data-act="play" title="Putar cine (spasi)" aria-label="Putar cine">{{ icon('play') }}</button>
+    <select data-fps aria-label="Kecepatan cine">
+      {% for f in [5, 10, 15, 20, 30] %}<option value="{{ f }}"{% if f == 10 %} selected{% endif %}>{{ f }} fps</option>{% endfor %}
+    </select>
+    <input type="range" min="0" max="{{ [count - 1, 0]|max }}" value="0" data-slider aria-label="Slice">
+    <span class="vcount" data-counter></span>
+    {% if series|length > 1 %}
+    <select data-series aria-label="Seri">
+      {% for s in series %}<option value="{{ s.start }}">{{ s.name }} ({{ s.count }})</option>{% endfor %}
+    </select>{% endif %}
+  </div>
+  <div class="viewer-controls" data-row-wl{% if not count %} hidden{% endif %}>
+    <label class="vfield">Window <select data-preset aria-label="Preset window"></select></label>
+    <span class="vfield" data-bc><span>Kecerahan</span><input type="range" min="40" max="200" value="100" data-brightness aria-label="Kecerahan"></span>
+    <span class="vfield" data-bc><span>Kontras</span><input type="range" min="40" max="250" value="100" data-contrast aria-label="Kontras"></span>
+    {% if heat %}
+    <span class="vfield" data-heatrow hidden><span>Heatmap</span>
+      <select data-heatmode aria-label="Mode heatmap"><option value="off">Mati</option><option value="overlay">Tumpang</option><option value="side">Berdampingan</option></select>
+      <input type="range" min="0" max="100" value="60" data-opacity aria-label="Opasitas heatmap"></span>
+    {% endif %}
+  </div>
+  {% if note %}<div class="viewer-controls vnote">{{ note }}</div>{% endif %}
+  <div class="thumbs" data-thumbs></div>
+</section>
+{%- endmacro %}

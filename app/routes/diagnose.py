@@ -21,7 +21,7 @@ from ..models import Diagnosis, Job, Patient, PatientAccess, Study, StudyFile, U
 from ..security import verify_csrf
 from ..services import audit, can_view_study, enqueue, has_patient_access, unique_code
 from ..storage import get_storage
-from ..worker import slice_key, thumb_key
+from ..worker import hf_key, load_viewer_info, slice_key, thumb_key
 
 router = APIRouter()
 MAX_FILES_PER_REQUEST = 300
@@ -240,6 +240,20 @@ def slice_image(study_id: uuid.UUID, index: int, db: Session = Depends(get_db), 
     if not 0 <= index < study.num_slices:
         raise HTTPException(404, "Slice tidak ada.")
     return _stream(slice_key(study.id, index), "image/png")
+
+
+@router.get("/pemeriksaan/{study_id}/viewer.json")
+def viewer_data(study_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
+    study = get_study(db, user, study_id)
+    return JSONResponse(load_viewer_info(study), headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/pemeriksaan/{study_id}/slice16/{index}.png")
+def slice_image16(study_id: uuid.UUID, index: int, db: Session = Depends(get_db), user: User = Depends(require_hospital_user)):
+    study = get_study(db, user, study_id)
+    if not 0 <= index < study.num_slices:
+        raise HTTPException(404, "Slice tidak ada.")
+    return _stream(hf_key(study.id, index), "image/png")
 
 
 @router.get("/pemeriksaan/{study_id}/thumb.jpg")
