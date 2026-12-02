@@ -23,6 +23,8 @@ os.environ.update({
     "RS_AUTO_APPROVE": "true",
     "SEED_DEMO": "false",
     "VLM_ENABLED": "true",
+    # detektor lesi sungguhan (models/lesi) tidak dipakai uji; tests/test_lesi.py memasang detektor palsu
+    "LESI_DIR": str(_TMP / "lesi"),
     # seluruh alur web diuji dengan enkripsi penyimpanan aktif (kunci acak sekali pakai)
     "STORAGE_ENCRYPTION_KEY": base64.b64encode(os.urandom(32)).decode(),
 })

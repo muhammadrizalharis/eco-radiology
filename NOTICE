@@ -18,3 +18,8 @@ Repositori ini menyertakan karya pihak lain dengan lisensinya masing-masing:
 
 Bobot model yang disediakan sebagai GitHub Release bukan bagian dari lisensi ini; pemakaiannya tunduk pada
 ketentuan dataset yang dipakai untuk melatihnya.
+
+Bobot detektor lesi (rilis lesi-v1: BHSD, AISD, Figshare brain tumor, LIDC-IDRI, COVID-19-CT-Seg, KiTS23, KSSD2025)
+dilatih dengan Ultralytics YOLO11 (https://github.com/ultralytics/ultralytics), lisensi AGPL-3.0; menurut ketentuan
+Ultralytics, bobot hasil pelatihannya tunduk pada AGPL-3.0 kecuali memakai lisensi Enterprise. Repositori ini tidak memuat
+kode Ultralytics: pra-pemrosesan, dekode keluaran, dan NMS di app/ai/lesi.py ditulis tersendiri dengan numpy.

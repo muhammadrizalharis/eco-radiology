@@ -225,6 +225,86 @@ def run_specialist(db, study: Study, result: AIResult) -> int | None:
     return None if out["normal"] else out["slice"]
 
 
+def _raw_loader(study: Study):
+    """Fungsi i → (pratinjau RGB, nilai asli float32 atau None). Nilai asli (HU/intensitas) ada untuk DICOM/NIfTI."""
+    storage = get_storage()
+    info = load_viewer_info(study)
+    series, slices = info.get("series", []), info.get("slices", [])
+
+    def load(index: int):
+        preview = _load_slice(study.id, index)
+        raw = None
+        entry = slices[index] if index < len(slices) else {}
+        mapping = series[entry.get("s", 0)].get("hf") if entry.get("hf") and entry.get("s", 0) < len(series) else None
+        if mapping:
+            try:
+                stored = np.asarray(Image.open(io.BytesIO(storage.get_bytes(hf_key(study.id, index)))), dtype=np.float32)
+                if stored.shape[:2] == preview.shape[:2]:
+                    raw = stored * float(mapping["slope"]) + float(mapping["intercept"])
+            except Exception:
+                log.warning("Studi %s slice %s: data 16-bit tidak terbaca, detektor memakai pratinjau", study.id, index)
+        return preview, raw
+
+    return load
+
+
+def run_lesion(db, study: Study, result: AIResult, spec: dict[str, dict]) -> None:
+    """Bantu deteksi lesi (YOLO11s ONNX): kotak lesi per slice. spec = hasil model klasifikasi (task → details)."""
+    from .ai import lesi
+
+    settings = get_settings()
+    names = lesi.planned(study.modality, study.region)
+    run, skipped = [], []
+    for name in names:
+        ok, reason = lesi.gate(name, spec)
+        (run if ok else skipped).append(name)
+        if not ok:
+            log.info("Detektor %s dilewati: %s", name, reason)
+    titles = ", ".join(lesi.DETECTORS[n]["title"] for n in skipped)
+    if not run:
+        result.status = "dilewati"
+        result.error = (f"Detektor lesi ({titles}) tidak dijalankan karena model klasifikasi tidak menemukan kelainan yang relevan."
+                        if skipped else "Detektor lesi tidak tersedia untuk pemeriksaan ini.")
+        result.details = {"skipped": skipped, "models": [], "detections": []}
+        result.finished_at = _now()
+        db.commit()
+        return
+    result.status = "proses"
+    db.commit()
+    focus = []
+    for details in spec.values():
+        if details.get("slice") is not None and not details.get("normal"):
+            focus.append(int(details["slice"]))
+        focus += [int(t["index"]) for t in details.get("top_slices", [])[:3] if t.get("index") is not None]
+    indices = lesi.pick_slices(study.num_slices, settings.lesi_max_slices, focus)
+    started = time.monotonic()
+    out = lesi.detect(run, indices, _raw_loader(study), study.region)
+    out["seconds"] = round(time.monotonic() - started, 2)
+    out["skipped"] = skipped
+    out["slices_total"] = study.num_slices
+    top = out["detections"][0] if out["detections"] else None
+    scope = f"{out['slices_analyzed']} dari {study.num_slices} slice" if study.num_slices > 1 else "citra ini"
+    if top:
+        result.label = f"Bantu deteksi: {top['label']} {top['conf']:.0%}" + (f" (slice {top['i'] + 1})" if study.num_slices > 1 else "")
+        result.confidence = top["conf"]
+        parts = [f"{c['label']} (maks {c['conf']:.0%}" + (f", {c['slices']} slice" if study.num_slices > 1 else "") + ")"
+                 for c in sorted(out["classes"], key=lambda c: -c["conf"])]
+        result.summary = (f"Detektor lesi menandai {out['total']} kotak dengan keyakinan ≥ {out['conf']:.0%} pada {scope}: "
+                          f"{'; '.join(parts)}. Kotak adalah bantu deteksi, bukan diagnosis — periksa langsung pada citra.")
+    else:
+        result.label = "Bantu deteksi: tidak ada kotak lesi"
+        result.confidence = None
+        result.summary = (f"Detektor lesi tidak menandai kotak dengan keyakinan ≥ {out['conf']:.0%} pada {scope}. "
+                          "Tidak adanya kotak tidak menyingkirkan kelainan.")
+    if skipped:
+        result.summary += f" Tidak dijalankan: {titles} (model klasifikasi tidak menemukan kelainan yang relevan)."
+    result.details = out
+    result.model_name = "YOLO11s detektor lesi (" + ", ".join(lesi.DETECTORS[n]["dataset"] for n in run) + ")"
+    result.status = "selesai"
+    result.finished_at = _now()
+    db.commit()
+
+
 def _representative(study: Study, prefer: int | None) -> list[int]:
     count = study.num_slices
     series = (study.meta or {}).get("series") or [{"start": 0, "count": count}]
@@ -306,6 +386,10 @@ def run_ai(db, study: Study, use_cache: bool = True) -> None:
     planned = []
     if mode == "deteksi":
         planned += [f"spec:{t}" for t in SPECIALIST_TASKS.get((study.modality, study.region), []) if specialist.available(t)]
+        from .ai import lesi
+
+        if lesi.planned(study.modality, study.region):
+            planned.append("lesi")
     planned.append("medgemma")
     results = {}
     for engine in planned:
@@ -327,6 +411,19 @@ def run_ai(db, study: Study, use_cache: bool = True) -> None:
         except Exception as exc:
             log.exception("AI spesialis %s gagal", engine)
             db.rollback()
+            item.status, item.error = "gagal", str(exc)[:1000]
+            item.finished_at = _now()
+            db.commit()
+    if "lesi" in results:
+        spec = {e.split(":", 1)[1]: (r.details or {}) for e, r in results.items() if e.startswith("spec:") and r.status == "selesai"}
+        try:
+            run_lesion(db, study, results["lesi"], spec)
+            found = (results["lesi"].details or {}).get("detections") or []
+            prefer = prefer if prefer is not None or not found else found[0]["i"]
+        except Exception as exc:
+            log.exception("Detektor lesi gagal")
+            db.rollback()
+            item = results["lesi"]
             item.status, item.error = "gagal", str(exc)[:1000]
             item.finished_at = _now()
             db.commit()

@@ -106,7 +106,7 @@
     constructor(root, opts) {
       this.root = root;
       this.opts = Object.assign({ count: 0, base: "", hfBase: "", info: "", start: 0, box: null, boxIndex: null, boxLabel: "",
-        heat: null, series: [], modality: "" }, opts || {});
+        lesions: [], heat: null, series: [], modality: "" }, opts || {});
       this.q = (sel) => root.querySelector(sel);
       this.stage = this.q("[data-stage]");
       this.thumbs = this.q("[data-thumbs]");
@@ -255,7 +255,7 @@
       this.stop();
       this.sources = list.slice();
       this.gen = (this.gen || 0) + 1;
-      this.opts.box = null; this.opts.heat = null; this.opts.series = []; this.info = null;
+      this.opts.box = null; this.opts.lesions = []; this.opts.heat = null; this.opts.series = []; this.info = null;
       this.cache.clear(); this.cacheBytes = 0; this.pending.clear(); this.failed.clear(); this.measures.clear();
       this.heatMode = "off"; this.wl = null; this.wlSeries = -1; this.workKey = "";
       const ph = this.q("[data-placeholder]");
@@ -594,6 +594,10 @@
       ctx.fillStyle = color; ctx.fillText(text, x + 4, y - 2);
     }
 
+    lesionsHere() {
+      return (this.opts.lesions || []).filter((d) => d.i === this.index);
+    }
+
     drawAnnotations(ctx, m, img) {
       const tp = (x, y) => m.transformPoint(new DOMPoint(x, y));
       const box = this.opts.box;
@@ -609,6 +613,28 @@
           ctx.fillStyle = "#fff"; ctx.fillText(this.opts.boxLabel, top.x + 4, top.y - 6);
         }
       }
+      // kotak bantu deteksi lesi (detektor YOLO): hijau, label kelas + keyakinan
+      // label disusun dari keyakinan tertinggi; label yang menumpuk label lain dilewati (kotaknya tetap digambar)
+      const placed = [];
+      const lesions = this.lesionsHere().slice().sort((a, b) => b.conf - a.conf);
+      const tops = lesions.map((d) => {
+        const pts = [[d.x, d.y], [d.x + d.w, d.y], [d.x + d.w, d.y + d.h], [d.x, d.y + d.h]].map(([x, y]) => tp(x * img.w, y * img.h));
+        ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 2; ctx.beginPath();
+        pts.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+        return pts.reduce((a, p) => (p.y < a.y || (p.y === a.y && p.x < a.x) ? p : a));
+      });
+      lesions.forEach((d, k) => {
+        const top = tops[k];
+        const text = `${d.short || d.label} ${Math.round(d.conf * 100)}%`;
+        ctx.font = "700 12px Inter, system-ui, sans-serif";
+        const w = ctx.measureText(text).width + 10;
+        const y = top.y - 20 < 0 ? top.y + 1 : top.y - 20;
+        const r = { x: top.x - 1, y, w, h: 19 };
+        if (placed.some((q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) return;
+        placed.push(r);
+        ctx.fillStyle = "rgba(22,101,52,.92)"; ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.fillStyle = "#fff"; ctx.fillText(text, top.x + 4, y + 14);
+      });
       const list = (this.measures.get(this.index) || []).concat(this.draft ? [this.draft] : []);
       for (const ms of list) {
         const a = tp(ms.a.x, ms.a.y), b = tp(ms.b.x, ms.b.y);
@@ -686,6 +712,8 @@
       if (img) br.push(`Zoom ${Math.round(this.fitScale(this.viewports()[0], img) * this.view.zoom * 100)}%`);
       if (this.view.rot || this.view.flipH || this.view.flipV) br.push([this.view.rot ? `Putar ${this.view.rot * 90}°` : "", this.view.flipH ? "Balik H" : "", this.view.flipV ? "Balik V" : ""].filter(Boolean).join(" · "));
       if (this.opts.heat && this.heatMode !== "off" && this.opts.boxIndex !== this.index && this.opts.boxIndex !== null) br.push(`Heatmap di slice ${this.opts.boxIndex + 1}`);
+      const nl = this.lesionsHere().length;
+      if (nl) br.push(`Bantu deteksi: ${nl} kotak (bukan diagnosis)`);
       const pt = this.probeText(); if (pt) br.push(pt);
       if (this.loadError) br.push("Gagal memuat slice");
       const put = (el, lines) => { if (el) el.textContent = lines.join("\n"); };
@@ -712,12 +740,15 @@
       const set = new Set();
       for (let k = 0; k < want; k++) set.add(Math.round((k * (n - 1)) / Math.max(want - 1, 1)));
       if (this.opts.boxIndex !== null && this.opts.boxIndex !== undefined) set.add(this.opts.boxIndex);
+      const marked = new Set((this.opts.lesions || []).map((d) => d.i));
+      marked.forEach((i) => set.add(i));
       const io = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
         for (const en of entries) if (en.isIntersecting) { en.target.style.backgroundImage = `url("${en.target.dataset.src}")`; io.unobserve(en.target); }
       }, { root: this.thumbs, rootMargin: "200px" }) : null;
       [...set].sort((a, b) => a - b).forEach((i) => {
         const b = document.createElement("button");
-        b.type = "button"; b.dataset.i = i; b.title = `Slice ${i + 1}`; b.dataset.src = this.urlFor(i);
+        b.type = "button"; b.dataset.i = i; b.title = marked.has(i) ? `Slice ${i + 1} — ada kotak bantu deteksi` : `Slice ${i + 1}`; b.dataset.src = this.urlFor(i);
+        if (marked.has(i)) b.classList.add("lesi");
         if (io) io.observe(b); else b.style.backgroundImage = `url("${b.dataset.src}")`;
         b.addEventListener("click", () => this.show(i));
         this.thumbs.appendChild(b);

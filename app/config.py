@@ -64,6 +64,13 @@ class Settings:
     smtp_starttls: bool = True
     privacy_contact: str = ""
     help_email: str = "muhammadrizalharis@if.unismuh.ac.id"
+    lesi_enabled: bool = True
+    lesi_dir: Path = BASE_DIR / "models" / "lesi"
+    lesi_conf: float = 0.25
+    lesi_iou: float = 0.7
+    lesi_threads: int = 4
+    lesi_max_slices: int = 48
+    lesi_gate: bool = True
 
 
 @lru_cache
@@ -121,4 +128,13 @@ def get_settings() -> Settings:
         privacy_contact=os.environ.get("PRIVACY_CONTACT", "").strip(),
         # Email bantuan akun (lupa kata sandi, kehilangan HP autentikator); "-" = sembunyikan
         help_email=os.environ.get("BANTUAN_EMAIL", "").strip() or "muhammadrizalharis@if.unismuh.ac.id",
+        # Bantu deteksi lesi (detektor YOLO11s ONNX di CPU); bobot di LESI_DIR, lihat docs/PEMASANGAN.md
+        lesi_enabled=_bool("LESI_ENABLED", True),
+        lesi_dir=Path(os.environ.get("LESI_DIR", "").strip() or BASE_DIR / "models" / "lesi"),
+        lesi_conf=float(os.environ.get("LESI_CONF", "0.25")),   # ambang keyakinan kotak yang ditampilkan
+        lesi_iou=float(os.environ.get("LESI_IOU", "0.7")),      # ambang IoU NMS (sama dengan bawaan Ultralytics)
+        lesi_threads=int(os.environ.get("LESI_THREADS", "4")),  # utas ONNX Runtime per proses worker
+        lesi_max_slices=int(os.environ.get("LESI_MAX_SLICES", "48")),  # slice maksimum per detektor untuk satu seri
+        # true = detektor hanya dijalankan bila model klasifikasi wilayah itu menemukan kelainan (atau tidak tersedia)
+        lesi_gate=_bool("LESI_GATE", True),
     )

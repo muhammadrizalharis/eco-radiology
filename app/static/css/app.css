@@ -281,6 +281,8 @@ body.viewer-max{overflow:hidden}
 .thumbs{display:flex;gap:.6rem;padding:.8rem 1rem 1rem;overflow-x:auto;background:#12212a;scrollbar-color:#3a5b66 transparent}
 .thumbs button{flex:none;width:92px;height:92px;border-radius:10px;border:2px solid transparent;background:#000 center/cover no-repeat;cursor:pointer;padding:0}
 .thumbs button.active{border-color:var(--teal-400);box-shadow:0 0 0 2px rgba(45,194,187,.35)}
+.thumbs button.lesi{border-color:#4ade80}
+.thumbs button.lesi.active{border-color:var(--teal-400);box-shadow:0 0 0 2px rgba(74,222,128,.55)}
 .result-head{display:flex;align-items:center;gap:1.1rem;background:linear-gradient(150deg,#eefaf9,var(--teal-100));border-radius:16px;padding:1.1rem}
 .gauge{width:128px;height:128px;flex:none}
 .gauge text{font-weight:800;font-size:22px;fill:var(--ink)}

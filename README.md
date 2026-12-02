@@ -77,7 +77,7 @@
 **🩻 Pencitraan dan diagnosa**
 
 - Unggah DICOM, ZIP, NIfTI, gambar, PDF, atau foto kamera
-- Penampil: gulir slice, cine, window/level HU, ukur mm, peta sorotan
+- Penampil: gulir slice, cine, window/level HU, ukur mm, peta sorotan, kotak bantu deteksi lesi
 - Hasil AI dengan saran ICD-10 dan tingkat keyakinan
 - Diagnosa dokter dan laporan siap cetak
 
@@ -114,8 +114,9 @@ Tersedia sebagai situs, PWA, dan aplikasi Android.
 </p>
 
 **Model spesialis** (ConvNeXt, ViT, dan autoencoder) menyebut penyakit untuk enam jenis pemeriksaan. Data latih dan uji
-dipisahkan per pasien atau grup, sehingga citra yang sama atau nyaris sama tidak bocor ke data uji. **MedGemma** (lewat Ollama)
-menulis draf narasi untuk semua CT dan MRI, tetapi tidak menentukan label penyakit.
+dipisahkan per pasien atau grup, sehingga citra yang sama atau nyaris sama tidak bocor ke data uji. **Detektor lesi** (tujuh
+YOLO11s, ONNX Runtime di CPU) menggambar kotak bantu deteksi pada CT kepala, MRI kepala, CT thorax, dan CT ginjal/abdomen.
+**MedGemma** (lewat Ollama) menulis draf narasi untuk semua CT dan MRI, tetapi tidak menentukan label penyakit.
 
 <details>
 <summary><b>Rincian per pemeriksaan</b></summary>
@@ -131,6 +132,13 @@ menulis draf narasi untuk semua CT dan MRI, tetapi tidak menentukan label penyak
 | CT ginjal | Batu ginjal (N20.0) | 98,6% | 98,5% |
 
 Pemeriksaan di luar enam jenis ini tetap bisa diunggah dan dirujuk, dengan draf umum berlabel "belum divalidasi".
+
+| Bantu deteksi lesi | Detektor (dataset) | mAP50 uji |
+|---|---|---|
+| CT kepala | Perdarahan intrakranial lima subtipe (BHSD); infark iskemik akut (AISD) | 0,344; 0,346 |
+| MRI kepala | Glioma, meningioma, tumor hipofisis (Figshare) | 0,880 |
+| CT toraks | Nodul paru (LIDC-IDRI); lesi pneumonia COVID-19 (COVID-19-CT-Seg) | 0,705; 0,599 |
+| CT ginjal/abdomen | Tumor dan kista ginjal (KiTS23); batu ginjal (KSSD2025, bukan uji independen) | 0,451; 0,952 |
 
 </details>
 
@@ -152,7 +160,8 @@ Pemeriksaan di luar enam jenis ini tetap bisa diunggah dan dirujuk, dengan draf 
 
 ## Data dan atribusi
 
-Model dilatih pada tujuh dataset terbuka (ginjal, otak, paru); bobotnya tersedia di GitHub Release dan tunduk pada ketentuan
+Model spesialis dilatih pada tujuh dataset terbuka (ginjal, otak, paru) dan detektor lesi pada tujuh dataset terbuka lain
+(BHSD, AISD, Figshare tumor otak, LIDC-IDRI, COVID-19-CT-Seg, KiTS23, KSSD2025); bobotnya tersedia di GitHub Release dan tunduk pada ketentuan
 masing-masing dataset. Citra contoh di `samples/` berasal dari dataset CT batu ginjal oleh Abdalla dkk. (CC BY 4.0,
 [rincian](samples/SUMBER.md)). Daftar wilayah dari Badan Pusat Statistik. Ikon [Lucide](https://lucide.dev) (ISC), huruf
 [Inter](https://rsms.me/inter/) (SIL OFL 1.1), pembaca kode [ZXing](https://github.com/zxing-js/library) (Apache 2.0).

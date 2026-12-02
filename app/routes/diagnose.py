@@ -36,6 +36,11 @@ def _ai_parts(study: Study):
     return specs, primary, general
 
 
+def _lesion(study: Study):
+    """Hasil bantu deteksi lesi (YOLO) atau None."""
+    return next((r for r in study.ai_results if r.engine == "lesi"), None)
+
+
 def get_study(db: Session, user: User, study_id: uuid.UUID) -> Study:
     study = db.get(Study, study_id)
     if study is None or not can_view_study(db, user, study):
@@ -218,6 +223,7 @@ def study_page(study_id: uuid.UUID, request: Request, db: Session = Depends(get_
     db.commit()
     specs, primary, general = _ai_parts(study)
     return render(request, "diagnose_view.html", db=db, user=user, study=study, specs=specs, primary=primary, general=general,
+                  lesion=_lesion(study),
                   own=study.hospital_id == user.hospital_id or user.role == "superadmin",
                   patients=_patients_for(db, user) if study.patient_id is None else [])
 
@@ -400,6 +406,7 @@ def report(study_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
     if study.patient:
         qr = codes.qr_svg(f"{get_settings().public_base_url}/p/{study.patient.qr_token}", box_size=4)
     return render(request, "report.html", db=db, user=user, study=study, specs=specs, primary=primary, general=general, qr=qr,
+                  lesion=_lesion(study),
                   printed=date.today())
 
 

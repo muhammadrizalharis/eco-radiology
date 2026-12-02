@@ -15,6 +15,7 @@ nibabel>=5.2
 numpy>=1.26,<3
 pillow>=10.3
 opencv-python-headless>=4.9
+onnxruntime>=1.20
 qrcode>=7.4
 python-barcode>=0.15
 markupsafe>=2.1

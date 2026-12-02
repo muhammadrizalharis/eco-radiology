@@ -126,13 +126,14 @@ def create_app() -> FastAPI:
 
         from sqlalchemy import func, select, text
 
-        from .ai import specialist
+        from .ai import lesi, specialist
         from .models import WorkerHeartbeat
         from .storage import get_storage
 
         status = {"status": "terganggu", "db": False, "storage": False, "worker": False, "worker_hidup": 0,
                   "detak_terakhir_detik": None, "ai_umum": _vlm_available(),
-                  "ai_spesialis": sum(1 for t in specialist.registry() if specialist.available(t))}
+                  "ai_spesialis": sum(1 for t in specialist.registry() if specialist.available(t)),
+                  "ai_deteksi_lesi": sum(1 for n in lesi.DETECTORS if lesi.available(n)) if get_settings().lesi_enabled else 0}
         try:
             fresh = max(60, 3 * settings.worker_heartbeat_seconds)
             now = datetime.now(timezone.utc)

@@ -5,6 +5,8 @@
 {% block content %}
 {% set processing = study.status in ('diproses', 'analisis_ai') %}
 {% set kd = primary.details if primary and primary.status == 'selesai' else {} %}
+{% set ld = lesion.details if lesion and lesion.status == 'selesai' else {} %}
+{% set dets = ld.get('detections', []) %}
 {% set photo_note = labels.photo_note(study) %}
 <div class="page-head">
   <span class="big-icon">{{ icon('brain') }}</span>
@@ -113,12 +115,14 @@
   {% set vcfg = {"count": study.num_slices, "base": "/pemeriksaan/" ~ study.id ~ "/slice/",
                   "hfBase": "/pemeriksaan/" ~ study.id ~ "/slice16/", "info": "/pemeriksaan/" ~ study.id ~ "/viewer.json",
                   "modality": study.modality, "series": study.meta.get("series", []),
-                  "box": kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": kd.get("short", "") if kd.get("box") else "",
+                  "box": None if dets else kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": kd.get("short", "") if kd.get("box") and not dets else "",
+                  "lesions": dets,
                   "heat": ("/pemeriksaan/" ~ study.id ~ "/heatmap/" ~ primary.id ~ ".png") if primary and primary.heatmap_key else None,
-                  "start": kd.get("slice", (study.num_slices // 2) if study.num_slices else 0)} %}
+                  "start": dets[0].i if dets else kd.get("slice", (study.num_slices // 2) if study.num_slices else 0)} %}
   {% call v.viewer(vcfg, "Citra " ~ labels.MODALITIES[study.modality], study.num_slices, study.meta.get("series", []),
                    heat=(primary and primary.heatmap_key),
-                   note="Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi." if kd.get("box") else "") %}
+                   note=("Kotak hijau = bantu deteksi lesi (detektor YOLO) dengan kelas dan keyakinan — bukan diagnosis; tetap periksa seluruh citra." if dets
+                         else ("Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi." if kd.get("box") else ""))) %}
       {% if not study.num_slices %}
       <div class="placeholder"><div>{% if processing %}<span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Citra sedang diproses…</p>
         {% else %}{{ icon('image') }}<p>Tidak ada citra untuk ditampilkan.</p>{% endif %}</div></div>
@@ -196,6 +200,8 @@
       {% elif r.error %}<p class="tiny muted">{{ r.error }}</p>{% endif %}
     </div>
     {% endfor %}
+
+    {% if lesion %}{% include "_lesion.html" %}{% endif %}
 
     {% if general %}
     <div class="detail-list" style="margin-top:1.3rem">

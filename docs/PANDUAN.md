@@ -110,7 +110,8 @@ Halaman hasil menampilkan citra, hasil model, dan formulir diagnosa dokter.
 | Bagian | Isinya | Cara membacanya |
 |---|---|---|
 | Hasil model spesialis | Penyakit yang paling mungkin, tingkat keyakinan, dan potongan yang paling mencurigakan | Hanya ada untuk CT kepala (stroke), MRI kepala (tumor otak), CT thorax (kanker paru, pneumonia COVID-19), dan CT ginjal (kista, batu, tumor) |
-| Heatmap | Daerah yang paling memengaruhi keputusan model | Bukan penanda lokasi lesi. Pada pengujian, heatmap tepat mengenai lesi paling banyak pada 37,4% potongan. CT thorax tidak punya heatmap |
+| Bantu deteksi lesi (YOLO) | Kotak hijau pada citra beserta nama temuan, tingkat keyakinan, dan nomor slice; daftar kotak terkuat di bawah hasil model | Bantu deteksi, bukan diagnosis. Ada untuk CT kepala (perdarahan lima subtipe, infark akut), MRI kepala (glioma, meningioma, tumor hipofisis), CT thorax (nodul paru, lesi COVID-19), dan CT ginjal/abdomen (tumor, kista, batu). Klik nomor slice untuk melompat ke kotaknya. Kotak bisa salah tempat dan lesi bisa terlewat, terutama perdarahan epidural dan subaraknoid, infark akut, dan kista ginjal. Tidak ada kotak bukan berarti normal |
+| Heatmap | Daerah yang paling memengaruhi keputusan model | Bukan penanda lokasi lesi. Pada pengujian, heatmap tepat mengenai lesi paling banyak pada 37,4% potongan (kotak detektor lesi: 91,6% pada data tumor otak). CT thorax tidak punya heatmap. Bila detektor lesi tidak tersedia, penampil menggambar kotak merah dari heatmap sebagai gantinya |
 | Draf laporan | Temuan, kesan, dan rekomendasi yang disusun MedGemma | Bisa keliru. Untuk jenis pemeriksaan tanpa model spesialis, hanya draf ini yang tersedia |
 
 Sensitivitas model tidak sama untuk semua penyakit. Yang terendah pada data uji: tumor ginjal 67,1%, pneumonia COVID-19 72,7%, dan stroke iskemik 85,9%. Hasil "normal" dari model tidak menyingkirkan penyakit.
@@ -140,6 +141,9 @@ Abdomen/jaringan lunak 40/400, Mediastinum 50/350 (L/W dalam HU).
 - Bila jarak piksel tidak tercatat di berkas, hasil ukur ditulis dalam **px**, bukan mm.
 - Keterangan di sudut citra memuat modalitas, deskripsi seri, nomor dan lokasi slice, tebal slice, dan window. Nama dan
   nomor pasien dari berkas DICOM tidak ditampilkan. Tombol **i** menyembunyikan keterangan.
+- Kotak hijau bertuliskan nama temuan dan persen keyakinan adalah **bantu deteksi lesi**; gambar mini slice yang berkotak
+  diberi bingkai hijau. Detektor hanya memeriksa sebagian slice (paling banyak 48, diambil berselang plus slice yang paling
+  dicurigai) pada seri panjang. Untuk JPG/PNG/foto, hasilnya ditandai "perkiraan" karena window CT asli tidak tersedia.
 - Bila ada heatmap model, tombol heatmap memunculkan pilihan **Tumpang** atau **Berdampingan** dan pengatur opasitas.
 - Ukuran yang digambar tidak disimpan; hilang saat halaman ditutup.
 
@@ -207,4 +211,5 @@ Buka `/android` di alamat platform dari HP, unduh berkas APK, lalu pasang. Andro
 | "Barcode tidak dikenali atau sudah tidak berlaku" | Kode salah ketik, atau barcode pasien sudah diganti | Periksa kodenya, atau minta kartu terbaru dari rumah sakit asal |
 | Analisis lama tidak selesai | Antrean, atau pemeriksaan berisi banyak potongan | Biarkan halaman terbuka; hasil muncul sendiri |
 | Hanya draf umum yang muncul | Jenis pemeriksaan tidak punya model spesialis | Lihat daftar di bagian 5 |
+| Bantu deteksi lesi "dilewati" | Model spesialis tidak menemukan kelainan yang relevan untuk detektor itu (mis. normal, atau jenis kelainan lain), sehingga detektor tidak dijalankan | Telaah citra seperti biasa; admin server dapat menjalankan detektor tanpa syarat ini (`LESI_GATE=false`) |
 | Kamera tidak menyala di halaman pindai | Peramban menolak kamera pada alamat tanpa HTTPS | Pakai **Foto Barcode**, pemindai USB, atau ketik kodenya |

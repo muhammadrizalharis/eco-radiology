@@ -1,0 +1,35 @@
+{# Bantu deteksi lesi (detektor YOLO). Butuh: lesion (AIResult engine "lesi"), study. #}
+{% set ld = lesion.details or {} %}
+<div class="detail-list lesion-box" style="margin-top:1.3rem">
+  <h4 class="row between">Bantu Deteksi Lesi (YOLO) {{ badge(labels.AI_STATUS.get(lesion.status)) }}</h4>
+  <div class="draft-note">{{ icon('scan') }}<span><strong>Bantu deteksi, bukan diagnosis.</strong> Kotak hijau menandai area yang mirip lesi pada data latih; detektor bisa keliru dan bisa melewatkan lesi. Keputusan tetap pada dokter.</span></div>
+  {% if lesion.status == 'selesai' %}
+    {% set dets = ld.get('detections', []) %}
+    {% set many = study.num_slices > 1 %}
+    {% if dets %}
+    <div class="table-wrap"><table class="tbl small lesion-table">
+      <thead><tr>{% if many %}<th>Slice</th>{% endif %}<th>Temuan (kotak)</th><th class="right">Keyakinan</th></tr></thead>
+      <tbody>
+      {% for d in dets[:8] %}
+        <tr>{% if many %}<td><a href="#" data-goto="{{ d.i }}">#{{ d.i + 1 }}</a></td>{% endif %}
+          <td>{{ d.label }}</td><td class="right"><b>{{ '%.0f'|format(d.conf * 100) }}%</b></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if ld.get('total', 0) > dets[:8]|length %}<p class="tiny muted">Menampilkan {{ dets[:8]|length }} kotak teratas dari {{ ld.total }}.</p>{% endif %}
+    {% else %}
+    <p class="small">Tidak ada kotak lesi dengan keyakinan ≥ {{ '%.0f'|format(ld.get('conf', 0.25) * 100) }}%. Tidak adanya kotak tidak menyingkirkan kelainan.</p>
+    {% endif %}
+    <p class="tiny muted mt-1">
+      {% for mdl in ld.get('models', []) %}{{ mdl.title }} — {{ mdl.dataset }}, mAP50 uji {{ '%.2f'|format(mdl.map50) }}{{ '; ' if not loop.last }}{% endfor %}
+      · ambang keyakinan {{ '%.0f'|format(ld.get('conf', 0.25) * 100) }}%
+      {%- if many %} · {{ ld.get('slices_analyzed') }} dari {{ study.num_slices }} slice diperiksa{% endif %}
+      {%- if ld.get('skipped') %} · tidak dijalankan karena model klasifikasi tidak menemukan kelainan yang relevan: {% for n in ld.skipped %}{{ n|upper }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}
+      {%- if ld.get('approx') %} · dihitung dari pratinjau 8-bit (window tidak persis sama dengan data latih){% endif %}.
+      Kinerja tiap jenis lesi berbeda (mis. lemah untuk perdarahan epidural/subaraknoid dan kista ginjal).</p>
+  {% elif lesion.status in ('antri', 'proses') %}
+    <div class="row small"><span class="spinner"></span> Mencari lokasi lesi…</div>
+  {% else %}
+    <p class="small muted">{{ lesion.error or 'Tidak dijalankan.' }}</p>
+  {% endif %}
+</div>

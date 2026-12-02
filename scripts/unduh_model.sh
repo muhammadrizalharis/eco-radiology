@@ -2,6 +2,7 @@
 # Mengunduh bobot model spesialis dari GitHub Release ke models/specialist/ lalu memverifikasi SHA-256.
 #
 #   ./scripts/unduh_model.sh [folder_tujuan]
+#   MODEL_TAG=lesi-v1 ./scripts/unduh_model.sh models/lesi     # detektor lesi YOLO (ONNX)
 #
 # Dengan GitHub CLI yang sudah login (`gh auth login`), unduhan memakai `gh`. Tanpa itu, berkas diambil dengan curl dari
 # alamat rilis publik. Variabel: MODEL_TAG (bawaan model-v1), MODEL_REPO (bawaan repo asal folder ini),

@@ -65,6 +65,15 @@
   {% set photo_note = labels.photo_note(study) %}
   {% if photo_note and (specs or general) %}<div class="box ai"><b>Perhatian, hasil dari foto kamera:</b> {{ photo_note }}</div>{% endif %}
   {% if primary and primary.heatmap_key %}<p style="font-size:11px;color:#6b818b">Heatmap dan area sorotan menandai bagian citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>{% endif %}
+  {% if lesion and lesion.status == 'selesai' %}
+  {% set ld = lesion.details or {} %}
+  <div class="box ai"><b>Bantu deteksi lesi (YOLO) — bukan diagnosis:</b>
+    {% if ld.get('detections') %}
+    {% for d in ld.detections[:6] %}{{ d.label }} {{ '%.0f'|format(d.conf * 100) }}%{% if study.num_slices > 1 %} (slice {{ d.i + 1 }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}.
+    {% else %}tidak ada kotak lesi dengan keyakinan ≥ {{ '%.0f'|format(ld.get('conf', 0.25) * 100) }}% (tidak menyingkirkan kelainan).{% endif %}<br>
+    <span style="font-size:11px;color:#6b818b">{% for mdl in ld.get('models', []) %}{{ mdl.title }} ({{ mdl.dataset }}, mAP50 uji {{ '%.2f'|format(mdl.map50) }}){{ '; ' if not loop.last }}{% endfor %}. Kotak lokasi hanya ditampilkan di penampil.</span>
+  </div>
+  {% endif %}
   {% if general and general.status == 'selesai' %}
   <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ general.summary }}</div></div>
   {% endif %}

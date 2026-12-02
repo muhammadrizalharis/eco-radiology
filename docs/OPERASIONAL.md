@@ -80,14 +80,15 @@ Bila jumlah worker dinaikkan, turunkan `WORKER_TORCH_THREADS` agar `WORKER_REPLI
 
 ### Mengukur waktu proses DICOM
 
-`scripts/ukur_dicom.py` menjalankan fungsi worker produksi (pengolahan unggahan, AI spesialis, draf MedGemma tanpa cache) pada
-seri DICOM di folder lokal, dengan basis data dan penyimpanan sementara sehingga data produksi tidak tersentuh. Hasil terakhir
+`scripts/ukur_dicom.py` menjalankan fungsi worker produksi (pengolahan unggahan, AI spesialis, bantu deteksi lesi, draf MedGemma
+tanpa cache) pada seri DICOM (atau citra) di folder lokal, dengan basis data dan penyimpanan sementara sehingga data produksi tidak tersentuh. Hasil terakhir
 ada di baris Kecepatan [KETERBATASAN.md](KETERBATASAN.md). Seri yang dipakai: CT publik Imaging Data Commons berlisensi CC BY 4.0
 (koleksi CMB-MEL, RIDER Lung PET-CT, CPTAC-LSCC), diunduh dengan `idc-index` di luar repositori.
 
 ```bash
 taskset -c 0-39 .venv/bin/python scripts/ukur_dicom.py --ulang 3 --json hasil.json \
-    kepala=/data/seri_31 thorax=/data/seri_118 thorax=/data/seri_251      # --tanpa-vlm: lewati MedGemma
+    kepala=/data/seri_31 thorax=/data/seri_118 thorax=/data/seri_251 MRI:kepala=/data/seri_mri
+# --tanpa-vlm: lewati MedGemma; --tanpa-lesi: lewati detektor lesi
 ```
 
 ## Ollama (MedGemma)
@@ -146,12 +147,13 @@ memuat versi, nama host, alamat, atau letak berkas. Jawabannya `Cache-Control: n
 
 ```json
 {"status": "ok", "db": true, "storage": true, "worker": true, "worker_hidup": 3, "detak_terakhir_detik": 4,
- "ai_umum": true, "ai_spesialis": 6, "penyimpanan_terenkripsi": true}
+ "ai_umum": true, "ai_spesialis": 6, "ai_deteksi_lesi": 7, "penyimpanan_terenkripsi": true}
 ```
 
 Kode **200** bila basis data, penyimpanan objek, dan minimal satu worker (detak ≤ maks(60 detik, 3 × `WORKER_HEARTBEAT_SECONDS`))
 baik; selain itu **503** dengan `"status": "terganggu"`. MedGemma (`ai_umum`) hanya dilaporkan dan tidak membuat 503, karena
-Ollama dipakai bersama dan pemeriksaan tetap berjalan tanpa draf. HEALTHCHECK Docker kontainer `app` memakai alamat yang sama,
+Ollama dipakai bersama dan pemeriksaan tetap berjalan tanpa draf. `ai_deteksi_lesi` adalah jumlah detektor lesi yang bobotnya
+terpasang (0 bila `LESI_ENABLED=false` atau bobot belum diunduh). HEALTHCHECK Docker kontainer `app` memakai alamat yang sama,
 jadi `docker compose ps` menampilkan `app` *unhealthy* bila semua worker mati.
 
 ### Pemantau dari luar (gratis)

@@ -15,6 +15,7 @@ flowchart LR
   W --> DB
   W --> S3
   W --> SP["Model spesialis<br>PyTorch, CPU"]
+  W --> YL["Detektor lesi YOLO<br>ONNX Runtime, CPU"]
   W --> VLM["Ollama<br>MedGemma + penerjemah"]
   C["cadangan.sh"] -. terenkripsi .-> X[("Penyimpanan luar")]
   DB -.-> C
@@ -51,8 +52,10 @@ flowchart LR
 git clone <URL-repositori-ini> eco-radiology && cd eco-radiology
 
 # 1. Salin .env.example menjadi .env dan isi (lihat tabel di bawah). Berkas .env tidak pernah masuk repositori.
-# 2. Unduh bobot model spesialis (sekitar 700 MB). Tanpa bobot, hanya draf umum yang tersedia.
+# 2. Unduh bobot model spesialis (sekitar 700 MB) dan detektor lesi (sekitar 270 MB). Tanpa bobot spesialis, hanya
+#    draf umum yang tersedia; tanpa bobot detektor, kotak lesi tidak muncul dan penampil memakai kotak dari peta sorotan.
 ./scripts/unduh_model.sh
+MODEL_TAG=lesi-v1 ./scripts/unduh_model.sh models/lesi
 # 3. (Disarankan) Buat kunci enkripsi penyimpanan di luar repositori, lalu tulis letaknya di .env:
 #    STORAGE_KEY_ENV_FILE=/letak/kunci-penyimpanan.env     (lihat docs/OPERASIONAL.md)
 # 4. Bangun dan jalankan.
@@ -86,6 +89,11 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `VLM_ENABLED`, `OLLAMA_URL`, `OLLAMA_FALLBACK_URLS` | | Draf narasi MedGemma dan alamat Ollama. |
 | `VLM_MODEL`, `VLM_FALLBACK_MODEL`, `TRANSLATE_MODELS`, `VLM_TIMEOUT` | | Nama model dan batas waktu. |
 | `VLM_QUICK_TIMEOUT` | | Batas waktu percobaan pertama bila ada instans Ollama cadangan (bawaan 60 detik; 0 untuk mematikan). |
+| `LESI_ENABLED` | | `true` (bawaan): jalankan bantu deteksi lesi (YOLO11s, ONNX Runtime di CPU) bila bobot ada di `models/lesi` (`LESI_DIR`). |
+| `LESI_CONF`, `LESI_IOU` | | Ambang keyakinan kotak (bawaan 0,25) dan ambang IoU penekanan kotak tumpang tindih (bawaan 0,7). Menaikkan `LESI_CONF` mengurangi kotak palsu tetapi lebih banyak lesi terlewat. |
+| `LESI_THREADS` | | Utas ONNX Runtime per worker untuk detektor lesi (bawaan 4). |
+| `LESI_MAX_SLICES` | | Slice yang diperiksa detektor per pemeriksaan (bawaan 48): diambil berselang, ditambah slice tercurigai model spesialis. |
+| `LESI_GATE` | | `true` (bawaan): detektor dilewati bila model spesialis yang terkait menyatakan normal. `false`: detektor region selalu dijalankan (lebih peka, lebih banyak kotak palsu). |
 | `MAX_UPLOAD_MB`, `MAX_PREVIEW_SLICES` | | Batas ukuran unggahan dan jumlah potongan yang disimpan. |
 | `VIEWER_HIFI` | | `true` (bawaan): worker menyimpan salinan 16-bit tiap slice untuk window/level dan nilai HU di penampil. `false` menghemat penyimpanan; penampil kembali ke kecerahan dan kontras. |
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
@@ -162,7 +170,8 @@ OMP_NUM_THREADS=4 TORCH_NUM_THREADS=4 .venv/bin/python -m pytest -q
 Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. GitHub Actions menjalankan uji yang sama pada tiap push dan
 pull request. Cakupannya:
 
-- konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; foto layar HP dan peringatan pada hasil dari foto kamera;
+- konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; dekode, NMS, window, rute, dan tampilan detektor lesi (dengan sesi
+  ONNX tiruan, tanpa bobot asli); foto layar HP dan peringatan pada hasil dari foto kamera;
 - alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
 - pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
 - penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pembatas percobaan login, pengalihan ke HTTPS, dan larangan
