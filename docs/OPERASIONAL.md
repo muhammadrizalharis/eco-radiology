@@ -78,6 +78,18 @@ Server dipakai bersama, jadi semua kontainer dibatasi ke CPU `ECO_CPUSET` (bawaa
 Bila jumlah worker dinaikkan, turunkan `WORKER_TORCH_THREADS` agar `WORKER_REPLICAS × WORKER_TORCH_THREADS + 8 ≤ 40`, misalnya
 4 × 6. `TORCH_NUM_THREADS=auto` membagi CPU yang tersedia rata ke `WORKER_REPLICAS`.
 
+### Mengukur waktu proses DICOM
+
+`scripts/ukur_dicom.py` menjalankan fungsi worker produksi (pengolahan unggahan, AI spesialis, draf MedGemma tanpa cache) pada
+seri DICOM di folder lokal, dengan basis data dan penyimpanan sementara sehingga data produksi tidak tersentuh. Hasil terakhir
+ada di baris Kecepatan [KETERBATASAN.md](KETERBATASAN.md). Seri yang dipakai: CT publik Imaging Data Commons berlisensi CC BY 4.0
+(koleksi CMB-MEL, RIDER Lung PET-CT, CPTAC-LSCC), diunduh dengan `idc-index` di luar repositori.
+
+```bash
+taskset -c 0-39 .venv/bin/python scripts/ukur_dicom.py --ulang 3 --json hasil.json \
+    kepala=/data/seri_31 thorax=/data/seri_118 thorax=/data/seri_251      # --tanpa-vlm: lewati MedGemma
+```
+
 ## Ollama (MedGemma)
 
 Instans Ollama dipakai bersama pengguna lain di server. Pengukuran pada server pengembang (MedGemma 1.5 4B, satu citra 896 px):

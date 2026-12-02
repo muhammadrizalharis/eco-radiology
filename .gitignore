@@ -11,4 +11,5 @@ unduhan/*
 !unduhan/.gitkeep
 android/build/
 android/node_modules/
+.ukur_dicom_*/
 !.env.example
