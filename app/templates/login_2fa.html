@@ -13,7 +13,8 @@
     </div>
     <button class="btn lg block" type="submit">{{ icon('circle-check') }} Verifikasi</button>
   </form>
-  <p class="small muted mt-1 center">Kehilangan HP dan kode pemulihan? Minta admin ECO-RADIOLOGY menonaktifkan verifikasi dua langkah akun Anda.</p>
+  <p class="small muted mt-1 center"><strong>Kehilangan HP dan kode pemulihan?</strong> Pengelola dapat menonaktifkan verifikasi dua langkah akun Anda setelah identitas Anda dipastikan bersama rumah sakit Anda.</p>
+  {% from "_bantuan.html" import kontak_bantuan %}{{ kontak_bantuan("Kehilangan HP autentikator / kode pemulihan") }}
   <p class="tiny muted center mt-2"><a href="/keluar">Batal</a> · <a href="/kebijakan-privasi">Kebijakan Privasi</a></p>
 </div>
 {% endblock %}

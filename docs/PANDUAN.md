@@ -65,7 +65,7 @@ Dari halaman yang sama, admin RS bisa mengatur ulang kata sandi, menonaktifkan a
 2. Masukkan kode 6 digit yang muncul di aplikasi.
 3. Simpan 10 kode pemulihan yang ditampilkan. Kode ini hanya ditampilkan sekali; setiap kode hanya bisa dipakai sekali bila HP tidak tersedia.
 
-Setelah aktif, setiap kali masuk Anda diminta kode dari aplikasi setelah kata sandi. Untuk mematikannya, masukkan kata sandi dan kode. Bila HP hilang dan kode pemulihan habis, minta admin platform mereset verifikasi dua langkah akun Anda.
+Setelah aktif, setiap kali masuk Anda diminta kode dari aplikasi setelah kata sandi. Untuk mematikannya, masukkan kata sandi dan kode. Bila HP hilang dan kode pemulihan habis, kirim email ke alamat bantuan yang tertera di halaman masuk (dari email akun Anda) agar pengelola mereset verifikasi dua langkah akun Anda setelah dikonfirmasi ke rumah sakit Anda.
 
 ## 3. Mendaftarkan pasien
 

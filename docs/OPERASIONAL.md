@@ -191,3 +191,15 @@ docker compose exec app python -m app.akun akhiri-sesi EMAIL    # keluarkan semu
 ```
 
 Penguncian pembatas hilang sendiri setelah 15 menit. TOTP dapat diaktifkan kembali dari halaman Pengaturan.
+
+### Permintaan bantuan dari pengguna RS
+
+Halaman masuk, verifikasi dua langkah, lupa kata sandi, dan Pengaturan menampilkan email bantuan (`BANTUAN_EMAIL`). Bila
+pengguna kehilangan HP autentikator sekaligus kode pemulihan:
+
+1. Pastikan email permintaan dikirim dari alamat akun tersebut, lalu konfirmasi ke admin atau penanggung jawab RS-nya lewat
+   nomor yang tercatat di platform (bukan nomor yang diberikan di email).
+2. Super Admin membuka **Admin → [RS] → daftar pengguna → Reset verifikasi dua langkah**. Tindakan ini tercatat di Audit Log.
+3. Minta pengguna masuk dengan kata sandi dan mengaktifkan kembali verifikasi dua langkah dengan HP baru.
+
+Jangan pernah meminta kata sandi atau kode pemulihan lewat email.

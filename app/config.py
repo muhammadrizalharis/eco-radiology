@@ -63,6 +63,7 @@ class Settings:
     smtp_from: str = ""
     smtp_starttls: bool = True
     privacy_contact: str = ""
+    help_email: str = "muhammadrizalharis@if.unismuh.ac.id"
 
 
 @lru_cache
@@ -118,4 +119,6 @@ def get_settings() -> Settings:
         smtp_starttls=_bool("SMTP_STARTTLS", True),
         # Kontak pengelola data di halaman kebijakan privasi; kosong = teks netral
         privacy_contact=os.environ.get("PRIVACY_CONTACT", "").strip(),
+        # Email bantuan akun (lupa kata sandi, kehilangan HP autentikator); "-" = sembunyikan
+        help_email=os.environ.get("BANTUAN_EMAIL", "").strip() or "muhammadrizalharis@if.unismuh.ac.id",
     )

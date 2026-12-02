@@ -91,6 +91,7 @@
 
   <h2>10. Kontak</h2>
   <p>{{ contact or "Hubungi bagian rekam medis atau admin rumah sakit tempat Anda terdaftar. Rumah sakit akan meneruskan permintaan yang memerlukan tindakan pengelola platform ECO-RADIOLOGY." }}</p>
+  {% if settings.help_email and settings.help_email != "-" %}<p>Pengelola platform: Program Studi <a href="https://informatika.ft.unismuh.ac.id/" target="_blank" rel="noopener">Informatika</a>, <a href="https://ft.unismuh.ac.id/" target="_blank" rel="noopener">Fakultas Teknik</a>, Universitas Muhammadiyah Makassar · <a href="mailto:{{ settings.help_email }}">{{ settings.help_email }}</a>.</p>{% endif %}
 
   <h2>11. Perubahan kebijakan</h2>
   <p>Kebijakan ini dapat diperbarui. Setiap versi diberi nomor dan tanggal; persetujuan pasien mencatat versi yang berlaku saat itu.</p>

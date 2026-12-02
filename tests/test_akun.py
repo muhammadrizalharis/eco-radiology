@@ -171,6 +171,8 @@ def test_two_factor_enable_login_recovery_and_disable(make_client):
     other = make_client()
     res = _password_step(other, "admin@duafa.test")
     assert res.status_code == 303 and res.headers["location"] == "/masuk/verifikasi"
+    verify_page = other.get("/masuk/verifikasi").text
+    assert "Kehilangan HP dan kode pemulihan" in verify_page and "mailto:muhammadrizalharis@if.unismuh.ac.id" in verify_page
     assert other.get("/dasbor", follow_redirects=False).status_code in (302, 303, 401)  # belum masuk
     assert _code_step(other, "123456").status_code == 401
     # kode yang sudah dipakai saat aktivasi tidak bisa dipakai lagi (langkah waktu sama)
@@ -386,7 +388,10 @@ def test_forgot_password_disabled_without_smtp(make_client):
     anon = make_client()
     login_page = anon.get("/welcome").text
     assert 'href="/lupa-sandi"' not in login_page and "Hubungi admin rumah sakit" in login_page
-    assert "belum diaktifkan" in anon.get("/lupa-sandi").text
+    assert "mailto:muhammadrizalharis@if.unismuh.ac.id" in login_page
+    forgot = anon.get("/lupa-sandi").text
+    assert "belum diaktifkan" in forgot and "informatika.ft.unismuh.ac.id" in forgot
+    assert "mailto:muhammadrizalharis@if.unismuh.ac.id" in anon.get("/kebijakan-privasi").text
     assert _ask_reset(anon, "siapa@saja.test").status_code == 404
 
 

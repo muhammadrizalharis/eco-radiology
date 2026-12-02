@@ -34,6 +34,7 @@
   {% if me.totp_enabled %}
   <p>{{ badge(('Aktif', 'ok')) }} <span class="small muted">sejak {{ me.totp_enabled_at|tgl }} · sisa kode pemulihan: {{ twofa_remaining }}</span></p>
   <p class="hint">Setiap kali masuk, setelah kata sandi Anda akan diminta kode 6 digit dari aplikasi autentikator.</p>
+  {% if settings.help_email and settings.help_email != "-" %}<p class="hint">Bila HP dan kode pemulihan sama-sama hilang, email <a href="mailto:{{ settings.help_email }}?subject={{ '[ECO-RADIOLOGY] Kehilangan HP autentikator'|urlencode }}">{{ settings.help_email }}</a> dari email akun ini.</p>{% endif %}
   <details class="mt-1"><summary class="btn sm outline">Buat kode pemulihan baru</summary>
     <form method="post" action="/pengaturan/2fa/kode-baru" class="mt-1">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">

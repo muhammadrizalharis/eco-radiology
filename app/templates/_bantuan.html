@@ -1,0 +1,23 @@
+{# Kontak bantuan akun. Pemakaian: {% from "_bantuan.html" import kontak_bantuan %}{{ kontak_bantuan("Kehilangan HP autentikator") }} #}
+{% macro kontak_bantuan(perihal) -%}
+{% set email = settings.help_email %}
+<div class="small muted mt-1 center">
+  {% if email and email != "-" %}
+  Hubungi pengelola ECO-RADIOLOGY di
+  <a href="mailto:{{ email }}?subject={{ ('[ECO-RADIOLOGY] ' ~ perihal)|urlencode }}">{{ email }}</a>.
+  Kirim dari email akun Anda dan sebutkan nama, rumah sakit, serta masalahnya. Jangan kirim kata sandi atau kode pemulihan.
+  {% else %}
+  Hubungi admin rumah sakit Anda atau pengelola ECO-RADIOLOGY.
+  {% endif %}
+  <br>Dikelola oleh <a href="https://informatika.ft.unismuh.ac.id/" target="_blank" rel="noopener">Program Studi Informatika</a>,
+  <a href="https://ft.unismuh.ac.id/" target="_blank" rel="noopener">Fakultas Teknik</a>, Universitas Muhammadiyah Makassar.
+</div>
+{%- endmacro %}
+
+{% macro kontak_singkat(perihal) -%}
+{% set email = settings.help_email %}
+{% if email and email != "-" %}<p class="tiny muted center mt-1">Butuh bantuan akun? Email
+  <a href="mailto:{{ email }}?subject={{ ('[ECO-RADIOLOGY] ' ~ perihal)|urlencode }}">{{ email }}</a>
+  (<a href="https://informatika.ft.unismuh.ac.id/" target="_blank" rel="noopener">Informatika</a>,
+  <a href="https://ft.unismuh.ac.id/" target="_blank" rel="noopener">FT Unismuh</a>)</p>{% endif %}
+{%- endmacro %}

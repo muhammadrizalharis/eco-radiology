@@ -96,6 +96,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `SMTP_FROM` | | Alamat pengirim, misalnya `ECO-RADIOLOGY <no-reply@contoh.id>`. Wajib bersama `SMTP_HOST` agar fitur aktif. |
 | `SMTP_STARTTLS` | | `true` (bawaan): naikkan koneksi ke TLS dengan STARTTLS. |
 | `PRIVACY_CONTACT` | | Kontak pengelola data yang ditampilkan di halaman kebijakan privasi. Kosong: teks netral yang mengarahkan ke rumah sakit dan admin platform. |
+| `BANTUAN_EMAIL` | | Email bantuan akun (lupa kata sandi, kehilangan HP autentikator) yang tampil di halaman masuk, verifikasi dua langkah, lupa kata sandi, Pengaturan, dan kebijakan privasi, bersama tautan Prodi Informatika dan Fakultas Teknik Unismuh. Kosong: alamat bawaan pengelola; `-`: disembunyikan. |
 | `STORAGE_KEY_ENV_FILE` | disarankan | Letak berkas kunci enkripsi penyimpanan di host (buatan `python -m app.kunci buat`). Compose membacanya sebagai `env_file`. |
 | `STORAGE_ENCRYPTION_KEY`, `STORAGE_ENCRYPTION_KEY_FILE` | | Kunci induk (base64 32 byte) langsung, atau letak berkasnya di dalam kontainer/proses. Isi salah satu saja; di Docker cukup `STORAGE_KEY_ENV_FILE`. |
 | `WORKER_REPLICAS` | | Jumlah proses worker, bawaan 3. Bisa juga `docker compose up -d --scale worker=N`. |
