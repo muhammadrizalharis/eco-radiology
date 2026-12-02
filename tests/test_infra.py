@@ -585,3 +585,72 @@ def test_admin_dashboard_shows_service_status(make_client):
     html = client.get("/admin").text
     client.get("/keluar")   # satu akun hanya boleh satu sesi aktif; bebaskan untuk pengujian lain
     assert "Status layanan" in html and "w-dasbor-uji" in html
+
+
+def test_healthz_reports_worker_freshness_without_internals(make_client):
+    from app import worker
+    from app.db import SessionLocal
+    from app.models import WorkerHeartbeat
+
+    client = make_client()
+    with SessionLocal() as db:
+        db.query(WorkerHeartbeat).delete()
+        db.commit()
+    res = client.get("/healthz")
+    data = res.json()
+    assert res.status_code == 503 and data["status"] == "terganggu" and data["worker"] is False
+    assert data["db"] is True and data["storage"] is True and data["detak_terakhir_detik"] is None
+    worker.beat("w-healthz-uji")
+    res = client.get("/healthz")
+    data = res.json()
+    assert res.status_code == 200 and data["status"] == "ok" and data["worker"] is True and data["worker_hidup"] >= 1
+    assert 0 <= data["detak_terakhir_detik"] < 60 and res.headers["cache-control"] == "no-store"
+    assert set(data) == {"status", "db", "storage", "worker", "worker_hidup", "detak_terakhir_detik", "ai_umum", "ai_spesialis",
+                         "penyimpanan_terenkripsi"}
+    assert isinstance(data["ai_spesialis"], int)
+    # detak lama (worker mati) → terganggu lagi
+    with SessionLocal() as db:
+        row = db.get(WorkerHeartbeat, "w-healthz-uji")
+        row.seen_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+        db.commit()
+    res = client.get("/healthz")
+    assert res.status_code == 503 and res.json()["worker_hidup"] == 0 and res.json()["detak_terakhir_detik"] >= 590
+    worker.beat("w-healthz-uji")
+
+
+def test_monitor_heartbeat_ping_only_when_healthy(monkeypatch):
+    pantau = _load_script("pantau")
+    calls = []
+
+    def fake_get(url, timeout=10):
+        calls.append(url)
+        return 200, b"OK"
+
+    monkeypatch.setattr(pantau, "http_get", fake_get)
+    ok = [pantau.Check("aplikasi", True, "baik"), pantau.Check("worker", True, "3 hidup")]
+    bad = [pantau.Check("aplikasi", True, "baik"), pantau.Check("worker", False, "0 hidup")]
+    assert pantau.ping_heartbeat(pantau.Config(env={}, env_file=Path("/nonexistent")), ok) is None
+    config = pantau.Config(env={"PANTAU_HEARTBEAT_URL": "https://hc.contoh.test/ping/RAHASIA"}, env_file=Path("/nonexistent"))
+    assert pantau.ping_heartbeat(config, bad) == "heartbeat tidak dikirim (ada masalah)" and calls == []
+    assert pantau.ping_heartbeat(config, ok) == "heartbeat terkirim" and calls == ["https://hc.contoh.test/ping/RAHASIA"]
+
+    def broken_get(url, timeout=10):
+        raise pantau.urllib.error.URLError("RAHASIA")
+
+    monkeypatch.setattr(pantau, "http_get", broken_get)
+    result = pantau.ping_heartbeat(config, ok)
+    assert result.startswith("heartbeat GAGAL") and "RAHASIA" not in result
+
+
+def test_monitor_admin_login_check_alerts_immediately(monkeypatch):
+    pantau = _load_script("pantau")
+    config = pantau.Config(env={}, env_file=Path("/nonexistent"))
+    monkeypatch.setattr(pantau, "psql", lambda config, sql, variables=None: "2" if "login_admin_gagal" in sql else "0")
+    check = pantau.check_admin_logins(config)
+    assert check.name == "login_admin" and check.ok
+    monkeypatch.setattr(pantau, "psql", lambda config, sql, variables=None: "7")
+    check = pantau.check_admin_logins(config)
+    assert not check.ok and check.threshold == 1
+    _state, problems, _ = pantau.evaluate([check], {}, 3)
+    assert problems and problems[0].startswith("login_admin:")   # tanpa menunggu PANTAU_GAGAL_BERTURUT
+    assert pantau.check_admin_logins(pantau.Config(env={"PANTAU_LOGIN_ADMIN_MAKS": "0"}, env_file=Path("/nonexistent"))) is None

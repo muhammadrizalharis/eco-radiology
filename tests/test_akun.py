@@ -1,6 +1,8 @@
 """Uji fitur akun & kepatuhan: kebijakan privasi, persetujuan pasien, verifikasi dua langkah, lupa kata sandi, dokumen fasilitas."""
 import re
 
+import pytest
+
 from conftest import CONSENT, csrf_of
 from sqlalchemy import select
 from test_flow import register, token
@@ -123,12 +125,14 @@ def _user(email):
 
 
 def _enable_2fa(client, email):
-    from app import totp
+    from app import totp, twofa
 
     res = client.post("/pengaturan/2fa/mulai", data={"csrf_token": token(client, "/pengaturan")}, follow_redirects=False)
     assert res.status_code == 303
     page = client.get("/pengaturan").text
-    secret = _user(email).totp_secret
+    stored = _user(email).totp_secret
+    secret = twofa.secret_of(_user(email))
+    assert stored.startswith(twofa.SEALED_PREFIX) and secret not in stored   # rahasia disimpan terenkripsi
     assert secret and secret in page and "<svg" in page and _user(email).totp_enabled is False
     bad = client.post("/pengaturan/2fa/aktifkan", data={"csrf_token": token(client, "/pengaturan"), "code": "000000"}, follow_redirects=True)
     assert "Kode tidak cocok" in bad.text and _user(email).totp_enabled is False
@@ -253,6 +257,87 @@ def test_server_command_resets_two_factor(make_client):
     assert not _user("admin@perintah.test").totp_enabled
     assert akun.main(["reset-2fa", "tidakada@perintah.test"]) == 1
     assert akun.main([]) == 2
+
+
+def test_totp_secret_encrypted_at_rest_and_legacy_migrated(make_client):
+    from app import totp, twofa
+    from app.models import User
+
+    rs = make_client()
+    register(rs, "RS Rahasia Sandi", "admin@rahasiatotp.test")
+    secret, _ = _enable_2fa(rs, "admin@rahasiatotp.test")
+    rs.get("/keluar")
+    # data lama: rahasia masih teks biasa → tetap bisa masuk, lalu otomatis dienkripsi
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == "admin@rahasiatotp.test"))
+        user.totp_secret = secret
+        db.commit()
+        step = user.totp_last_step
+    other = make_client()
+    assert _password_step(other, "admin@rahasiatotp.test").headers["location"] == "/masuk/verifikasi"
+    assert _code_step(other, totp.hotp(totp._key(secret), step + 1)).status_code == 303
+    other.get("/keluar")
+    stored = _user("admin@rahasiatotp.test").totp_secret
+    assert stored.startswith(twofa.SEALED_PREFIX) and twofa.secret_of(_user("admin@rahasiatotp.test")) == secret
+    # migrasi massal saat aplikasi mulai
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == "admin@rahasiatotp.test"))
+        user.totp_secret = secret
+        db.commit()
+        assert twofa.seal_existing(db) >= 1
+        assert twofa.seal_existing(db) == 0
+        db.refresh(user)
+        assert user.totp_secret.startswith(twofa.SEALED_PREFIX) and twofa.secret_of(user) == secret
+        # rahasia terikat ke akunnya: disalin ke akun lain tidak dapat dibuka
+        stranger = User(email="lain@rahasiatotp.test", totp_secret=user.totp_secret)
+        with pytest.raises(twofa.SecretUnavailable):
+            twofa.secret_of(stranger)
+
+
+def test_totp_secret_without_storage_key(monkeypatch):
+    from app import totp, twofa
+    from app.models import User
+
+    user = User(email="kunci@rahasiatotp.test", totp_enabled_at=None)
+    secret = twofa.begin(user)
+    sealed = user.totp_secret
+    assert sealed.startswith(twofa.SEALED_PREFIX)
+    monkeypatch.delenv("STORAGE_ENCRYPTION_KEY")
+    with pytest.raises(twofa.SecretUnavailable):
+        twofa.secret_of(user)
+    user.totp_enabled_at = __import__("datetime").datetime.now()
+    assert twofa.check(None, user, totp.totp(secret)) is None   # kunci hilang: kode ditolak, tidak galat 500
+    # tanpa kunci sama sekali: rahasia baru tetap disimpan (teks biasa, dengan peringatan di log)
+    plain = User(email="polos@rahasiatotp.test")
+    secret = twofa.begin(plain)
+    assert plain.totp_secret == secret and twofa.secret_of(plain) == secret
+
+
+def test_admin_door_failures_are_limited_per_email_and_audited(make_client):
+    from app.routes.auth import ADMIN_LOGIN_PATH
+
+    client = make_client()
+    for attempt in range(5):
+        page = client.get(ADMIN_LOGIN_PATH)
+        res = client.post(ADMIN_LOGIN_PATH, data={"csrf_token": csrf_of(page.text), "email": "tebak@pintuadmin.test",
+                                                  "password": "salah"}, headers={"X-Forwarded-For": f"x.x.x.{attempt}"})
+        assert res.status_code == 401
+    # IP (X-Forwarded-For) berganti tetap terblokir: batas pintu admin dihitung per email
+    page = client.get(ADMIN_LOGIN_PATH)
+    res = client.post(ADMIN_LOGIN_PATH, data={"csrf_token": csrf_of(page.text), "email": "tebak@pintuadmin.test", "password": "salah"},
+                      headers={"X-Forwarded-For": "x.x.x.99"})
+    assert res.status_code == 429 and "15 menit" in res.text
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == "login_admin_gagal",
+                                                 AuditLog.detail == "email tebak@pintuadmin.test")).all()
+    assert len(rows) == 5 and all(row.user_id is None for row in rows)
+    # pintu RS tidak terpengaruh dan tidak dicatat sebagai percobaan Super Admin
+    page = client.get("/welcome")
+    assert client.post("/welcome", data={"csrf_token": csrf_of(page.text), "email": "tebak@pintuadmin.test",
+                                         "password": "salah"}).status_code == 401
+    with SessionLocal() as db:
+        assert len(db.scalars(select(AuditLog).where(AuditLog.action == "login_admin_gagal",
+                                                     AuditLog.detail == "email tebak@pintuadmin.test")).all()) == 5
 
 
 # ---------- lupa kata sandi ----------

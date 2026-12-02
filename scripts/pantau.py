@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Pemantauan ECO-RADIOLOGY: dijalankan timer systemd pengguna tiap 5 menit (scripts/pasang_pantau.sh).
 
-Memeriksa: /healthz publik dan lokal, detak worker, umur antrean job, ruang disk, umur cadangan terakhir, dan Ollama.
+Memeriksa: /healthz publik dan lokal, detak worker, umur antrean job, ruang disk, umur cadangan terakhir, Ollama, dan percobaan
+masuk Super Admin yang gagal (login_admin, langsung diberitahukan tanpa menunggu putaran berikutnya).
 Notifikasi hanya dikirim saat status berubah (OK → masalah setelah PANTAU_GAGAL_BERTURUT kali berturut-turut, dan masalah → OK),
 lewat email (SMTP_* + ALERT_EMAIL_TO) dan/atau Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). Tanpa keduanya, perubahan tetap
 dicatat di journal, di $STATE/pantau.log, dan di audit log (tampil pada kotak "Status layanan" dasbor Super Admin).
+Bila PANTAU_HEARTBEAT_URL diisi (mis. URL ping healthchecks.io), alamat itu dipanggil setiap putaran yang semua pemeriksaannya OK
+(dead man's switch): bila server mati total sehingga skrip ini tidak berjalan, layanan luar itulah yang mengirim peringatan.
 
     python3 scripts/pantau.py            satu putaran pemeriksaan
     python3 scripts/pantau.py --status   cetak hasil pemeriksaan tanpa mengirim notifikasi
@@ -73,8 +76,9 @@ class Config:
 
 
 class Check:
-    def __init__(self, name: str, ok: bool, detail: str):
+    def __init__(self, name: str, ok: bool, detail: str, threshold: int | None = None):
         self.name, self.ok, self.detail = name, ok, detail
+        self.threshold = threshold   # None = PANTAU_GAGAL_BERTURUT
 
     def as_dict(self) -> dict:
         return {"ok": self.ok, "detail": self.detail}
@@ -100,7 +104,7 @@ def check_healthz(name: str, base: str) -> Check:
     except ValueError:
         data = {}
     if status != 200 or not data.get("db") or not data.get("storage"):
-        return Check(name, False, f"HTTP {status}, db={data.get('db')}, storage={data.get('storage')}")
+        return Check(name, False, f"HTTP {status}, db={data.get('db')}, storage={data.get('storage')}, worker={data.get('worker')}")
     return Check(name, True, f"HTTP 200, db & storage baik{', penyimpanan terenkripsi' if data.get('penyimpanan_terenkripsi') else ''}")
 
 
@@ -194,6 +198,36 @@ def check_ollama(config: Config) -> Check | None:
     return Check("ollama", bool(up), detail)
 
 
+def check_admin_logins(config: Config) -> Check | None:
+    """Masalah bila ada ≥ PANTAU_LOGIN_ADMIN_MAKS percobaan gagal di pintu masuk Super Admin dalam PANTAU_LOGIN_ADMIN_MENIT terakhir."""
+    limit = int(config.number("PANTAU_LOGIN_ADMIN_MAKS", 5))
+    minutes = int(config.number("PANTAU_LOGIN_ADMIN_MENIT", 30))
+    if limit <= 0:
+        return None
+    try:
+        count = int(psql(config, f"SELECT count(*) FROM audit_logs WHERE action = 'login_admin_gagal' "
+                                 f"AND created_at > now() - interval '{minutes} minutes';") or 0)
+    except Exception as exc:
+        return Check("login_admin", True, f"catatan masuk Super Admin tidak dapat dibaca: {exc}")
+    return Check("login_admin", count < limit,
+                 f"{count} percobaan masuk Super Admin gagal dalam {minutes} menit terakhir (batas {limit}); "
+                 "lihat Audit log, aksi login_admin_gagal", threshold=1)
+
+
+def ping_heartbeat(config: Config, checks: list[Check]) -> str | None:
+    """Panggil PANTAU_HEARTBEAT_URL bila semua pemeriksaan OK. Alamatnya tidak pernah ditampilkan (bisa berisi token)."""
+    url = config.get("PANTAU_HEARTBEAT_URL")
+    if not url:
+        return None
+    if not all(c.ok for c in checks):
+        return "heartbeat tidak dikirim (ada masalah)"
+    try:
+        status, _ = http_get(url, timeout=10)
+    except Exception as exc:
+        return f"heartbeat GAGAL ({exc.__class__.__name__})"
+    return "heartbeat terkirim" if 200 <= status < 300 else f"heartbeat GAGAL (HTTP {status})"
+
+
 def run_checks(config: Config, state: Path) -> list[Check]:
     checks: list[Check] = []
     public = config.get("PANTAU_URL_PUBLIK", config.get("PUBLIC_BASE_URL"))
@@ -203,7 +237,7 @@ def run_checks(config: Config, state: Path) -> list[Check]:
     if local != "-":
         checks.append(check_healthz("aplikasi", local))
     checks += [check_workers(config), check_queue(config), check_disk(config)]
-    checks += [c for c in (check_backup(config, state), check_ollama(config)) if c is not None]
+    checks += [c for c in (check_backup(config, state), check_ollama(config), check_admin_logins(config)) if c is not None]
     return checks
 
 
@@ -214,7 +248,7 @@ def evaluate(checks: list[Check], previous: dict, threshold: int) -> tuple[dict,
         before = previous.get(check.name, {})
         fails = 0 if check.ok else int(before.get("fails", 0)) + 1
         alerted = bool(before.get("alerted"))
-        if not check.ok and not alerted and fails >= threshold:
+        if not check.ok and not alerted and fails >= (check.threshold or threshold):
             problems.append(f"{check.name}: {check.detail}")
             alerted = True
         elif check.ok and alerted:
@@ -348,6 +382,11 @@ def main(argv: list[str] | None = None) -> int:
         print("; ".join(f"{c.name}: {'OK' if c.ok else 'MASALAH'}" for c in checks))
     if bad:
         print("masalah berlangsung: " + "; ".join(f"{c.name}: {c.detail}" for c in bad))
+    beat = ping_heartbeat(config, checks)
+    if beat and "GAGAL" in beat:
+        log_line(state, beat)
+    elif beat:
+        print(beat)
     return 0
 
 

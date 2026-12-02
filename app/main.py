@@ -23,6 +23,7 @@ log = logging.getLogger("eco")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    from . import twofa
     from .seed import seed
     from .storage import verify_storage_encryption
 
@@ -31,7 +32,23 @@ async def lifespan(_app: FastAPI):
         init_db()
         with SessionLocal() as db:
             seed(db)
+            twofa.seal_existing(db)
     yield
+
+
+_VLM_STATUS: dict = {"at": None, "ok": False}
+VLM_STATUS_SECONDS = 60
+
+
+def _vlm_available() -> bool:
+    """Status Ollama untuk /healthz, disimpan 60 detik agar pemeriksaan yang sering tidak menunggu Ollama setiap kali."""
+    import time
+
+    from .ai import vlm
+
+    if _VLM_STATUS["at"] is None or time.monotonic() - _VLM_STATUS["at"] > VLM_STATUS_SECONDS:
+        _VLM_STATUS.update(ok=vlm.available(), at=time.monotonic())
+    return _VLM_STATUS["ok"]
 
 
 HTTPS_ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?")
@@ -101,19 +118,35 @@ def create_app() -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
-        from sqlalchemy import text
+        """Pemeriksaan ringan untuk pemantau (Docker, scripts/pantau.py, layanan uptime luar). Publik: tanpa versi, host, atau path.
 
-        from .ai import vlm
-        from .storage import get_storage
+        200 bila basis data, penyimpanan objek, dan minimal satu worker (detak segar) baik; selain itu 503 ("terganggu").
+        """
+        from datetime import datetime, timedelta, timezone
+
+        from sqlalchemy import func, select, text
 
         from .ai import specialist
+        from .models import WorkerHeartbeat
+        from .storage import get_storage
 
-        status = {"db": False, "storage": False, "ai_umum": False,
-                  "ai_spesialis": sorted(t for t in specialist.registry() if specialist.available(t))}
+        status = {"status": "terganggu", "db": False, "storage": False, "worker": False, "worker_hidup": 0,
+                  "detak_terakhir_detik": None, "ai_umum": _vlm_available(),
+                  "ai_spesialis": sum(1 for t in specialist.registry() if specialist.available(t))}
         try:
+            fresh = max(60, 3 * settings.worker_heartbeat_seconds)
+            now = datetime.now(timezone.utc)
             with SessionLocal() as db:
                 db.execute(text("select 1"))
-            status["db"] = True
+                status["db"] = True
+                alive, last = db.execute(select(
+                    func.count(WorkerHeartbeat.worker_id).filter(WorkerHeartbeat.seen_at > now - timedelta(seconds=fresh)),
+                    func.max(WorkerHeartbeat.seen_at))).one()
+            if last is not None:
+                last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+                status["detak_terakhir_detik"] = max(0, int((now - last).total_seconds()))
+            status["worker_hidup"] = int(alive or 0)
+            status["worker"] = status["worker_hidup"] > 0
         except Exception:
             pass
         try:
@@ -122,9 +155,9 @@ def create_app() -> FastAPI:
             status["penyimpanan_terenkripsi"] = bool(getattr(storage, "encrypted", False))
         except Exception:
             pass
-        status["ai_umum"] = vlm.available()
-        code = 200 if status["db"] and status["storage"] else 503
-        return JSONResponse(status, status_code=code)
+        healthy = status["db"] and status["storage"] and status["worker"]
+        status["status"] = "ok" if healthy else "terganggu"
+        return JSONResponse(status, status_code=200 if healthy else 503, headers={"Cache-Control": "no-store"})
 
     @app.get("/robots.txt", include_in_schema=False)
     def robots():

@@ -43,8 +43,12 @@ def _settings(request: Request, db: Session, user: User, tab: str, *, form: dict
         real = getattr(user, "real", user)
         context = {"recovery_codes": recovery_codes, "twofa_remaining": twofa.remaining_recovery_codes(db, real) if real.totp_enabled else 0}
         if real.totp_secret and not real.totp_enabled:
-            uri = totp.provisioning_uri(real.totp_secret, real.email)
-            context.update(twofa_qr=codes.qr_svg(uri, box_size=5), twofa_secret=real.totp_secret)
+            stored = real.totp_secret
+            secret = twofa.secret_of(real)
+            if real.totp_secret != stored:
+                db.commit()   # rahasia lama baru saja dienkripsi
+            uri = totp.provisioning_uri(secret, real.email)
+            context.update(twofa_qr=codes.qr_svg(uri, box_size=5), twofa_secret=secret)
     if tab == "rs":
         hospital = user.hospital
         context = {"docs": documents.for_hospital(db, hospital.id), "doc_kinds": documents.KINDS, "doc_accept": documents.ACCEPT,

@@ -95,7 +95,8 @@ class User(Base):
     session_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     session_device: Mapped[str] = mapped_column(String(200), default="")
     # Verifikasi dua langkah (TOTP, RFC 6238). `totp_secret` terisi hanya setelah pengguna mengonfirmasi kode pertama.
-    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Disimpan terenkripsi ("enc1:…", lihat app/twofa.py) bila kunci enkripsi penyimpanan terpasang.
+    totp_secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     totp_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)   # cegah kode yang sama dipakai dua kali
 

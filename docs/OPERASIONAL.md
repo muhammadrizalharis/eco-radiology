@@ -15,6 +15,10 @@ sebelum dikirim ke MinIO/S3 atau folder lokal, dan mendekripsinya saat dibaca.
 - **Tidak bisa setengah terpasang.** Saat kunci pertama kali dipakai, aplikasi menulis penanda `_eco/enkripsi.json` (berisi sidik
   kunci, bukan kuncinya) di penyimpanan. Aplikasi dan worker menolak menyala bila penanda itu ada tetapi kunci tidak terpasang,
   berkas kunci tidak terbaca, atau kuncinya berbeda. `/healthz` melaporkan `penyimpanan_terenkripsi`.
+- **Rahasia TOTP** (verifikasi dua langkah) di tabel `users` juga dienkripsi AES-256-GCM dengan subkunci turunan kunci induk,
+  diikat ke akun pemiliknya (disimpan berawalan `enc1:`). Rahasia lama yang masih polos dienkripsi otomatis saat aplikasi mulai
+  dan saat dibaca. Tanpa kunci penyimpanan rahasia disimpan polos dengan peringatan di log. Bila kunci induk hilang atau diganti,
+  kode TOTP ditolak: reset verifikasi dua langkah akun terkait (lihat [Akses darurat](#akses-darurat-super-admin)).
 - **Basis data tidak dienkripsi** oleh aplikasi; alasannya di [KETERBATASAN.md](KETERBATASAN.md). Gunakan enkripsi disk (LUKS)
   untuk volume PostgreSQL bila diperlukan.
 
@@ -102,6 +106,7 @@ memuat model dingin sekitar 15 detik, menjawab saat model sudah termuat kurang d
 | `disk` | ruang kosong di `PANTAU_DISK_PATHS` (folder repositori dan `/`) < `PANTAU_DISK_MIN_PERSEN` (5) atau < `PANTAU_DISK_MIN_GB` (20) |
 | `cadangan` | cadangan terakhir lebih tua dari `PANTAU_CADANGAN_MAKS_JAM` (48; 0 = tidak diperiksa) |
 | `ollama` | tidak ada satu pun instans Ollama yang menjawab (dilewati bila `VLM_ENABLED=false`) |
+| `login_admin` | ≥ `PANTAU_LOGIN_ADMIN_MAKS` (5; 0 = tidak diperiksa) login gagal di pintu Super Admin dalam `PANTAU_LOGIN_ADMIN_MENIT` (30) menit terakhir; langsung dilaporkan tanpa menunggu putaran berikutnya |
 
 Pemberitahuan hanya dikirim saat status berubah: OK → masalah setelah `PANTAU_GAGAL_BERTURUT` (2) kali berturut-turut, dan
 masalah → pulih. Salurannya email (`ALERT_EMAIL_TO` dipisah koma, dengan `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
@@ -119,5 +124,58 @@ journalctl --user -u eco-radiology-pantau.service -n 50
 ```
 
 Untuk mencopot: `systemctl --user disable --now eco-radiology-pantau.timer`, lalu hapus kedua berkas unit dari
-`~/.config/systemd/user/`. Pemantau berjalan di server yang sama; bila server mati seluruhnya, hanya pemantau dari luar (misalnya
-layanan uptime yang memanggil `/healthz` publik) yang dapat memberi tahu.
+`~/.config/systemd/user/`. Pemantau berjalan di server yang sama; bila server mati seluruhnya, hanya pemantau dari luar (bagian
+berikut) yang dapat memberi tahu.
+
+### `/healthz`
+
+`GET /healthz` publik, tanpa login, ringan (tidak memanggil Ollama setiap kali; status MedGemma disimpan 60 detik) dan tidak
+memuat versi, nama host, alamat, atau letak berkas. Jawabannya `Cache-Control: no-store`:
+
+```json
+{"status": "ok", "db": true, "storage": true, "worker": true, "worker_hidup": 3, "detak_terakhir_detik": 4,
+ "ai_umum": true, "ai_spesialis": 6, "penyimpanan_terenkripsi": true}
+```
+
+Kode **200** bila basis data, penyimpanan objek, dan minimal satu worker (detak ≤ maks(60 detik, 3 × `WORKER_HEARTBEAT_SECONDS`))
+baik; selain itu **503** dengan `"status": "terganggu"`. MedGemma (`ai_umum`) hanya dilaporkan dan tidak membuat 503, karena
+Ollama dipakai bersama dan pemeriksaan tetap berjalan tanpa draf. HEALTHCHECK Docker kontainer `app` memakai alamat yang sama,
+jadi `docker compose ps` menampilkan `app` *unhealthy* bila semua worker mati.
+
+### Pemantau dari luar (gratis)
+
+Dua lapis yang saling melengkapi; keduanya cukup akun gratis dan tidak perlu memasang apa pun di server selain mengisi `.env`.
+
+1. **Uptime dari luar** — memanggil `/healthz` publik lewat Cloudflare Tunnel, jadi ikut mendeteksi tunnel, DNS, atau server mati.
+   - *UptimeRobot*: New monitor → HTTP(s) → URL `https://<domain-publik>/healthz`, interval 5 menit. Status 503 dianggap mati.
+     Untuk memeriksa isi, pilih jenis *Keyword* dengan kata `"status": "ok"` (ada).
+   - *Better Stack Uptime*: Create monitor → *URL becomes unavailable* (atau *URL doesn't contain keyword* `"status": "ok"`),
+     interval 3–5 menit, tambahkan email/Telegram/aplikasi sebagai penerima.
+   - Jangan pasang interval lebih rapat dari 1 menit; tiap panggilan membuka koneksi basis data dan MinIO.
+2. **Dead man's switch** — `scripts/pantau.py` memanggil `PANTAU_HEARTBEAT_URL` setiap putaran (5 menit) yang **semua**
+   pemeriksaannya OK. Bila server, timer, atau salah satu layanan bermasalah, ping berhenti dan layanan luar memberi peringatan.
+   - *Healthchecks.io*: Add check → Period 5 menit, Grace 10–15 menit → salin *Ping URL* (`https://hc-ping.com/<uuid>`).
+   - *Better Stack Heartbeat* juga dapat dipakai dengan cara sama.
+   - Isi di `.env` (bukan di repositori; URL ini berisi token): `PANTAU_HEARTBEAT_URL=https://hc-ping.com/<uuid>`.
+   - Uji: `python3 scripts/pantau.py` lalu periksa log; keluaran hanya `heartbeat terkirim`, `heartbeat tidak dikirim (ada
+     masalah)`, atau `heartbeat GAGAL (...)`, tanpa URL. `--status` dan `--uji` tidak mengirim heartbeat.
+
+## Akses darurat Super Admin
+
+Verifikasi dua langkah (TOTP) bersifat opsional untuk semua akun. Pengamanan tambahan pintu login Super Admin (`ADMIN_LOGIN_PATH`)
+yang tidak menambah langkah bagi pengguna:
+
+- Batas khusus per email: 5 kali gagal dalam 15 menit dari alamat mana pun, di samping batas umum per alamat dan akun.
+- Setiap kegagalan dicatat di Audit Log (aksi `login_admin_gagal`, berisi email yang dicoba dan alamat pengunjung) dan
+  dilaporkan pemantau (pemeriksaan `login_admin`) bila menumpuk.
+
+Bila Super Admin kehilangan aplikasi autentikator dan kode pemulihan, terkunci oleh pembatas, atau kunci penyimpanan berganti,
+jalankan dari folder repositori di server:
+
+```bash
+docker compose exec app python -m app.akun reset-2fa EMAIL      # matikan TOTP; login cukup dengan kata sandi
+docker compose exec app python -m app.akun atur-sandi EMAIL     # atur kata sandi baru (ditanyakan, tidak tampil)
+docker compose exec app python -m app.akun akhiri-sesi EMAIL    # keluarkan semua sesi akun itu
+```
+
+Penguncian pembatas hilang sendiri setelah 15 menit. TOTP dapat diaktifkan kembali dari halaman Pengaturan.

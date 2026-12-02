@@ -49,7 +49,7 @@ def _add_missing_columns() -> None:
     wanted = {
         "jobs": {"worker_id": varchar(80), "heartbeat_at": timestamp},
         "users": {"session_token": "VARCHAR(64)", "session_seen_at": timestamp, "session_device": varchar(200),
-                  "totp_secret": "VARCHAR(64)", "totp_enabled_at": timestamp, "totp_last_step": "BIGINT"},
+                  "totp_secret": "VARCHAR(128)", "totp_enabled_at": timestamp, "totp_last_step": "BIGINT"},
         "hospitals": {
             "registry_code": varchar(20), "service_type": varchar(40), "specialty": varchar(100), "hospital_class": varchar(20),
             "ownership": varchar(60), "nib": varchar(13), "license_number": varchar(100), "license_valid_until": "DATE",
@@ -61,13 +61,19 @@ def _add_missing_columns() -> None:
             "verified_by": varchar(200), "verification_note": "TEXT DEFAULT ''",
         },
     }
+    # Kolom yang diperlebar (SQLite tidak membatasi panjang VARCHAR, jadi hanya PostgreSQL yang perlu diubah)
+    widened = {("users", "totp_secret"): 128}   # rahasia TOTP terenkripsi lebih panjang dari 64 karakter
     existing = inspect(engine)
     with engine.begin() as conn:
         for table, columns in wanted.items():
-            have = {c["name"] for c in existing.get_columns(table)}
+            found = {c["name"]: c for c in existing.get_columns(table)}
             for name, ddl in columns.items():
-                if name not in have:
+                if name not in found:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+                elif engine.dialect.name == "postgresql" and (table, name) in widened:
+                    length = getattr(found[name]["type"], "length", None)
+                    if length is not None and length < widened[(table, name)]:
+                        conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN {name} TYPE VARCHAR({widened[(table, name)]})"))
         # Satu Kode Rumah Sakit hanya boleh dipakai satu fasilitas; isian kosong (data lama) tidak dibatasi
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_hospitals_registry_code ON hospitals (registry_code) "
                           "WHERE registry_code <> ''"))

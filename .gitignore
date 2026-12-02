@@ -11,3 +11,4 @@ unduhan/*
 !unduhan/.gitkeep
 android/build/
 android/node_modules/
+!.env.example

@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
 from ..models import Hospital, User
-from ..security import hash_password, login_limiter, password_problem, twofa_limiter, verify_csrf, verify_password
+from ..security import admin_login_limiter, hash_password, login_limiter, password_problem, twofa_limiter, verify_csrf, verify_password
 from ..services import audit
 
 router = APIRouter()
@@ -78,12 +78,19 @@ def admin_login(request: Request, email: str = Form(...), password: str = Form(.
 def _do_login(request: Request, db: Session, email: str, password: str, next: str, admin: bool):
     email = email.strip().lower()
     key = f"{client_ip(request)}|{email}"
-    if login_limiter.blocked(key):
-        return _login_page(request, admin, next=next, email=email, status_code=429, error="Terlalu banyak percobaan. Coba lagi dalam 10 menit.")
+    if login_limiter.blocked(key) or (admin and admin_login_limiter.blocked(email)):
+        return _login_page(request, admin, next=next, email=email, status_code=429,
+                           error=f"Terlalu banyak percobaan. Coba lagi dalam {15 if admin else 10} menit.")
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     # Super Admin hanya lewat pintu admin, akun RS hanya lewat /welcome; pesan dibuat sama agar pintu admin tidak terungkap
     if not user or not verify_password(password, user.password_hash) or (user.role == "superadmin") != admin:
         login_limiter.hit(key)
+        if admin:
+            # dihitung scripts/pantau.py (pemeriksaan login_admin) untuk peringatan percobaan masuk Super Admin
+            admin_login_limiter.hit(email)
+            audit(db, "login_admin_gagal", user if user and user.role == "superadmin" else None,
+                  detail=f"email {email[:120]}", ip=client_ip(request))
+            db.commit()
         return _login_page(request, admin, next=next, email=email, status_code=401, error="Email atau kata sandi salah.")
     if not user.is_active:
         return _login_page(request, admin, next=next, email=email, status_code=403, error="Akun Anda dinonaktifkan oleh admin RS.")
@@ -95,6 +102,8 @@ def _do_login(request: Request, db: Session, email: str, password: str, next: st
     if session_active_elsewhere(user, request):
         return _session_conflict(request, db, user, admin, next)
     login_limiter.reset(key)
+    if admin:
+        admin_login_limiter.reset(email)
     if user.totp_enabled:
         # Sandi benar; sesi baru dibuat setelah kode dua langkah diperiksa
         request.session.pop("uid", None)

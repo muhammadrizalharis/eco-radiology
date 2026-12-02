@@ -50,7 +50,7 @@ flowchart LR
 ```bash
 git clone <URL-repositori-ini> eco-radiology && cd eco-radiology
 
-# 1. Buat berkas .env di folder ini (lihat tabel di bawah). Berkas ini tidak pernah masuk repositori.
+# 1. Salin .env.example menjadi .env dan isi (lihat tabel di bawah). Berkas .env tidak pernah masuk repositori.
 # 2. Unduh bobot model spesialis (sekitar 700 MB). Tanpa bobot, hanya draf umum yang tersedia.
 ./scripts/unduh_model.sh
 # 3. (Disarankan) Buat kunci enkripsi penyimpanan di luar repositori, lalu tulis letaknya di .env:
@@ -108,6 +108,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `ALERT_EMAIL_TO` | | Penerima notifikasi pemantauan lewat email; memakai pengaturan `SMTP_*` di atas. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | | Notifikasi pemantauan lewat Telegram. |
 | `PANTAU_*` | | Ambang pemantauan; daftarnya di [OPERASIONAL.md](OPERASIONAL.md). |
+| `PANTAU_HEARTBEAT_URL` | | URL ping layanan dead man's switch (misalnya Healthchecks.io), dipanggil tiap putaran pemantauan yang sehat. |
 
 ### HTTPS
 
@@ -134,11 +135,13 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
 - Header Content-Security-Policy hanya mengizinkan skrip dari berkas situs sendiri, sehingga skrip sisipan tidak berjalan.
 - Akses ke data pasien diberikan per rumah sakit lewat tiga jalan: pendaftaran pasien, pindai kode, atau rujukan.
 - Satu akun hanya dapat dibuka di satu perangkat pada satu waktu, termasuk Super Admin.
-- Verifikasi dua langkah (TOTP) dapat diaktifkan setiap pengguna di **Pengaturan → Akun Saya**. Kode pemulihan disimpan sebagai hash.
+- Verifikasi dua langkah (TOTP) dapat diaktifkan setiap pengguna di **Pengaturan → Akun Saya**. Rahasianya dienkripsi bila kunci penyimpanan dipasang; kode pemulihan disimpan sebagai hash.
 - Token lupa kata sandi disimpan sebagai hash, berlaku 30 menit, sekali pakai, dan jawabannya sama untuk email terdaftar maupun tidak. Reset mengakhiri sesi yang sedang terbuka.
 - Bila Super Admin terkunci (kehilangan HP autentikator dan kode pemulihan), jalankan di server:
-  `python -m app.akun reset-2fa EMAIL`, `python -m app.akun akhiri-sesi EMAIL`, atau `python -m app.akun atur-sandi EMAIL`.
-- Percobaan login, kode dua langkah, permintaan reset kata sandi, verifikasi tanggal lahir, dan pindai kode dibatasi.
+  `python -m app.akun reset-2fa EMAIL`, `python -m app.akun akhiri-sesi EMAIL`, atau `python -m app.akun atur-sandi EMAIL`
+  (di Docker: `docker compose exec app python -m app.akun …`; lihat [OPERASIONAL.md](OPERASIONAL.md#akses-darurat-super-admin)).
+- Percobaan login, kode dua langkah, permintaan reset kata sandi, verifikasi tanggal lahir, dan pindai kode dibatasi. Pintu Super Admin
+  punya batas tambahan per email, dan setiap kegagalannya dicatat di Audit Log serta dilaporkan pemantau bila menumpuk.
 - Fasilitas baru hanya aktif setelah diverifikasi, dan identitas yang menjadi dasar verifikasi terkunci bagi admin fasilitas.
 - Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan.
 
