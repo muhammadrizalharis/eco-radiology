@@ -116,7 +116,7 @@ def create_app() -> FastAPI:
     def offline(request: Request):
         return render(request, "offline.html")
 
-    @app.get("/healthz", include_in_schema=False)
+    @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
     def healthz():
         """Pemeriksaan ringan untuk pemantau (Docker, scripts/pantau.py, layanan uptime luar). Publik: tanpa versi, host, atau path.
 

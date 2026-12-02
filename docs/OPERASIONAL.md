@@ -141,7 +141,7 @@ berikut) yang dapat memberi tahu.
 
 ### `/healthz`
 
-`GET /healthz` publik, tanpa login, ringan (tidak memanggil Ollama setiap kali; status MedGemma disimpan 60 detik) dan tidak
+`GET /healthz` (juga `HEAD`, bawaan sebagian layanan uptime) publik, tanpa login, ringan (tidak memanggil Ollama setiap kali; status MedGemma disimpan 60 detik) dan tidak
 memuat versi, nama host, alamat, atau letak berkas. Jawabannya `Cache-Control: no-store`:
 
 ```json

@@ -608,6 +608,8 @@ def test_healthz_reports_worker_freshness_without_internals(make_client):
     assert set(data) == {"status", "db", "storage", "worker", "worker_hidup", "detak_terakhir_detik", "ai_umum", "ai_spesialis",
                          "penyimpanan_terenkripsi"}
     assert isinstance(data["ai_spesialis"], int)
+    head = client.head("/healthz")   # sebagian layanan uptime memakai HEAD
+    assert head.status_code == 200 and head.content == b""
     # detak lama (worker mati) → terganggu lagi
     with SessionLocal() as db:
         row = db.get(WorkerHeartbeat, "w-healthz-uji")
