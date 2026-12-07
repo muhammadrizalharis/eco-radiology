@@ -7,10 +7,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import codes
+from .. import codes, mailer
 from ..config import get_settings
 from ..db import get_db
-from ..deps import client_ip, flash, redirect, render, require_hospital_user
+from ..deps import WITA, client_ip, flash, redirect, render, require_hospital_user
 from ..labels import REFERRAL_STATUS, URGENCY
 from ..models import Hospital, Referral, User
 from ..security import verify_csrf
@@ -25,6 +25,50 @@ def get_referral(db: Session, user: User, referral_id: uuid.UUID) -> Referral:
     if referral is None or (user.role != "superadmin" and user.hospital_id not in {referral.from_hospital_id, referral.to_hospital_id}):
         raise HTTPException(404, "Rujukan tidak ditemukan.")
     return referral
+
+
+# Email pemberitahuan rujukan sengaja tidak memuat identitas pasien maupun isi klinis (email bukan saluran yang aman);
+# penerima membuka rinciannya lewat tautan yang memerlukan login.
+MAIL_FOOTER = ("Demi kerahasiaan, identitas pasien dan isi klinis tidak dicantumkan di email ini.\n"
+               "Email ini dikirim otomatis oleh ECO-RADIOLOGY; mohon tidak membalas email ini.")
+
+
+def _inboxes(*addresses: str) -> list[str]:
+    seen, out = set(), []
+    for address in addresses:
+        address = (address or "").strip()
+        if "@" in address and address.lower() not in seen:
+            seen.add(address.lower())
+            out.append(address)
+    return out
+
+
+def _notify_new_referral(db: Session, referral: Referral) -> None:
+    target = referral.to_hospital
+    staff = db.scalars(select(User.email).where(User.hospital_id == target.id, User.role.in_(("admin", "dokter")),
+                                                User.is_active.is_(True)).order_by(User.email)).all()
+    urgency = URGENCY.get(referral.urgency, ("Biasa",))[0]
+    sent_at = referral.created_at.astimezone(WITA) if referral.created_at.tzinfo else referral.created_at
+    subject = f"{'[' + urgency.upper() + '] ' if referral.urgency != 'biasa' else ''}Rujukan baru {referral.code} dari {referral.from_hospital.name}"
+    body = (f"Rumah sakit {target.name} menerima rujukan baru di ECO-RADIOLOGY.\n\n"
+            f"Kode rujukan : {referral.code}\n"
+            f"Dari         : {referral.from_hospital.name}\n"
+            f"Urgensi      : {urgency}\n"
+            f"Dikirim      : {sent_at:%d-%m-%Y %H:%M} WITA\n"
+            f"Pemeriksaan  : {len(referral.studies) or 'semua'} pemeriksaan citra dibagikan\n\n"
+            f"Buka rujukan (perlu login): {get_settings().public_base_url}/rujukan/{referral.id}\n\n{MAIL_FOOTER}")
+    for address in _inboxes(target.email, *staff):
+        mailer.send(address, subject, body)
+
+
+def _notify_referral_answered(referral: Referral) -> None:
+    label = REFERRAL_STATUS[referral.status][0].lower()
+    subject = f"Rujukan {referral.code} {label} oleh {referral.to_hospital.name}"
+    body = (f"Rujukan {referral.code} dari {referral.from_hospital.name} ke {referral.to_hospital.name} kini berstatus {label}.\n\n"
+            f"Catatan tanggapan dapat dibaca di platform: {get_settings().public_base_url}/rujukan/{referral.id}\n\n{MAIL_FOOTER}")
+    creator = referral.created_by.email if referral.created_by and referral.created_by.is_active else ""
+    for address in _inboxes(creator, referral.from_hospital.email):
+        mailer.send(address, subject, body)
 
 
 @router.get("/rujukan")
@@ -92,6 +136,7 @@ async def create_referral(patient_id: uuid.UUID, request: Request, db: Session =
     grant_access(db, patient, target.id, "rujukan", user)
     audit(db, "buat_rujukan", user, patient_id=patient.id, detail=f"{referral.code} → {target.name}", ip=client_ip(request))
     db.commit()
+    _notify_new_referral(db, referral)
     flash(request, f"Rujukan {referral.code} terkirim ke {target.name}. RS tujuan langsung dapat melihat citra & diagnosa pasien.")
     return redirect(f"/rujukan/{referral.id}")
 
@@ -121,6 +166,8 @@ def respond_referral(referral_id: uuid.UUID, request: Request, action: str = For
     referral.responded_at = datetime.now(timezone.utc)
     audit(db, f"rujukan_{action}", user, patient_id=referral.patient_id, detail=referral.code, ip=client_ip(request))
     db.commit()
+    if action in {"diterima", "ditolak"}:
+        _notify_referral_answered(referral)
     flash(request, f"Rujukan {referral.code} ditandai {REFERRAL_STATUS[action][0].lower()}.")
     return redirect(f"/rujukan/{referral.id}")
 

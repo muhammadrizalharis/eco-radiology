@@ -42,7 +42,9 @@ prospektif. Semua keluaran AI berstatus draf dan harus diverifikasi dokter.
 ## Fitur yang belum ada
 
 - Integrasi PACS/DICOMweb dan SATUSEHAT.
-- Pemberitahuan rujukan masuk lewat WhatsApp atau email.
+- Pemberitahuan rujukan lewat WhatsApp. Pemberitahuan lewat email sudah ada (rujukan masuk ke alamat RS tujuan beserta admin dan
+  dokternya, serta tanggapan diterima/ditolak ke pembuat rujukan), tetapi hanya bila `SMTP_*` diatur, tanpa antrean ulang bila
+  server SMTP gagal, dan sengaja tanpa identitas pasien.
 - Panduan pengguna untuk rumah sakit.
 
 ## Pengujian yang belum dilakukan

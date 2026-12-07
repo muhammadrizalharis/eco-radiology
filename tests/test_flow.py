@@ -29,7 +29,11 @@ def token(client, url="/dasbor"):
     return csrf_of(client.get(url).text)
 
 
-def test_full_referral_flow(make_client):
+def test_full_referral_flow(make_client, monkeypatch):
+    from app.routes import referrals
+
+    mails = []
+    monkeypatch.setattr(referrals.mailer, "send", lambda to, subject, body: mails.append((to, subject, body)) or True)
     rs_a, rs_b, rs_c, dokter_a, anon = (make_client() for _ in range(5))
     register(rs_a, "RSUD Uji Asal", "admin@asal.test")
     register(rs_b, "RS Uji Pemindai", "admin@pindai.test")
@@ -126,11 +130,18 @@ def test_full_referral_flow(make_client):
                                                          "reason": "Perlu ureteroskopi", "study_ids": [study_id]}, follow_redirects=False)
     assert res.status_code == 303
     referral_url = res.headers["location"]
+    # RS tujuan diberi tahu lewat email (alamat RS dan admin/dokternya) tanpa identitas pasien maupun isi klinis
+    assert sorted(to for to, _, _ in mails) == ["admin@rujukan.test", "info@rs-uji.test"]
+    assert all(subject.startswith("[SEGERA] Rujukan baru ") and "RSUD Uji Asal" in subject for _, subject, _ in mails)
+    assert all(referral_url in body and "Andi" not in body and "ureteroskopi" not in body for _, _, body in mails)
+    mails.clear()
     incoming = rs_c.get("/rujukan?tab=masuk")
     assert "Andi Uji" in incoming.text and "RSUD Uji Asal" in incoming.text
     assert rs_c.get(f"/diagnosa/{study_id}").status_code == 200
     res = rs_c.post(f"{referral_url}/tanggapi", data={"csrf_token": token(rs_c), "action": "diterima", "note": "OK"}, follow_redirects=False)
     assert res.status_code == 303
+    assert sorted(to for to, _, _ in mails) == ["admin@asal.test", "info@rs-uji.test"]
+    assert all("diterima oleh RS Uji Rujukan" in subject and "Andi" not in body for _, subject, body in mails)
     assert rs_a.post(f"{referral_url}/tanggapi", data={"csrf_token": token(rs_a), "action": "selesai"}).status_code == 403
     assert rs_a.get(f"{referral_url}/surat").status_code == 200
     assert rs_b.get(referral_url).status_code == 404

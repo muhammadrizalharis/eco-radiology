@@ -88,7 +88,7 @@
 
 - Kartu pasien dengan QR Code dan barcode
 - Pindai lewat kamera, pemindai USB, atau ketik kode
-- Rujukan keluar/masuk dengan surat rujukan ber-QR
+- Rujukan keluar/masuk dengan surat rujukan ber-QR dan pemberitahuan email
 - Portal pasien untuk melihat hasil sendiri
 
 </td>

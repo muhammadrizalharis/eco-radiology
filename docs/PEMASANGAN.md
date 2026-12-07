@@ -99,7 +99,7 @@ Isi `.env` dengan nilai Anda sendiri. Buat rahasia dengan `openssl rand -hex 32`
 | `SESSION_HOURS`, `SESSION_LOCK_MINUTES` | | Umur sesi, dan lama akun terkunci pada satu perangkat tanpa aktivitas. |
 | `APP_PORT` | | Port aplikasi, bawaan 8096. |
 | `CSP_EXTRA_SCRIPT_SRC`, `CSP_EXTRA_CONNECT_SRC` | | Asal HTTPS tambahan yang diizinkan Content-Security-Policy, dipisah spasi. Hanya perlu bila proxy Anda menyisipkan skrip pihak ketiga. |
-| `SMTP_HOST`, `SMTP_PORT` | | Server email untuk tautan lupa kata sandi. Kosong (bawaan) berarti fitur lupa kata sandi mati. Port bawaan 587; port 465 memakai SSL langsung. |
+| `SMTP_HOST`, `SMTP_PORT` | | Server email untuk tautan lupa kata sandi, pemberitahuan rujukan, dan peringatan akun terkunci. Kosong (bawaan) berarti ketiganya mati. Port bawaan 587; port 465 memakai SSL langsung. |
 | `SMTP_USER`, `SMTP_PASSWORD` | | Akun SMTP bila server meminta login. |
 | `SMTP_FROM` | | Alamat pengirim, misalnya `ECO-RADIOLOGY <no-reply@contoh.id>`. Wajib bersama `SMTP_HOST` agar fitur aktif. |
 | `SMTP_STARTTLS` | | `true` (bawaan): naikkan koneksi ke TLS dengan STARTTLS. |
