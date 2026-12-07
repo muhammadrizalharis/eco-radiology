@@ -13,13 +13,14 @@ COPY requirements.txt constraints.txt ./
 RUN pip install --retries 10 torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu \
  && pip install --retries 10 -r requirements.txt -c constraints.txt
 
-COPY app ./app
-COPY models ./models
-COPY samples ./samples
-COPY unduhan ./unduhan
-COPY scripts/enkripsi_objek.py ./scripts/
-
-RUN useradd --system --uid 10001 --home /app eco && chown -R eco /app
+# Kepemilikan diatur saat COPY (chown -R menyalin ulang seluruh /app, termasuk ±1 GB model, ke lapisan baru), dan kode
+# disalin paling akhir agar perubahan kode tidak membangun ulang lapisan model.
+RUN useradd --system --uid 10001 --home /app eco && chown eco /app
+COPY --chown=eco:root models ./models
+COPY --chown=eco:root samples ./samples
+COPY --chown=eco:root unduhan ./unduhan
+COPY --chown=eco:root scripts/enkripsi_objek.py ./scripts/
+COPY --chown=eco:root app ./app
 USER eco
 
 EXPOSE 8000
