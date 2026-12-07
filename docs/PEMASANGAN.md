@@ -175,8 +175,10 @@ python3.11 -m venv .venv
 OMP_NUM_THREADS=4 TORCH_NUM_THREADS=4 .venv/bin/python -m pytest -q
 ```
 
-Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. GitHub Actions menjalankan uji yang sama pada tiap push dan
-pull request. Cakupannya:
+Uji berjalan dengan SQLite dan penyimpanan lokal; MedGemma diganti tiruan. Untuk menjalankannya di PostgreSQL, isi
+`TEST_DATABASE_URL` dengan basis data **kosong khusus uji** (bukan basis data produksi), misalnya
+`TEST_DATABASE_URL=postgresql+psycopg://uji:uji@127.0.0.1:5432/uji`. GitHub Actions menjalankan uji pada tiap push dan pull request
+dalam tiga job: SQLite, PostgreSQL 16, dan peramban. Cakupannya:
 
 - konversi DICOM, NIfTI, ZIP, dan gambar; model spesialis; dekode, NMS, window, rute, dan tampilan detektor lesi (dengan sesi
   ONNX tiruan, tanpa bobot asli); foto layar HP dan peringatan pada hasil dari foto kamera;
@@ -193,6 +195,21 @@ pull request. Cakupannya:
 
 Seluruh uji berjalan dengan enkripsi penyimpanan aktif.
 
+Uji peramban (`scripts/uji_browser.py`, Playwright) membuka sekitar 37 halaman untuk pengunjung, dokter, admin RS, dan
+Super Admin pada lebar 1440 px dan 390 px, dan gagal bila ada pelanggaran Content-Security-Policy, galat JavaScript, jawaban
+4xx/5xx, atau halaman yang harus digeser ke samping di HP. Menjalankannya di komputer sendiri:
+
+```bash
+.venv/bin/pip install playwright && .venv/bin/python -m playwright install chromium
+# terminal 1: aplikasi berisi data demo (SQLite sekali pakai)
+DATABASE_URL=sqlite:////tmp/eco/demo.db STORAGE_BACKEND=local LOCAL_STORAGE_DIR=/tmp/eco/storage SECRET_KEY=uji \
+  SUPERADMIN_EMAIL=super@eco.test SUPERADMIN_PASSWORD=Super12345 SEED_DEMO=true DEMO_PASSWORD=DemoLokal123 \
+  ADMIN_LOGIN_PATH=masuk-admin VLM_ENABLED=false .venv/bin/python -m uvicorn app.main:app --port 8000
+# terminal 2
+SUPERADMIN_EMAIL=super@eco.test SUPERADMIN_PASSWORD=Super12345 DEMO_PASSWORD=DemoLokal123 ADMIN_LOGIN_PATH=masuk-admin \
+  .venv/bin/python scripts/uji_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
+```
+
 ## Struktur repositori
 
 ```
@@ -200,7 +217,7 @@ app/            aplikasi: rute, templat, model data, pekerja, dan modul AI
 android/        pembangun APK
 docs/           dokumentasi (operasional, cadangan, keterbatasan) dan gambar README
 samples/        dua citra contoh untuk data demo dan pengujian
-scripts/        unduh model, cadangan dan pemulihan, enkripsi objek lama, pemantauan, pembaruan daftar wilayah
+scripts/        unduh model, cadangan dan pemulihan, enkripsi objek lama, pemantauan, pembaruan daftar wilayah, uji peramban
 tests/          uji otomatis
 unduhan/        tempat APK hasil bangun (tidak masuk repositori)
 ```

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from sqlalchemy import select
 
 from app.enkripsi import CHUNK, HEADER_LEN, MAGIC, Cipher, StorageCryptoError, is_encrypted
 from app.storage import MARKER_KEY, EncryptedStorage, LocalStorage, check_encryption_state
@@ -206,12 +207,30 @@ def test_app_flow_runs_with_encryption_enabled():
 
 
 # ---------------------------------------------------------------- banyak worker
+def _job_study(db) -> uuid.UUID:
+    """Satu pemeriksaan pemegang job uji, karena PostgreSQL menegakkan foreign key jobs.study_id."""
+    from datetime import date
+
+    from app.models import Hospital, Study, User
+
+    study_id = db.scalar(select(Study.id).where(Study.accession == "UJI-JOB"))
+    if study_id is None:
+        hospital = Hospital(name="RS Uji Antrean", code="RS-UJIJOB", status="suspended", is_test=True)
+        user = User(hospital=hospital, name="Petugas Uji Antrean", email="antrean@uji.test", password_hash="-", role="petugas", is_active=False)
+        study = Study(accession="UJI-JOB", hospital=hospital, uploaded_by=user, modality="CT", region="Kepala", study_date=date.today())
+        db.add_all([hospital, user, study])
+        db.flush()
+        study_id = study.id
+    return study_id
+
+
 def _make_jobs(count: int, kind: str = "uji") -> list[uuid.UUID]:
     from app.db import SessionLocal
     from app.models import Job
 
     with SessionLocal() as db:
-        jobs = [Job(kind=kind, study_id=uuid.uuid4()) for _ in range(count)]
+        study_id = _job_study(db)
+        jobs = [Job(kind=kind, study_id=study_id) for _ in range(count)]
         db.add_all(jobs)
         db.commit()
         return [job.id for job in jobs]
@@ -268,8 +287,12 @@ def test_two_workers_claim_concurrently_without_double_processing():
 def test_claim_is_compare_and_set(monkeypatch):
     """Worker yang kalah balapan (baris sudah diambil worker lain di antara SELECT dan UPDATE) tidak ikut memprosesnya."""
     from app import services
-    from app.db import SessionLocal
+    from app.db import SessionLocal, engine
     from app.models import Job
+
+    if engine.dialect.name == "postgresql":
+        pytest.skip("Di PostgreSQL baris dikunci FOR UPDATE SKIP LOCKED sehingga balapan ini tidak bisa terjadi "
+                    "(dicakup test_two_workers_claim_concurrently_without_double_processing)")
 
     first, second = _make_jobs(2)
     with SessionLocal() as db:
@@ -323,7 +346,8 @@ def test_expired_lease_is_requeued_then_failed_after_max_attempts():
             assert job.status == ("failed" if attempt == MAX_JOB_ATTEMPTS else "pending")
             assert job.worker_id == ""
     with SessionLocal() as db:
-        assert db.get(Study, db.get(Job, job_id).study_id) is None
+        study = db.get(Study, db.get(Job, job_id).study_id)
+        assert study.status == "gagal" and "worker berhenti berulang kali" in study.processing_error
     _cleanup([job_id])
 
 

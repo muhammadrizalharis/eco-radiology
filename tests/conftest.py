@@ -13,7 +13,8 @@ _TMP = Path(tempfile.mkdtemp(prefix="eco_test_"))
 # di /tmp setiap kali uji dijalankan dan menumpuk sampai gigabyte.
 atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
 os.environ.update({
-    "DATABASE_URL": f"sqlite:///{_TMP / 'test.db'}",
+    # TEST_DATABASE_URL (basis data PostgreSQL kosong khusus uji) menjalankan uji yang sama di PostgreSQL seperti produksi
+    "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_TMP / 'test.db'}",
     "STORAGE_BACKEND": "local",
     "LOCAL_STORAGE_DIR": str(_TMP / "storage"),
     "SECRET_KEY": "test-secret",
