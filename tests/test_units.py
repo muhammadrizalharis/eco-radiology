@@ -374,7 +374,7 @@ def test_content_security_policy_blocks_inline_scripts(make_client):
     client = make_client()
     policy = client.get("/welcome").headers["content-security-policy"]
     assert "script-src 'self'" in policy and "object-src 'none'" in policy and "frame-ancestors 'self'" in policy
-    assert "unsafe-inline" not in policy.split("script-src")[1].split(";")[0] and "unsafe-eval" not in policy
+    assert "style-src 'self';" in policy and "unsafe-inline" not in policy and "unsafe-eval" not in policy
     # Kebijakan itu hanya aman bila tidak ada skrip atau handler sebaris di templat dan di HTML yang dibuat skrip
     root = Path(__file__).resolve().parent.parent / "app"
     for path in [*root.glob("templates/*.html"), *root.glob("static/js/*.js")]:
@@ -382,6 +382,9 @@ def test_content_security_policy_blocks_inline_scripts(make_client):
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), f"skrip sebaris di {path.name}"
         assert not re.search(r"\son(click|change|submit|input|load|error|keyup|keydown|focus|blur)\s*=", text), f"handler sebaris di {path.name}"
         assert "javascript:" not in text, f"URL javascript: di {path.name}"
+        # gaya sebaris juga dilarang (style-src tanpa 'unsafe-inline'); gaya lewat el.style di JS (CSSOM) tetap boleh
+        assert not re.search(r"<[a-zA-Z][^<>]*\sstyle\s*=|<style[\s>]", text), f"gaya sebaris di {path.name}"
+    assert "style=" not in (root / "static" / "icons" / "sprite.svg").read_text(encoding="utf-8")
 
 
 def test_content_security_policy_extra_sources_must_be_https_origins():

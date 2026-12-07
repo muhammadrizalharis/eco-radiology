@@ -30,7 +30,7 @@
       <div class="grid grid-2">
       {% for s in studies %}
         <a class="news-card" href="/diagnosa/{{ s.id }}">
-          <div class="cover" style="background-color:#000;{% if s.num_slices %}background-image:url('/pemeriksaan/{{ s.id }}/thumb.jpg'){% endif %}"><span class="tag">{{ s.modality }}</span></div>
+          <div class="cover u-bgc-000"{% if s.num_slices %} data-bg="/pemeriksaan/{{ s.id }}/thumb.jpg"{% endif %}><span class="tag">{{ s.modality }}</span></div>
           <div class="body"><strong>{{ m.study_name(s) }}</strong><span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
             {% set ai = s.ai_results|selectattr('status', 'equalto', 'selesai')|list %}
             {% if s.diagnoses %}<span class="small"><strong>Dokter:</strong> {{ s.diagnoses[0].impression|truncate(100) }}</span>{% endif %}
@@ -53,7 +53,7 @@
       {% if incoming and r.status in ('dikirim', 'diterima') %}
       <form method="post" action="/rujukan/{{ r.id }}/tanggapi" class="mt-2">
         {{ m.hidden_csrf() }}
-        <div class="field"><label>Catatan</label><textarea name="note" rows="2" style="min-height:70px" placeholder="mis. Pasien diterima di Poli Urologi"></textarea></div>
+        <div class="field"><label>Catatan</label><textarea class="u-minh-70px" name="note" rows="2" placeholder="mis. Pasien diterima di Poli Urologi"></textarea></div>
         <div class="row wrap">
           {% if r.status == 'dikirim' %}
           <button class="btn" name="action" value="diterima">{{ icon('circle-check') }} Terima</button>

@@ -76,7 +76,7 @@
     <section class="card" id="diagnosa">
       <div class="section-title"><span class="step">2</span> Diagnosa Dokter</div>
       {% for d in study.diagnoses %}
-      <div class="card tint mb-2" style="box-shadow:none">
+      <div class="card tint mb-2 u-shadow-none">
         <div class="row between small"><strong>{{ d.author.name }}</strong><span class="muted">{{ d.created_at|tgl(true) }}</span></div>
         <div class="tiny muted mb-1">{{ d.hospital.name }}{% if d.ai_agreement %} · AI: {{ {'setuju': 'sesuai', 'sebagian': 'sebagian sesuai', 'tidak_setuju': 'tidak sesuai'}[d.ai_agreement] }}{% endif %}</div>
         {% if d.diagnosis %}<div><strong>Diagnosa:</strong> {{ d.diagnosis }}{% if d.icd10 %} <span class="tag">{{ d.icd10 }}</span>{% endif %}</div>{% endif %}
@@ -105,7 +105,7 @@
         </div>
         <div class="field"><label>Temuan</label><textarea name="findings" rows="4"></textarea></div>
         <div class="field"><label>Kesan *</label><textarea name="impression" rows="3" required></textarea></div>
-        <div class="field"><label>Rekomendasi</label><textarea name="recommendation" rows="2" style="min-height:70px"></textarea></div>
+        <div class="field"><label>Rekomendasi</label><textarea class="u-minh-70px" name="recommendation" rows="2"></textarea></div>
         <button class="btn block" type="submit">{{ icon('badge-check') }} Tetapkan Diagnosa</button>
       </form>
       {% endif %}
@@ -124,7 +124,7 @@
                    note=("Kotak hijau = bantu deteksi lesi (detektor YOLO) dengan kelas dan keyakinan — bukan diagnosis; tetap periksa seluruh citra." if dets
                          else ("Kotak merah menandai area sorotan model, bukan lokasi lesi yang tervalidasi." if kd.get("box") else ""))) %}
       {% if not study.num_slices %}
-      <div class="placeholder"><div>{% if processing %}<span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Citra sedang diproses…</p>
+      <div class="placeholder"><div>{% if processing %}<span class="spinner u-m-0-auto-1rem u-w-42px u-h-42px u-bw-5px"></span><p>Citra sedang diproses…</p>
         {% else %}{{ icon('image') }}<p>Tidak ada citra untuk ditampilkan.</p>{% endif %}</div></div>
       {% endif %}
   {% endcall %}
@@ -132,7 +132,7 @@
   <section class="card col-result">
     <div class="section-title">{{ icon('circle-check') }} Hasil Analisis AI</div>
     {% if not study.ai_results and processing %}
-      <div class="empty-state"><span class="spinner" style="margin:0 auto 1rem;width:42px;height:42px;border-width:5px"></span><p>Menyiapkan analisis AI…</p></div>
+      <div class="empty-state"><span class="spinner u-m-0-auto-1rem u-w-42px u-h-42px u-bw-5px"></span><p>Menyiapkan analisis AI…</p></div>
     {% endif %}
 
     {% if photo_note and study.ai_results %}<div class="photo-note">{{ icon('camera') }}<span><strong>Hasil dari foto kamera.</strong> {{ photo_note }}</span></div>{% endif %}
@@ -164,7 +164,7 @@
         </dl>
         <div class="prob-list mt-1">
           {% for c, p in kd.get('probabilities', {}).items() %}
-          <div class="prob"><span>{{ kd.get('display_map', {}).get(c, c) }}</span><span class="bar"><i style="width:{{ (p * 100)|round(1) }}%"></i></span><b>{{ '%.1f'|format(p * 100) }}%</b></div>
+          <div class="prob"><span>{{ kd.get('display_map', {}).get(c, c) }}</span><span class="bar"><i class="u-pw-{{ (p * 100)|round|int }}"></i></span><b>{{ '%.1f'|format(p * 100) }}%</b></div>
           {% endfor %}
         </div>
         {% if kd.get('suspicion', [])|length > 1 %}
@@ -194,7 +194,7 @@
     <div class="other-result mt-2">
       <div class="row between"><strong class="small">{{ r.details.get('title', r.engine.split(':')[1]) }}</strong>{{ badge(labels.AI_STATUS.get(r.status)) }}</div>
       {% if r.status == 'selesai' %}
-        <div class="row" style="gap:.6rem;margin-top:.35rem"><span class="small">{{ r.details.get('display') }}</span><span class="conf {{ 'mid' if r.confidence < 0.9 else '' }} {{ 'low' if r.confidence < 0.7 else '' }}">{{ '%.1f'|format(r.confidence * 100) }}%</span></div>
+        <div class="row u-gap-0_6rem u-mt-0_35rem"><span class="small">{{ r.details.get('display') }}</span><span class="conf {{ 'mid' if r.confidence < 0.9 else '' }} {{ 'low' if r.confidence < 0.7 else '' }}">{{ '%.1f'|format(r.confidence * 100) }}%</span></div>
         <div class="tiny muted">{{ r.details.get('model') }}{% if r.details.get('location') and r.details.get('location') != '-' %} · area sorotan: {{ r.details.location }}{% endif %}</div>
       {% elif r.status in ('antri', 'proses') %}<div class="row small mt-1"><span class="spinner"></span> Menganalisis…</div>
       {% elif r.error %}<p class="tiny muted">{{ r.error }}</p>{% endif %}
@@ -204,12 +204,12 @@
     {% if lesion %}{% include "_lesion.html" %}{% endif %}
 
     {% if general %}
-    <div class="detail-list" style="margin-top:1.3rem">
+    <div class="detail-list u-mt-1_3rem">
       <h4 class="row between">AI Radiologi Umum (MedGemma) {{ badge(labels.AI_STATUS.get(general.status)) }}</h4>
       <div class="draft-note">{{ icon('triangle-alert') }}<span>Draf AI umum — belum divalidasi untuk diagnosis{% if not specs %}. Belum ada model spesialis tervalidasi untuk jenis pemeriksaan ini{% endif %}.</span></div>
       {% if general.status == 'selesai' %}
         {% if not specs %}
-        <div class="result-head mb-2"><span class="avatar" style="width:64px;height:64px;background:var(--teal-700)">{{ icon('brain') }}</span><div><h3 style="margin:0">{{ general.label }}</h3><span class="tiny muted">Kesan AI (draf)</span></div></div>
+        <div class="result-head mb-2"><span class="avatar u-w-64px u-h-64px u-bg-teal-700">{{ icon('brain') }}</span><div><h3 class="u-m-0">{{ general.label }}</h3><span class="tiny muted">Kesan AI (draf)</span></div></div>
         {% endif %}
         <div class="report-text">{{ general.summary }}</div>
         {% if general.summary_en %}<details class="mt-1 small"><summary>Teks asli (English)</summary><div class="report-text mt-1">{{ general.summary_en }}</div></details>{% endif %}
@@ -222,10 +222,10 @@
     </div>
     {% endif %}
 
-    <div class="card tint mt-2" style="box-shadow:none">
-      <div class="row between"><strong class="row" style="gap:.5rem">{{ icon('file-text') }} Laporan Analisis</strong>
+    <div class="card tint mt-2 u-shadow-none">
+      <div class="row between"><strong class="row u-gap-0_5rem">{{ icon('file-text') }} Laporan Analisis</strong>
         <a class="btn sm soft" href="/pemeriksaan/{{ study.id }}/laporan" target="_blank">{{ icon('download') }} Download Laporan</a></div>
-      <p class="small mt-1" style="margin-bottom:0">
+      <p class="small mt-1 u-mb-0">
       {% if study.diagnoses %}Diagnosa final dokter: <strong>{{ study.diagnoses[0].impression }}</strong>
       {% elif primary and primary.status == 'selesai' %}{{ primary.summary }} Disarankan konsultasi lebih lanjut dengan dokter spesialis radiologi.
       {% elif general and general.status == 'selesai' %}Draf AI: {{ general.label }} Disarankan verifikasi oleh dokter spesialis radiologi.

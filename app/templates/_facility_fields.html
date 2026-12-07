@@ -50,7 +50,7 @@
     {{ err(errors, 'license_number') }}
     <div class="hint">Izin operasional atau perizinan berusaha. Tulis persis seperti di dokumennya (OSS, DPMPTSP, atau Dinas Kesehatan).</div></div>
 </div>
-<div class="{{ cls(errors, 'license_valid_until') }}" style="max-width:260px"><label for="f-license-until">Izin berlaku sampai (bila tercantum)</label>
+<div class="{{ cls(errors, 'license_valid_until') }} u-maxw-260px"><label for="f-license-until">Izin berlaku sampai (bila tercantum)</label>
   <input id="f-license-until" type="date" name="license_valid_until" value="{{ form.license_valid_until or '' }}">
   {{ err(errors, 'license_valid_until') }}</div>
 
@@ -125,7 +125,7 @@
   <div class="{{ cls(errors, 'pic_position') }}"><label for="f-pic-position">Jabatan</label>
     <input id="f-pic-position" type="text" name="pic_position" value="{{ form.pic_position or '' }}" required minlength="3" maxlength="100" placeholder="Kepala Instalasi Radiologi">{{ err(errors, 'pic_position') }}</div>
 </div>
-<div class="{{ cls(errors, 'pic_phone') }}" style="max-width:320px"><label for="f-pic-phone">Nomor HP/WhatsApp penanggung jawab</label>
+<div class="{{ cls(errors, 'pic_phone') }} u-maxw-320px"><label for="f-pic-phone">Nomor HP/WhatsApp penanggung jawab</label>
   <input id="f-pic-phone" type="tel" name="pic_phone" value="{{ form.pic_phone or '' }}" required maxlength="20" placeholder="0812-xxxx-xxxx" autocomplete="tel">
   {{ err(errors, 'pic_phone') }}<div class="hint">Dipakai admin platform untuk menghubungi saat verifikasi.</div></div>
 {% endmacro %}

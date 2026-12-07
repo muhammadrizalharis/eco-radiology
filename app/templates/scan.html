@@ -11,11 +11,11 @@
     <div class="scan-box" id="scan-box">
       <video id="scan-video" playsinline muted hidden></video>
       <div class="frame" id="scan-frame" hidden></div>
-      <div id="scan-idle" class="center" style="padding:1.5rem">{{ icon('qr-code') }}<p class="small" id="scan-note">Arahkan kamera ke QR Code atau barcode kartu pasien.</p></div>
+      <div id="scan-idle" class="center u-p-1_5rem">{{ icon('qr-code') }}<p class="small" id="scan-note">Arahkan kamera ke QR Code atau barcode kartu pasien.</p></div>
     </div>
     <div class="row wrap mt-2">
       <button type="button" class="btn" id="start-camera">{{ icon('camera') }} Aktifkan Kamera</button>
-      <label class="btn outline" style="margin:0">{{ icon('image') }} Foto Barcode<input type="file" id="scan-photo" accept="image/*" capture="environment" hidden></label>
+      <label class="btn outline u-m-0">{{ icon('image') }} Foto Barcode<input type="file" id="scan-photo" accept="image/*" capture="environment" hidden></label>
     </div>
     <p class="tiny muted mt-1" id="secure-note" hidden>Kamera langsung di browser memerlukan HTTPS. Di jaringan lokal gunakan <b>Foto Barcode</b> (membuka kamera HP), scanner barcode USB, atau ketik kode.</p>
   </section>

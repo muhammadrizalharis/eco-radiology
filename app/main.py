@@ -7,13 +7,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import HTTPException
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import DEFAULT_SECRET_KEY, get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
-from .deps import LoginRequired, current_user, redirect, render
+from .deps import ASSET_VERSION, LoginRequired, current_user, redirect, render
 from .routes import admin, auth, dashboard, diagnose, hospitals, mobile, news, password_reset, patients, portal, referrals, settings_routes
 from .security import ForwardedHTTPS
 
@@ -55,9 +55,8 @@ HTTPS_ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d+)?")
 
 
 def content_security_policy(extra_script_src: tuple[str, ...] = (), extra_connect_src: tuple[str, ...] = ()) -> str:
-    """Hanya skrip dari berkas situs sendiri yang boleh berjalan: skrip dan handler sebaris yang disisipkan penyerang diblokir browser.
-
-    Gaya sebaris masih diizinkan karena templat memakai atribut style; gambar boleh dari data: dan blob: (pratinjau unggahan, ikon CSS).
+    """Hanya skrip dan gaya dari berkas situs sendiri yang dipakai: skrip, handler, dan gaya sebaris yang disisipkan penyerang diblokir
+    browser. Templat memakai kelas di utilitas.css, bukan atribut style. Gambar boleh dari data: dan blob: (pratinjau unggahan, ikon CSS).
     Sumber tambahan (mis. skrip analitik yang disisipkan proxy) hanya boleh berupa asal HTTPS yang ditulis lengkap, bukan kata kunci
     seperti 'unsafe-inline' atau tanda *.
     """
@@ -67,7 +66,7 @@ def content_security_policy(extra_script_src: tuple[str, ...] = (), extra_connec
     script = " ".join(("'self'", *extra_script_src))
     connect = " ".join(("'self'", *extra_connect_src))
     return "; ".join((
-        "default-src 'self'", f"script-src {script}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+        "default-src 'self'", f"script-src {script}", "style-src 'self'", "img-src 'self' data: blob:", "font-src 'self'",
         f"connect-src {connect}", "media-src 'self' blob:", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
         "form-action 'self'", "frame-ancestors 'self'",
     ))
@@ -109,8 +108,9 @@ def create_app() -> FastAPI:
 
     @app.get("/sw.js", include_in_schema=False)
     def service_worker():
-        return FileResponse(STATIC_DIR / "js" / "sw.js", media_type="application/javascript",
-                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+        script = (STATIC_DIR / "js" / "sw.js").read_text().replace("__ASSET_V__", ASSET_VERSION)
+        return Response(script, media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
     @app.get("/offline", include_in_schema=False)
     def offline(request: Request):

@@ -24,10 +24,10 @@
       <div class="dropzone mt-2" data-dropzone>
         <svg class="ic cloud" aria-hidden="true"><use href="/static/icons/sprite.svg#cloud-upload"></use></svg>
         <p>Drag &amp; Drop gambar di sini<br><span class="muted">atau</span></p>
-        <label class="btn" style="margin:0 auto;display:inline-flex">{{ icon('folder-open') }} Pilih File<input type="file" name="files" id="file-input" multiple hidden
+        <label class="btn u-m-0-auto u-d-inline-flex">{{ icon('folder-open') }} Pilih File<input type="file" name="files" id="file-input" multiple hidden
           accept=".dcm,.dicom,.ima,.nii,.gz,.zip,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.pdf,application/dicom,image/*"></label>
-        <p class="tiny muted mt-1" style="margin-bottom:.2rem">Format: JPG, PNG, DICOM, NIfTI, ZIP &nbsp;|&nbsp; Maksimal: {{ settings.max_upload_mb }} MB</p>
-        <label class="tiny" style="display:inline;font-weight:600;color:var(--teal-700);cursor:pointer;margin:0">{{ icon('layers') }} atau pilih satu folder DICOM<input type="file" id="folder-input" webkitdirectory directory multiple hidden></label>
+        <p class="tiny muted mt-1 u-mb-0_2rem">Format: JPG, PNG, DICOM, NIfTI, ZIP &nbsp;|&nbsp; Maksimal: {{ settings.max_upload_mb }} MB</p>
+        <label class="tiny u-d-inline u-fw-600 u-c-teal-700 u-cur-pointer u-m-0">{{ icon('layers') }} atau pilih satu folder DICOM<input type="file" id="folder-input" webkitdirectory directory multiple hidden></label>
         <div class="file-list" id="file-list"></div>
       </div>
       <div class="or">atau</div>
@@ -66,9 +66,9 @@
         </div>
         <div class="grid grid-2">
           <div class="field"><label for="study_date">Tanggal pemeriksaan</label><input type="date" name="study_date" id="study_date" value="{{ today }}" max="{{ today }}"></div>
-          <div class="field" style="display:flex;align-items:flex-end"><label class="check"><input type="checkbox" name="contrast" id="contrast"> Dengan kontras</label></div>
+          <div class="field u-d-flex u-ai-flex-end"><label class="check"><input type="checkbox" name="contrast" id="contrast"> Dengan kontras</label></div>
         </div>
-        <div class="field"><label for="clinical_info">Info klinis / indikasi</label><textarea name="clinical_info" id="clinical_info" rows="3" style="min-height:80px" placeholder="Contoh: nyeri kepala hebat mendadak, hemiparesis kanan"></textarea></div>
+        <div class="field"><label for="clinical_info">Info klinis / indikasi</label><textarea class="u-minh-80px" name="clinical_info" id="clinical_info" rows="3" placeholder="Contoh: nyeri kepala hebat mendadak, hemiparesis kanan"></textarea></div>
       </details>
       <div id="upload-progress" hidden class="mb-2 mt-1">
         <div class="row between small"><span id="progress-text">Mengunggah…</span><span id="progress-pct">0%</span></div>

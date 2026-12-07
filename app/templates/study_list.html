@@ -11,7 +11,7 @@
   <div class="chips">
     <a class="chip {{ 'active' if not status }}" href="/pemeriksaan?modalitas={{ modalitas }}">Semua</a>
     {% for k, v in labels.STUDY_STATUS.items() if k != 'unggah' %}<a class="chip {{ 'active' if status == k }}" href="/pemeriksaan?status={{ k }}&modalitas={{ modalitas }}">{{ v[0] }}</a>{% endfor %}
-    <span style="margin-left:auto"></span>
+    <span class="u-ml-auto"></span>
     {% for k, v in labels.MODALITIES.items() %}<a class="chip {{ 'active' if modalitas == k }}" href="/pemeriksaan?status={{ status }}&modalitas={{ '' if modalitas == k else k }}">{{ v }}</a>{% endfor %}
   </div>
   <div class="table-wrap"><table class="tbl">

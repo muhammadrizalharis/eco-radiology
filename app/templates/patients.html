@@ -24,7 +24,7 @@
     <div class="date-range-pop">
       <label>Dari</label><input type="date" name="dari" value="{{ filters.dari }}">
       <label class="mt-1">Sampai</label><input type="date" name="sampai" value="{{ filters.sampai }}">
-      <div class="row mt-1" style="justify-content:space-between"><button type="button" class="btn sm ghost" data-date-range-clear>Hapus</button><button type="submit" class="btn sm">Terapkan</button></div>
+      <div class="row mt-1 u-jc-space-between"><button type="button" class="btn sm ghost" data-date-range-clear>Hapus</button><button type="submit" class="btn sm">Terapkan</button></div>
     </div>
   </div>
   <input type="hidden" name="q" value="{{ filters.q }}">
@@ -98,13 +98,13 @@
               {% set c = p.consent %}
               <dt>Persetujuan data</dt><dd>{% if c %}{{ icon('circle-check') }} {{ consent_givers.get(c.given_by, c.given_by) }}{% if c.guardian_name %} ({{ c.guardian_name }}){% endif %},
                 {{ consent_methods.get(c.method, c.method)|lower }} — diminta {{ c.obtained_by }}, {{ c.consented_at|tgl(true) }}
-                <span class="tiny muted">(kebijakan v{{ c.policy_version }})</span>{% else %}<strong style="color:var(--danger)">Belum dicatat</strong>{% endif %}</dd>
+                <span class="tiny muted">(kebijakan v{{ c.policy_version }})</span>{% else %}<strong class="u-c-danger">Belum dicatat</strong>{% endif %}</dd>
             </dl>
           </div>
           {% if not p.consent %}
           <div class="alert alert-warn">{{ icon('triangle-alert') }}<span>Pasien ini terdaftar sebelum persetujuan data wajib dicatat.
             Kartu pasien, QR Code, dan rujukan baru dapat dibuat setelah persetujuan pasien/wali dicatat.</span></div>
-          <form method="post" action="/pasien/{{ p.id }}/persetujuan" class="card tint" style="box-shadow:none">
+          <form method="post" action="/pasien/{{ p.id }}/persetujuan" class="card tint u-shadow-none">
             {{ m.hidden_csrf() }}
             <div class="section-title">{{ icon('shield-check') }} Catat persetujuan pasien</div>
             {{ consent_fields({}, consent_givers, consent_methods, user.name) }}
@@ -152,7 +152,7 @@
           <div class="grid grid-3">
             {% for s in detail.studies if s.num_slices %}
             <a class="news-card" href="/diagnosa/{{ s.id }}">
-              <div class="cover" style="background-image:url('/pemeriksaan/{{ s.id }}/thumb.jpg');background-color:#000"><span class="tag">{{ 'CT' if s.modality == 'CT' else 'MRI' }}</span></div>
+              <div class="cover u-bgc-000" data-bg="/pemeriksaan/{{ s.id }}/thumb.jpg"><span class="tag">{{ 'CT' if s.modality == 'CT' else 'MRI' }}</span></div>
               <div class="body"><strong>{{ m.study_name(s) }}</strong>
                 <span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
                 {% set fin = s.diagnoses[0] if s.diagnoses else None %}
@@ -167,7 +167,7 @@
           {% endif %}
 
           {% if tab == 'qr' %}
-          <div class="card tint" style="box-shadow:none">
+          <div class="card tint u-shadow-none">
             <div class="section-title">{{ icon('share-2') }} Akses rumah sakit ke rekam pencitraan</div>
             <table class="tbl"><thead><tr><th>Rumah Sakit</th><th>Melalui</th><th>Sejak</th></tr></thead><tbody>
             {% for a in detail.accesses %}<tr><td>{{ a.hospital.name }}</td><td>{{ labels.ACCESS_VIA.get(a.via, a.via) }}</td><td class="nowrap">{{ a.created_at|tgl }}</td></tr>{% endfor %}
@@ -182,9 +182,9 @@
 
           {% if tab == 'profil' and detail.latest %}
           {% set s = detail.latest %}
-          <div class="card" style="box-shadow:none">
+          <div class="card u-shadow-none">
             <div class="section-title">{{ icon('image') }} Preview Hasil {{ 'CT Scan' if s.modality == 'CT' else 'MRI' }} Terakhir</div>
-            <div class="row wrap" style="align-items:stretch">
+            <div class="row wrap u-ai-stretch">
               <div class="preview-row">
                 {% set picks = [0, s.num_slices // 2, s.num_slices - 1]|unique|list %}
                 {% for i in picks %}
@@ -193,7 +193,7 @@
                   {% else %}<img src="/pemeriksaan/{{ s.id }}/slice/{{ i }}.png" alt="Slice {{ i + 1 }}" loading="lazy">{% endif %}
                 {% endfor %}
               </div>
-              <div class="card tint grow" style="box-shadow:none;min-width:200px">
+              <div class="card tint grow u-shadow-none u-minw-200px">
                 <dl class="kv small"><dt>Tanggal</dt><dd>{{ s.study_date|tgl }}</dd>
                   {% set ai = (s.ai_results|selectattr('status', 'equalto', 'selesai')|list) %}
                   <dt>Diagnosa AI</dt><dd>{{ ai[0].label if ai else '-' }}</dd>
@@ -232,8 +232,8 @@
           <div class="easy">
             {{ icon('shield-check') }}
             <h4 class="mt-1">Akses Data Lebih Mudah</h4>
-            <p class="small" style="margin:0">Dengan QR Code, data pasien dan hasil CT Scan dapat dibagikan secara aman antar rumah sakit.</p>
-            <img src="/static/img/hospital-illustration.svg" alt="" style="width:100%;margin-top:.8rem">
+            <p class="small u-m-0">Dengan QR Code, data pasien dan hasil CT Scan dapat dibagikan secara aman antar rumah sakit.</p>
+            <img class="u-w-100pct u-mt-0_8rem" src="/static/img/hospital-illustration.svg" alt="">
           </div>
         </aside>
       </div>

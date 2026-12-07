@@ -107,8 +107,8 @@
   document.getElementById("camera-btn").addEventListener("click", async () => {
     if (!(window.isSecureContext && navigator.mediaDevices?.getUserMedia)) return camInput.click();
     const dlg = document.createElement("dialog");
-    dlg.innerHTML = `<h3 class="mb-1">Ambil Foto Citra</h3><video autoplay playsinline style="width:100%;border-radius:12px;background:#000"></video>
-      <div class="row mt-1" style="justify-content:flex-end"><button type="button" class="btn outline" data-x>Batal</button><button type="button" class="btn" data-shot>Ambil foto</button></div>`;
+    dlg.innerHTML = `<h3 class="mb-1">Ambil Foto Citra</h3><video class="u-w-100pct u-r-12px u-bg-000" autoplay playsinline></video>
+      <div class="row mt-1 u-jc-flex-end"><button type="button" class="btn outline" data-x>Batal</button><button type="button" class="btn" data-shot>Ambil foto</button></div>`;
     document.body.appendChild(dlg);
     let stream;
     const close = () => { stream?.getTracks().forEach((t) => t.stop()); dlg.close(); dlg.remove(); };

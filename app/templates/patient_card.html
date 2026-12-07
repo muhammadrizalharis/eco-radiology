@@ -2,6 +2,7 @@
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kartu Pasien {{ patient.patient_no }} · ECO-RADIOLOGY</title>
 <link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
 <script src="/static/js/aksi.js?v={{ asset_v }}" defer></script></head>
 <body>
 <div class="toolbar"><a href="/pasien?id={{ patient.id }}&tab=qr">← Kembali</a>
@@ -23,11 +24,11 @@
     <div class="r">{{ qr|safe }}<small>Pindai untuk melihat hasil CT/MRI</small></div>
   </div>
   <div class="idcard back">
-    <strong style="font-size:3mm;color:#0b5560">Tunjukkan kartu ini saat berobat / dirujuk</strong>
+    <strong class="u-fs-3mm u-c-0b5560">Tunjukkan kartu ini saat berobat / dirujuk</strong>
     <div class="bc">{{ barcode|safe }}</div>
     <p>RS tujuan: pindai QR atau barcode di menu <b>Pindai QR Pasien</b> ECO-RADIOLOGY untuk membuka citra CT/MRI, hasil AI, dan diagnosa dokter.</p>
     <p>Pasien: pindai QR dengan kamera HP lalu verifikasi tanggal lahir.</p>
-    <p style="color:#6b818b">Jaga kerahasiaan kartu. Kartu hilang? Minta RS mengganti barcode.</p>
+    <p class="u-c-6b818b">Jaga kerahasiaan kartu. Kartu hilang? Minta RS mengganti barcode.</p>
   </div>
 </div>
 </body></html>

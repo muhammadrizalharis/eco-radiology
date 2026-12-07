@@ -1,7 +1,7 @@
 {% extends "auth_base.html" %}
 {% block title %}Verifikasi Dua Langkah{% endblock %}
 {% block content %}
-<div class="card" style="padding:2rem">
+<div class="card auth-pad">
   <h2>{{ icon('shield-check') }} Verifikasi dua langkah</h2>
   <p class="muted">Masukkan 6 digit kode dari aplikasi autentikator di HP Anda. Jika HP tidak tersedia, masukkan salah satu kode pemulihan.</p>
   {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}

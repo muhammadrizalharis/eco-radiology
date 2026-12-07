@@ -175,7 +175,7 @@ pull request. Cakupannya:
 - alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
 - pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
 - penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pembatas percobaan login, pengalihan ke HTTPS, dan larangan
-  skrip sebaris;
+  skrip maupun gaya sebaris (setiap respons HTML dalam uji diperiksa);
 - perpindahan ke instans Ollama cadangan saat instans utama tidak menjawab, pemilihan instans yang sudah memuat model, batas
   permintaan serentak per instans, dan cache draf;
 - enkripsi penyimpanan (format, objek lama yang polos, penolakan bila kunci hilang atau salah) dan skrip migrasinya;

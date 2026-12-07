@@ -24,6 +24,8 @@ from .models import Hospital, Referral, Study, User
 from .security import csrf_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+# Naikkan bila CSS/JS berubah: memaksa peramban dan service worker mengambil berkas baru
+ASSET_VERSION = "17"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 WITA = ZoneInfo("Asia/Makassar")
 
@@ -92,7 +94,7 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
-templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v="16",
+templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v=ASSET_VERSION,
                              smtp_ready=lambda: mailer.configured())
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)), wa_number=wa_number)
 

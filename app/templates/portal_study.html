@@ -1,9 +1,9 @@
 {% extends "portal_base.html" %}
 {% import "_macros.html" as m with context %}
 {% import "_viewer.html" as v with context %}
-{% block top_actions %}<a class="btn sm outline" style="margin-left:auto" href="/p/{{ token }}/rekam">{{ icon('arrow-left') }} Kembali</a>{% endblock %}
+{% block top_actions %}<a class="btn sm outline u-ml-auto" href="/p/{{ token }}/rekam">{{ icon('arrow-left') }} Kembali</a>{% endblock %}
 {% block content %}
-<div class="grid grid-2" style="align-items:start">
+<div class="grid grid-2 u-ai-start">
   {% set pbase = "/p/" ~ token ~ "/pemeriksaan/" ~ study.id %}
   {% call v.viewer({"count": study.num_slices, "base": pbase ~ "/slice/", "hfBase": pbase ~ "/slice16/", "info": pbase ~ "/viewer.json",
                     "modality": study.modality, "series": study.meta.get("series", []), "start": study.num_slices // 2},
@@ -14,7 +14,7 @@
     <div class="section-title">{{ icon('file-text') }} Hasil Pemeriksaan</div>
     <dl class="kv small"><dt>Tanggal</dt><dd>{{ study.study_date|tgl }}</dd><dt>Rumah sakit</dt><dd>{{ study.hospital.name }}</dd></dl>
     {% for d in study.diagnoses[:1] %}
-      <div class="card tint mt-2" style="box-shadow:none">
+      <div class="card tint mt-2 u-shadow-none">
         <div class="small muted">{{ d.author.name }} · {{ d.created_at|tgl }}</div>
         {% if d.diagnosis %}<p class="mt-1"><strong>Diagnosa:</strong> {{ d.diagnosis }}</p>{% endif %}
         <p><strong>Kesan:</strong></p><div class="report-text">{{ d.impression }}</div>

@@ -1,7 +1,10 @@
 /* Service worker ECO-RADIOLOGY: cache aset statis saja; data medis tidak pernah di-cache. */
-const CACHE = "eco-static-v13";
+/* __ASSET_V__ diganti server dengan versi aset (asset_v) yang sama dengan yang dipakai templat */
+const V = "__ASSET_V__";
+const CACHE = "eco-static-" + V;
 const ASSETS = [
-  "/offline", "/static/css/app.css?v=3", "/static/js/app.js?v=3", "/static/js/viewer.js?v=3",
+  "/offline", `/static/css/app.css?v=${V}`, `/static/css/utilitas.css?v=${V}`, `/static/js/app.js?v=${V}`,
+  `/static/js/aksi.js?v=${V}`, `/static/js/viewer.js?v=${V}`,
   "/static/icons/sprite.svg", "/static/icons/logo-light.svg", "/static/icons/logo-dark.svg",
   "/static/icons/icon-192.png", "/static/fonts/InterVariable.woff2", "/static/img/sidebar-illustration.svg",
 ];

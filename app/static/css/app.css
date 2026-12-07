@@ -389,6 +389,8 @@ body.viewer-max{overflow:hidden}
 .auth-side li .ic{width:1.5em;height:1.5em;color:var(--teal-300)}
 .auth-main{display:grid;place-items:center;padding:2rem}
 .auth-card{width:100%;max-width:480px}
+.card.auth-pad{padding:2rem}
+@media (max-width:520px){.auth-main{padding:1rem}.card.auth-pad{padding:1.3rem}.btn.block{white-space:normal;text-align:center}}
 .auth-card h2{font-size:1.8rem;margin-bottom:.3rem}
 .portal{max-width:960px;margin:0 auto;padding:1.5rem}
 .portal-top{display:flex;align-items:center;gap:.8rem;margin-bottom:1.2rem}

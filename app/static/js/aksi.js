@@ -11,6 +11,10 @@
   });
 
   function start() {
+    // Gambar sampul/thumbnail: URL ditaruh di data-bg karena CSP melarang atribut style sebaris
+    document.querySelectorAll("[data-bg]").forEach((el) => {
+      el.style.backgroundImage = `url("${el.dataset.bg.replace(/["\\\n]/g, encodeURIComponent)}")`;
+    });
     // Penampil citra di portal pasien
     if (window.EcoViewer) {
       document.querySelectorAll("[data-viewer-auto]").forEach((el) => new EcoViewer(el, JSON.parse(el.dataset.viewer)));

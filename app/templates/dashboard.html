@@ -28,29 +28,29 @@
 <div class="grid grid-dash mt-3">
   <section class="card">
     <div class="section-title stat-head">{{ icon('chart-column') }} Statistik Pemeriksaan
-      <div class="chips" style="margin:0 0 0 auto" data-range>
+      <div class="chips u-m-0-0-0-auto" data-range>
         <button type="button" class="chip active" data-days="7">7 Hari</button>
         <button type="button" class="chip" data-days="30">30 Hari</button>
         <button type="button" class="chip" data-days="90">3 Bulan</button>
       </div>
     </div>
-    <div class="row small" style="justify-content:flex-end;gap:1.2rem">
-      <span class="row" style="gap:.4rem"><span style="width:12px;height:12px;border-radius:50%;background:#11807f"></span>CT Scan</span>
-      <span class="row" style="gap:.4rem"><span style="width:12px;height:12px;border-radius:50%;background:#7fdcd6"></span>MRI</span>
+    <div class="row small u-jc-flex-end u-gap-1_2rem">
+      <span class="row u-gap-0_4rem"><span class="u-w-12px u-h-12px u-r-50pct u-bg-11807f"></span>CT Scan</span>
+      <span class="row u-gap-0_4rem"><span class="u-w-12px u-h-12px u-r-50pct u-bg-7fdcd6"></span>MRI</span>
     </div>
-    <svg id="bar-chart" viewBox="0 0 640 260" style="width:100%;height:auto" data-chart='{{ chart|tojson }}' role="img" aria-label="Grafik pemeriksaan CT dan MRI"></svg>
+    <svg class="u-w-100pct u-h-auto" id="bar-chart" viewBox="0 0 640 260" data-chart='{{ chart|tojson }}' role="img" aria-label="Grafik pemeriksaan CT dan MRI"></svg>
   </section>
 
   <section class="card">
     <div class="section-title">{{ icon('image') }} Citra Medis Terbaru</div>
     {% if latest_image %}
-    <div class="row latest-row" style="align-items:stretch;gap:1rem">
-      <img src="/pemeriksaan/{{ latest_image.id }}/thumb.jpg" alt="Citra terbaru" style="width:52%;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:#000">
-      <div class="card tint" style="flex:1;display:flex;flex-direction:column;gap:.5rem;box-shadow:none">
-        <h3 style="font-size:1.15rem">{{ m.study_name(latest_image) }}</h3>
+    <div class="row latest-row u-ai-stretch u-gap-1rem">
+      <img class="u-w-52pct u-ar-1-1 u-of-cover u-r-14px u-bg-000" src="/pemeriksaan/{{ latest_image.id }}/thumb.jpg" alt="Citra terbaru">
+      <div class="card tint u-flex-1 u-d-flex u-fd-column u-gap-0_5rem u-shadow-none">
+        <h3 class="u-fs-1_15rem">{{ m.study_name(latest_image) }}</h3>
         <div class="small">ID Pasien : <strong>{{ latest_image.patient.patient_no if latest_image.patient else 'Analisis cepat' }}</strong></div>
         <div class="small">Tanggal : <strong>{{ latest_image.study_date|tgl }}</strong></div>
-        <a class="btn mt-1" href="/diagnosa/{{ latest_image.id }}" style="margin-top:auto;align-self:flex-start">{{ icon('image') }} Lihat Detail {{ icon('arrow-right') }}</a>
+        <a class="btn mt-1 u-mt-auto u-as-flex-start" href="/diagnosa/{{ latest_image.id }}">{{ icon('image') }} Lihat Detail {{ icon('arrow-right') }}</a>
       </div>
     </div>
     {% else %}
@@ -90,7 +90,7 @@
       <img src="/berita/{{ a.slug }}/sampul" alt="" loading="lazy">
       <div>
         <a href="/berita/{{ a.slug }}"><strong>{{ a.title }}</strong></a>
-        <div class="row small muted mt-1" style="gap:.6rem">{{ icon('calendar') }} {{ a.created_at|tgl }} {% if a.modality_tag %}<span class="tag">{{ a.modality_tag }}</span>{% endif %}</div>
+        <div class="row small muted mt-1 u-gap-0_6rem">{{ icon('calendar') }} {{ a.created_at|tgl }} {% if a.modality_tag %}<span class="tag">{{ a.modality_tag }}</span>{% endif %}</div>
       </div>
     </div>
     {% else %}

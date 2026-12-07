@@ -10,7 +10,7 @@
   <section class="card">
     {% if error %}<div class="alert alert-danger">{{ icon('triangle-alert') }}<span>{{ error }}</span></div>{% endif %}
     <div class="field"><label>Judul</label><input type="text" name="title" value="{{ form.title or '' }}" required></div>
-    <div class="field"><label>Ringkasan</label><textarea name="summary" rows="2" style="min-height:70px">{{ form.summary or '' }}</textarea></div>
+    <div class="field"><label>Ringkasan</label><textarea class="u-minh-70px" name="summary" rows="2">{{ form.summary or '' }}</textarea></div>
     <div class="field"><label>Isi artikel</label><textarea name="body" rows="16" required>{{ form.body or '' }}</textarea>
       <div class="hint">Format: baris kosong = paragraf baru, awali dengan "## " untuk subjudul, "- " untuk poin.</div></div>
   </section>

@@ -1,6 +1,6 @@
 {# Bantu deteksi lesi (detektor YOLO). Butuh: lesion (AIResult engine "lesi"), study. #}
 {% set ld = lesion.details or {} %}
-<div class="detail-list lesion-box" style="margin-top:1.3rem">
+<div class="detail-list lesion-box u-mt-1_3rem">
   <h4 class="row between">Bantu Deteksi Lesi (YOLO) {{ badge(labels.AI_STATUS.get(lesion.status)) }}</h4>
   <div class="draft-note">{{ icon('scan') }}<span><strong>Bantu deteksi, bukan diagnosis.</strong> Kotak hijau menandai area yang mirip lesi pada data latih; detektor bisa keliru dan bisa melewatkan lesi. Keputusan tetap pada dokter.</span></div>
   {% if lesion.status == 'selesai' %}

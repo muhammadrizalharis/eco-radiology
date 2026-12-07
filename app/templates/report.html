@@ -2,6 +2,7 @@
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laporan {{ study.accession }} · ECO-RADIOLOGY</title>
 <link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
 <script src="/static/js/aksi.js?v={{ asset_v }}" defer></script></head>
 <body>
 <div class="toolbar"><a href="/diagnosa/{{ study.id }}">← Kembali</a><button class="primary" data-print>Cetak / Simpan PDF</button></div>
@@ -53,9 +54,9 @@
   <div class="box ai">
     {% set dz = d.get('disease', {}) %}
     <b>{{ d.get('title') }}:</b> {{ d.get('display') }}{% if dz.get('icd10') and not d.get('normal') %} (saran ICD-10 {{ dz.icd10 }}){% endif %} — keyakinan {{ '%.1f'|format(r.confidence * 100) }}%{% if d.get('location') and d.get('location') != '-' %}; area sorotan model: {{ d.location }}{% endif %}<br>
-    {% if dz.get('about') and not d.get('normal') %}<span style="font-size:12px">{{ dz.about }} <i>{{ dz.advice }}</i></span><br>{% endif %}
+    {% if dz.get('about') and not d.get('normal') %}<span class="u-fs-12px">{{ dz.about }} <i>{{ dz.advice }}</i></span><br>{% endif %}
     {% set mt = d.get('metrics', {}) %}{% set st = d.get('system_metrics', {}) %}
-    <span style="font-size:11px;color:#6b818b">{{ d.get('model') }}{% if d.get('system') %} ({{ d.system }}){% endif %}, dilatih pada {{ d.get('dataset') }}
+    <span class="u-fs-11px u-c-6b818b">{{ d.get('model') }}{% if d.get('system') %} ({{ d.system }}){% endif %}, dilatih pada {{ d.get('dataset') }}
       {%- if st %}; kinerja uji independen: akurasi {{ '%.1f'|format(st.accuracy * 100) }}%, macro-F1 {{ '%.1f'|format(st.f1_macro * 100) }}%, AUC {{ '%.3f'|format(st.auc_macro) }}
       {%- elif mt %}; kinerja test 3 seed: akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}.</span>
   </div>
@@ -64,14 +65,14 @@
   {% if note %}<div class="box ai"><b>Perhatian:</b> {{ note }}</div>{% endif %}
   {% set photo_note = labels.photo_note(study) %}
   {% if photo_note and (specs or general) %}<div class="box ai"><b>Perhatian, hasil dari foto kamera:</b> {{ photo_note }}</div>{% endif %}
-  {% if primary and primary.heatmap_key %}<p style="font-size:11px;color:#6b818b">Heatmap dan area sorotan menandai bagian citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>{% endif %}
+  {% if primary and primary.heatmap_key %}<p class="u-fs-11px u-c-6b818b">Heatmap dan area sorotan menandai bagian citra yang paling memengaruhi keputusan model, bukan lokasi lesi yang tervalidasi.</p>{% endif %}
   {% if lesion and lesion.status == 'selesai' %}
   {% set ld = lesion.details or {} %}
   <div class="box ai"><b>Bantu deteksi lesi (YOLO) — bukan diagnosis:</b>
     {% if ld.get('detections') %}
     {% for d in ld.detections[:6] %}{{ d.label }} {{ '%.0f'|format(d.conf * 100) }}%{% if study.num_slices > 1 %} (slice {{ d.i + 1 }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}.
     {% else %}tidak ada kotak lesi dengan keyakinan ≥ {{ '%.0f'|format(ld.get('conf', 0.25) * 100) }}% (tidak menyingkirkan kelainan).{% endif %}<br>
-    <span style="font-size:11px;color:#6b818b">{% for mdl in ld.get('models', []) %}{{ mdl.title }} ({{ mdl.dataset }}, mAP50 uji {{ '%.2f'|format(mdl.map50) }}){{ '; ' if not loop.last }}{% endfor %}. Kotak lokasi hanya ditampilkan di penampil.</span>
+    <span class="u-fs-11px u-c-6b818b">{% for mdl in ld.get('models', []) %}{{ mdl.title }} ({{ mdl.dataset }}, mAP50 uji {{ '%.2f'|format(mdl.map50) }}){{ '; ' if not loop.last }}{% endfor %}. Kotak lokasi hanya ditampilkan di penampil.</span>
   </div>
   {% endif %}
   {% if general and general.status == 'selesai' %}

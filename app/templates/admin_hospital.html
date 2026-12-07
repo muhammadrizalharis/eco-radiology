@@ -83,7 +83,7 @@
       <form method="post" action="/admin/rs/{{ h.id }}/status">
         <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="next" value="/admin/rs/{{ h.id }}">
         <div class="field"><label for="v-note">Catatan verifikasi (opsional)</label>
-          <textarea id="v-note" name="note" maxlength="1000" style="min-height:80px" placeholder="Misalnya: dicocokkan dengan RS Online dan salinan sertifikat."></textarea></div>
+          <textarea class="u-minh-80px" id="v-note" name="note" maxlength="1000" placeholder="Misalnya: dicocokkan dengan RS Online dan salinan sertifikat."></textarea></div>
         {% if h.status != 'active' %}<button class="btn block" name="status" value="active" data-confirm="Aktifkan {{ h.name }}? Pastikan datanya sudah dicocokkan.">{{ icon('circle-check') }} Aktifkan fasilitas</button>
         {% else %}<button class="btn block ghost" name="status" value="suspended" data-confirm="Nonaktifkan {{ h.name }}?">{{ icon('circle-x') }} Nonaktifkan</button>{% endif %}
       </form>

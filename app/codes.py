@@ -92,4 +92,10 @@ def code128_svg(data: str) -> str:
     if size:
         w, h = (float(v) * 96 / 25.4 for v in size.groups())
         svg = svg.replace("<svg ", f'<svg viewBox="0 0 {w:.2f} {h:.2f}" preserveAspectRatio="xMidYMid meet" ', 1)
-    return svg
+    # Atribut style diubah menjadi atribut presentasi SVG (fill, font-size, …) karena CSP melarang gaya sebaris
+    return re.sub(r'style="([^"]*)"', _style_to_attrs, svg)
+
+
+def _style_to_attrs(match: re.Match) -> str:
+    pairs = (part.split(":", 1) for part in match.group(1).split(";") if ":" in part)
+    return " ".join(f'{name.strip()}="{value.strip()}"' for name, value in pairs)

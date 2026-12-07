@@ -8,7 +8,7 @@
 </div>
 {% include "_settings_tabs.html" %}
 <section class="card">
-  <form method="get" class="row mb-2" style="max-width:420px">
+  <form method="get" class="row mb-2 u-maxw-420px">
     <select name="aksi" data-autosubmit><option value="">Semua aksi</option>{% for a in actions %}<option {{ 'selected' if a == aksi }}>{{ a }}</option>{% endfor %}</select>
   </form>
   <div class="table-wrap"><table class="tbl">

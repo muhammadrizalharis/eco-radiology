@@ -94,12 +94,24 @@ def csrf_of(html: str) -> str:
     return match.group(1)
 
 
+INLINE_STYLE = re.compile(r"<[a-zA-Z][^<>]*\sstyle\s*=|<style[\s>]", re.IGNORECASE)
+
+
+def _no_inline_style(response) -> None:
+    """CSP melarang gaya sebaris; setiap halaman HTML yang diminta uji mana pun diperiksa tidak memuat atribut style atau <style>."""
+    if "text/html" in response.headers.get("content-type", ""):
+        response.read()
+        found = INLINE_STYLE.search(response.text)
+        assert found is None, f"gaya sebaris di {response.request.url.path}: {response.text[found.start():found.start() + 120]}"
+
+
 @pytest.fixture(scope="session")
 def make_client():
     clients = []
 
     def factory() -> TestClient:
         client = TestClient(app)
+        client.event_hooks = {"request": [], "response": [_no_inline_style]}
         client.__enter__()
         clients.append(client)
         return client

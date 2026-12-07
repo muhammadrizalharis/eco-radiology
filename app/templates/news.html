@@ -31,12 +31,12 @@
 <section class="news-hero" data-carousel>
   {% for a in featured %}
   <div class="news-slide {{ 'on' if loop.first }}">
-    <div class="art" style="background-image:url('/berita/{{ a.slug }}/sampul')"></div>
+    <div class="art" data-bg="/berita/{{ a.slug }}/sampul"></div>
     <div class="copy">
       <span class="featured-tag">★ Artikel Utama</span>
       <h2>{{ a.title }}</h2>
-      <p style="opacity:.9">{{ a.summary }}</p>
-      <a class="btn" href="/berita/{{ a.slug }}" style="align-self:flex-start;background:linear-gradient(180deg,#2dc2bb,#14a3a0)">Baca Selengkapnya {{ icon('arrow-right') }}</a>
+      <p class="u-o-0_9">{{ a.summary }}</p>
+      <a class="btn u-as-flex-start u-bg-linear-gradient-180deg-2dc2bb-14a3a0" href="/berita/{{ a.slug }}">Baca Selengkapnya {{ icon('arrow-right') }}</a>
     </div>
   </div>
   {% endfor %}
@@ -45,22 +45,22 @@
 {% endif %}
 
 <div class="row between mt-3 mb-2">
-  <div class="page-head" style="margin:0"><span class="bar"></span><h2 style="font-size:1.5rem">Artikel Terbaru</h2></div>
+  <div class="page-head u-m-0"><span class="bar"></span><h2 class="u-fs-1_5rem">Artikel Terbaru</h2></div>
   <a class="link-more" href="{{ '/berita?kategori=' ~ kategori ~ '&page=' ~ (page + 1) if has_next else '/berita' ~ ('?kategori=' ~ kategori if kategori else '') }}">Lainnya {{ icon('arrow-right') }}</a>
 </div>
 <div class="grid grid-4">
   {% for a in articles %}
   <article class="news-card">
-    <a class="cover" href="/berita/{{ a.slug }}" style="background-image:url('/berita/{{ a.slug }}/sampul')"><span class="tag">{{ labels.ARTICLE_CATEGORIES.get(a.category) }}</span></a>
+    <a class="cover" href="/berita/{{ a.slug }}" data-bg="/berita/{{ a.slug }}/sampul"><span class="tag">{{ labels.ARTICLE_CATEGORIES.get(a.category) }}</span></a>
     <div class="body">
       <h3><a href="/berita/{{ a.slug }}">{{ a.title }}</a></h3>
-      <p class="small muted" style="margin:0">{{ a.summary|truncate(110) }}</p>
+      <p class="small muted u-m-0">{{ a.summary|truncate(110) }}</p>
       <div class="meta">{{ icon('calendar') }} {{ a.created_at|tgl }} • {{ icon('eye') }} {{ a.views }}
-        <a class="btn sm soft pill" href="/berita/{{ a.slug }}" style="margin-left:auto">Baca Selengkapnya {{ icon('arrow-right') }}</a></div>
+        <a class="btn sm soft pill u-ml-auto" href="/berita/{{ a.slug }}">Baca Selengkapnya {{ icon('arrow-right') }}</a></div>
     </div>
   </article>
   {% else %}
-  <div class="card empty-state" style="grid-column:1/-1">{{ icon('newspaper') }}<p>Belum ada artikel pada kategori ini.</p></div>
+  <div class="card empty-state u-gc-1--1">{{ icon('newspaper') }}<p>Belum ada artikel pada kategori ini.</p></div>
   {% endfor %}
 </div>
 {{ m.pager(page, has_next, '/berita?kategori=' ~ kategori ~ '&q=' ~ (q|urlq) ~ '&') }}
@@ -71,9 +71,9 @@
 {% endif %}
 
 <div class="health-bar">
-  <div>{{ icon('shield-check') }}<span><strong style="font-size:1.05rem">Informasi Kesehatan</strong><br>Edukasi kesehatan untuk hidup lebih sehat dan memahami pentingnya pemeriksaan radiologi.</span></div>
+  <div>{{ icon('shield-check') }}<span><strong class="u-fs-1_05rem">Informasi Kesehatan</strong><br>Edukasi kesehatan untuk hidup lebih sehat dan memahami pentingnya pemeriksaan radiologi.</span></div>
   <div>{{ icon('book-open') }}<span>Tips Sehat<br>dan Pencegahan</span></div>
   <div>{{ icon('stethoscope') }}<span>Pahami Hasil<br>Pemeriksaan</span></div>
-  <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span><svg class="ekg" aria-hidden="true" style="margin-left:auto;width:120px;height:30px;color:var(--teal-600)"><use href="/static/icons/sprite.svg#ekg"></use></svg></div>
+  <div>{{ icon('heart') }}<span>Jaga Kesehatan<br>Secara Rutin</span><svg class="ekg u-ml-auto u-w-120px u-h-30px u-c-teal-600" aria-hidden="true"><use href="/static/icons/sprite.svg#ekg"></use></svg></div>
 </div>
 {% endblock %}

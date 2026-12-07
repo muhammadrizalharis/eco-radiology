@@ -1,7 +1,7 @@
 {% extends "auth_base.html" %}
 {% block title %}{{ 'Masuk Super Admin' if admin_login else 'Selamat Datang' }}{% endblock %}
 {% block content %}
-<div class="card" style="padding:2rem">
+<div class="card auth-pad">
   {% if admin_login %}
   <h2>{{ icon('shield-check') }} Masuk Super Admin</h2>
   <p class="muted">Khusus pengelola platform ECO-RADIOLOGY.</p>
