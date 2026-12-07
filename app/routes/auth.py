@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 import uuid
 from datetime import datetime, timezone
@@ -10,12 +12,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import documents, facility, privacy, twofa
+from .. import documents, facility, mailer, privacy, twofa
 from ..config import get_settings
 from ..db import get_db
 from ..deps import WITA, client_ip, current_user, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere, start_session
 from ..models import Hospital, User
-from ..security import admin_login_limiter, hash_password, login_limiter, password_problem, twofa_limiter, verify_csrf, verify_password
+from ..security import (account_login_limiter, admin_login_limiter, hash_password, login_ip_limiter, login_limiter, password_problem,
+                        twofa_limiter, verify_csrf, verify_password)
 from ..services import audit
 
 router = APIRouter()
@@ -75,16 +78,85 @@ def admin_login(request: Request, email: str = Form(...), password: str = Form(.
     return _do_login(request, db, email, password, next, admin=True)
 
 
+# Perangkat tepercaya (pola OWASP untuk penguncian akun): browser yang pernah berhasil masuk ke suatu akun menyimpan
+# tanda HMAC untuk email itu, sehingga penguncian per akun/per IP tidak menghalangi pemilik akun yang sah. Pembatas
+# per IP+email tetap berlaku untuk semua perangkat.
+DEVICE_COOKIE = "eco_perangkat"
+DEVICE_DAYS = 90
+DEVICE_MAX_ACCOUNTS = 5   # satu komputer bisa dipakai bergantian oleh beberapa staf
+
+
+def _device_token(email: str) -> str:
+    return hmac.new(get_settings().secret_key.encode(), f"perangkat|{email.lower()}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _device_tokens(request: Request) -> list[str]:
+    raw = request.cookies.get(DEVICE_COOKIE, "")
+    return [t for t in raw.split(".") if re.fullmatch(r"[0-9a-f]{32}", t)][:DEVICE_MAX_ACCOUNTS]
+
+
+def _trusted_device(request: Request, email: str) -> bool:
+    expected = _device_token(email)
+    return any(hmac.compare_digest(t, expected) for t in _device_tokens(request))
+
+
+def _remember_device(request: Request, response, email: str) -> None:
+    token = _device_token(email)
+    tokens = [token] + [t for t in _device_tokens(request) if t != token]
+    response.set_cookie(DEVICE_COOKIE, ".".join(tokens[:DEVICE_MAX_ACCOUNTS]), max_age=DEVICE_DAYS * 86400,
+                        httponly=True, samesite="lax", secure=get_settings().session_https_only)
+
+
+LOCK_MINUTES = account_login_limiter.window // 60
+
+
+def _warn_account_locked(db: Session, user: User | None, email: str, ip: str) -> None:
+    """Dipanggil sekali saat percobaan gagal ke-N membuat akun terkunci: catat audit dan beri tahu pemilik akun."""
+    audit(db, "login_akun_dikunci", user, detail=f"email {email[:120]}", ip=ip)
+    db.commit()
+    if user is None or not user.is_active:
+        return
+    base = get_settings().public_base_url
+    now = datetime.now(timezone.utc).astimezone(WITA)
+    mailer.send(user.email, "Peringatan keamanan akun ECO-RADIOLOGY",
+                f"Halo {user.name},\n\n"
+                f"Ada {account_login_limiter.limit} percobaan masuk dengan kata sandi salah ke akun {user.email} dalam "
+                f"{LOCK_MINUTES} menit terakhir (terakhir {now:%d-%m-%Y %H:%M} WITA dari alamat {ip}).\n\n"
+                f"Untuk melindungi akun, login dari perangkat baru ditahan selama {LOCK_MINUTES} menit. Perangkat yang "
+                "pernah Anda pakai untuk masuk tetap bisa digunakan.\n\n"
+                "Bila percobaan ini bukan dari Anda, segera ganti kata sandi dan aktifkan verifikasi dua langkah di "
+                f"Pengaturan, atau atur ulang kata sandi lewat {base}/lupa-sandi.\n\n"
+                "Email ini dikirim otomatis oleh ECO-RADIOLOGY.")
+
+
 def _do_login(request: Request, db: Session, email: str, password: str, next: str, admin: bool):
     email = email.strip().lower()
-    key = f"{client_ip(request)}|{email}"
+    ip = client_ip(request)
+    key = f"{ip}|{email}"
     if login_limiter.blocked(key) or (admin and admin_login_limiter.blocked(email)):
         return _login_page(request, admin, next=next, email=email, status_code=429,
                            error=f"Terlalu banyak percobaan. Coba lagi dalam {15 if admin else 10} menit.")
+    trusted = _trusted_device(request, email)
+    if not trusted:
+        # Pesan sama untuk email terdaftar maupun tidak, agar penguncian tidak bisa dipakai menebak akun
+        if account_login_limiter.blocked(email):
+            return _login_page(request, admin, next=next, email=email, status_code=429,
+                               error=(f"Akun ini dikunci sementara karena terlalu banyak percobaan masuk yang gagal. Coba lagi "
+                                      f"dalam {LOCK_MINUTES} menit, masuk dari perangkat yang pernah Anda pakai, atau atur "
+                                      "ulang kata sandi lewat Lupa kata sandi."))
+        if login_ip_limiter.blocked(ip):
+            return _login_page(request, admin, next=next, email=email, status_code=429,
+                               error=(f"Terlalu banyak percobaan masuk yang gagal dari jaringan ini. Coba lagi dalam "
+                                      f"{login_ip_limiter.window // 60} menit atau masuk dari perangkat yang pernah Anda pakai."))
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     # Super Admin hanya lewat pintu admin, akun RS hanya lewat /welcome; pesan dibuat sama agar pintu admin tidak terungkap
     if not user or not verify_password(password, user.password_hash) or (user.role == "superadmin") != admin:
         login_limiter.hit(key)
+        if not trusted:
+            login_ip_limiter.hit(ip)
+            account_login_limiter.hit(email)
+            if account_login_limiter.blocked(email):   # sebelum percobaan ini belum terkunci, jadi ini percobaan ke-N
+                _warn_account_locked(db, user, email, ip)
         if admin:
             # dihitung scripts/pantau.py (pemeriksaan login_admin) untuk peringatan percobaan masuk Super Admin
             admin_login_limiter.hit(email)
@@ -130,7 +202,10 @@ def _finish_login(request: Request, db: Session, user: User, next: str, detail: 
     user.last_login_at = datetime.now(timezone.utc)
     audit(db, "login", user, detail=detail, ip=client_ip(request))
     db.commit()
-    return redirect(_safe_next(next))
+    account_login_limiter.reset(user.email.lower())
+    response = redirect(_safe_next(next))
+    _remember_device(request, response, user.email)
+    return response
 
 
 TWOFA_PATH = "/masuk/verifikasi"

@@ -14,7 +14,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..deps import client_ip, end_session, flash, redirect, render
 from ..models import PasswordReset, User
-from ..security import hash_password, password_problem, reset_ip_limiter, reset_limiter, verify_csrf
+from ..security import account_login_limiter, hash_password, password_problem, reset_ip_limiter, reset_limiter, verify_csrf
 from ..services import audit
 
 router = APIRouter()
@@ -102,6 +102,7 @@ def reset_submit(token: str, request: Request, password: str = Form(""), passwor
     end_session(user)  # semua sesi lama berakhir
     audit(db, "reset_sandi", user, detail="lewat email", ip=client_ip(request))
     db.commit()
+    account_login_limiter.reset(user.email.lower())  # pemilik email sudah terbukti; penguncian akun dibuka
     request.session.clear()
     flash(request, "Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.")
     return redirect("/")

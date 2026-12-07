@@ -120,6 +120,7 @@ memuat model dingin sekitar 15 detik, menjawab saat model sudah termuat kurang d
 | `cadangan` | cadangan terakhir lebih tua dari `PANTAU_CADANGAN_MAKS_JAM` (48; 0 = tidak diperiksa) |
 | `ollama` | tidak ada satu pun instans Ollama yang menjawab (dilewati bila `VLM_ENABLED=false`) |
 | `login_admin` | ≥ `PANTAU_LOGIN_ADMIN_MAKS` (5; 0 = tidak diperiksa) login gagal di pintu Super Admin dalam `PANTAU_LOGIN_ADMIN_MENIT` (30) menit terakhir; langsung dilaporkan tanpa menunggu putaran berikutnya |
+| `akun_dikunci` | Ada akun yang terkunci karena 20 kali sandi salah dalam 30 menit (aksi audit `login_akun_dikunci`) dalam `PANTAU_AKUN_DIKUNCI_MENIT` (60; 0 = tidak diperiksa) menit terakhir; langsung dilaporkan |
 
 Pemberitahuan hanya dikirim saat status berubah: OK → masalah setelah `PANTAU_GAGAL_BERTURUT` (2) kali berturut-turut, dan
 masalah → pulih. Salurannya email (`ALERT_EMAIL_TO` dipisah koma, dengan `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,

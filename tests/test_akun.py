@@ -342,6 +342,70 @@ def test_admin_door_failures_are_limited_per_email_and_audited(make_client):
                                                      AuditLog.detail == "email tebak@pintuadmin.test")).all()) == 5
 
 
+
+def _fresh_login_form(client, email, password, ip):
+    page = client.get("/welcome")
+    return client.post("/welcome", data={"csrf_token": csrf_of(page.text), "email": email, "password": password},
+                       headers={"X-Forwarded-For": ip}, follow_redirects=False)
+
+
+def test_account_lock_spans_ips_warns_owner_and_spares_known_devices(make_client, monkeypatch):
+    from app.models import Hospital, User
+    from app.routes import auth
+
+    sent = []
+    monkeypatch.setattr(auth.mailer, "send", lambda to, subject, body: sent.append((to, subject, body)) or True)
+    owner = make_client()
+    register(owner, "RS Uji Kunci Akun", "admin@kunciakun.test")
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == "admin@kunciakun.test"))
+        db.get(Hospital, user.hospital_id).status = "active"
+        user.session_token = None
+        db.commit()
+    owner.cookies.clear()
+    assert _fresh_login_form(owner, "admin@kunciakun.test", "Rahasia123", "x.x.1.1").status_code == 303
+    assert owner.cookies.get(auth.DEVICE_COOKIE)        # perangkat ini kini dikenal untuk akun tersebut
+
+    def end_sessions():
+        with SessionLocal() as db:
+            db.scalar(select(User).where(User.email == "admin@kunciakun.test")).session_token = None
+            db.commit()
+    end_sessions()
+
+    # Penyerang menebak dari 20 alamat berbeda: batas per IP+email tidak pernah tercapai, batas per akun yang menahan
+    attacker = make_client()
+    for attempt in range(auth.account_login_limiter.limit):
+        assert _fresh_login_form(attacker, "admin@kunciakun.test", "Tebakan123", f"x.x.2.{attempt}").status_code == 401
+    locked = _fresh_login_form(attacker, "admin@kunciakun.test", "Rahasia123", "x.x.2.250")
+    assert locked.status_code == 429 and "dikunci sementara" in locked.text       # sandi benar pun ditahan di perangkat baru
+    assert len(sent) == 1 and sent[0][0] == "admin@kunciakun.test" and "20 percobaan" in sent[0][2]
+    with SessionLocal() as db:
+        assert len(db.scalars(select(AuditLog).where(AuditLog.action == "login_akun_dikunci",
+                                                     AuditLog.detail == "email admin@kunciakun.test")).all()) == 1
+
+    # Pemilik di perangkat yang dikenal tetap bisa masuk, dan keberhasilannya membuka kunci akun
+    assert _fresh_login_form(owner, "admin@kunciakun.test", "Rahasia123", "x.x.1.1").status_code == 303
+    end_sessions()
+    assert _fresh_login_form(attacker, "admin@kunciakun.test", "Rahasia123", "x.x.2.251").status_code == 303
+    assert attacker.cookies.get(auth.DEVICE_COOKIE) and len(sent) == 1
+
+    # Email yang tidak terdaftar dikunci dengan pesan yang sama (tidak membocorkan keberadaan akun) tanpa email
+    for attempt in range(auth.account_login_limiter.limit):
+        _fresh_login_form(attacker, "hantu@kunciakun.test", "Tebakan123", f"x.x.3.{attempt}")
+    ghost = _fresh_login_form(attacker, "hantu@kunciakun.test", "Tebakan123", "x.x.3.250")
+    assert ghost.status_code == 429 and "dikunci sementara" in ghost.text and len(sent) == 1
+
+
+def test_login_failures_are_limited_per_address_across_accounts(make_client):
+    from app.routes import auth
+
+    client = make_client()
+    for n in range(auth.login_ip_limiter.limit):
+        assert _fresh_login_form(client, f"daftar{n}@bocor.test", "Bocor123", "x.x.4.4").status_code == 401
+    res = _fresh_login_form(client, "lagi@bocor.test", "Bocor123", "x.x.4.4")
+    assert res.status_code == 429 and "dari jaringan ini" in res.text
+    assert _fresh_login_form(client, "lagi@bocor.test", "Bocor123", "x.x.4.5").status_code == 401
+
 # ---------- lupa kata sandi ----------
 
 def _smtp(monkeypatch):

@@ -71,13 +71,16 @@ class RateLimiter:
 
         return (RateHit.bucket == self.bucket, RateHit.key_hash == self._hash(key))
 
-    def blocked(self, key: str) -> bool:
+    def count(self, key: str) -> int:
         from .db import SessionLocal
         from .models import RateHit
 
         with SessionLocal() as db:
             recent = db.scalar(select(func.count(RateHit.id)).where(*self._mine(key), RateHit.at > time.time() - self.window))
-        return (recent or 0) >= self.limit
+        return recent or 0
+
+    def blocked(self, key: str) -> bool:
+        return self.count(key) >= self.limit
 
     def hit(self, key: str) -> None:
         from .db import SessionLocal
@@ -108,6 +111,10 @@ scan_limiter = RateLimiter("pindai", limit=30, window_seconds=600)
 twofa_limiter = RateLimiter("dua_langkah", limit=5, window_seconds=600)     # kode autentikator salah, per akun
 # Pintu masuk Super Admin: lebih ketat dan per email (bukan per IP), sehingga mengganti IP/X-Forwarded-For tidak menambah jatah
 admin_login_limiter = RateLimiter("login_admin", limit=5, window_seconds=900)
+# Per akun dari alamat mana pun (menahan tebakan sandi yang disebar ke banyak IP) dan per IP untuk semua email (menahan
+# pencobaan daftar sandi bocor). Perangkat yang pernah berhasil masuk ke akun itu dikecualikan, lihat routes/auth.py.
+account_login_limiter = RateLimiter("login_akun", limit=20, window_seconds=1800)
+login_ip_limiter = RateLimiter("login_ip", limit=40, window_seconds=600)
 reset_limiter = RateLimiter("lupa_sandi", limit=5, window_seconds=3600)     # permintaan email atur ulang, per email
 reset_ip_limiter = RateLimiter("lupa_sandi_ip", limit=20, window_seconds=3600)  # per IP (staf satu RS bisa berbagi IP)
 

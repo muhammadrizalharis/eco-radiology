@@ -14,7 +14,7 @@ from ..db import get_db
 from ..deps import WITA, client_ip, end_session, flash, form_fields, redirect, render, require_user, session_active_elsewhere
 from ..labels import ROLES
 from ..models import Hospital, HospitalDocument, User
-from ..security import hash_password, password_problem, twofa_limiter, verify_csrf, verify_password
+from ..security import account_login_limiter, hash_password, password_problem, twofa_limiter, verify_csrf, verify_password
 from ..services import audit
 
 router = APIRouter()
@@ -301,6 +301,7 @@ def reset_password(user_id: uuid.UUID, request: Request, password: str = Form(..
     end_session(target)
     audit(db, "reset_sandi", user, detail=target.email, ip=client_ip(request))
     db.commit()
+    account_login_limiter.reset(target.email.lower())
     flash(request, f"Kata sandi {target.name} direset.")
     return redirect("/pengaturan?tab=pengguna")
 

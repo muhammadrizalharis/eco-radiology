@@ -141,7 +141,8 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
 ## Keamanan
 
 - Kata sandi disimpan dengan bcrypt. Cookie sesi bertanda tangan. Semua formulir dilindungi token CSRF.
-- Header Content-Security-Policy hanya mengizinkan skrip dari berkas situs sendiri, sehingga skrip sisipan tidak berjalan.
+- Header Content-Security-Policy hanya mengizinkan skrip dan gaya dari berkas situs sendiri, sehingga skrip sisipan maupun
+  atribut `style` sisipan tidak berjalan.
 - Akses ke data pasien diberikan per rumah sakit lewat tiga jalan: pendaftaran pasien, pindai kode, atau rujukan.
 - Satu akun hanya dapat dibuka di satu perangkat pada satu waktu, termasuk Super Admin.
 - Verifikasi dua langkah (TOTP) dapat diaktifkan setiap pengguna di **Pengaturan → Akun Saya**. Rahasianya dienkripsi bila kunci penyimpanan dipasang; kode pemulihan disimpan sebagai hash.
@@ -151,6 +152,9 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
   (di Docker: `docker compose exec app python -m app.akun …`; lihat [OPERASIONAL.md](OPERASIONAL.md#akses-darurat-super-admin)).
 - Percobaan login, kode dua langkah, permintaan reset kata sandi, verifikasi tanggal lahir, dan pindai kode dibatasi. Pintu Super Admin
   punya batas tambahan per email, dan setiap kegagalannya dicatat di Audit Log serta dilaporkan pemantau bila menumpuk.
+- Akun yang 20 kali salah sandi dalam 30 menit (dari alamat mana pun) dikunci sementara untuk perangkat baru; pemiliknya menerima
+  email peringatan dan pemantau melaporkannya. Browser yang pernah berhasil masuk ke akun itu tetap bisa masuk, sehingga
+  penyerang tidak dapat mengunci pemilik akun. Reset kata sandi (lewat email atau oleh admin) membuka kunci.
 - Fasilitas baru hanya aktif setelah diverifikasi, dan identitas yang menjadi dasar verifikasi terkunci bagi admin fasilitas.
 - Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan.
 
@@ -174,7 +178,9 @@ pull request. Cakupannya:
   ONNX tiruan, tanpa bobot asli); foto layar HP dan peringatan pada hasil dari foto kamera;
 - alur lengkap dari pendaftaran rumah sakit sampai portal pasien;
 - pendaftaran dengan identitas resmi, verifikasi, dan isian profil yang terkunci;
-- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pembatas percobaan login, pengalihan ke HTTPS, dan larangan
+- penolakan akses antar rumah sakit, CSRF, satu akun satu perangkat, pembatas percobaan login
+  (per alamat+akun, per akun dari banyak alamat dengan email peringatan dan pengecualian perangkat dikenal, per alamat untuk
+  banyak akun), pengalihan ke HTTPS, dan larangan
   skrip maupun gaya sebaris (setiap respons HTML dalam uji diperiksa);
 - perpindahan ke instans Ollama cadangan saat instans utama tidak menjawab, pemilihan instans yang sudah memuat model, batas
   permintaan serentak per instans, dan cache draf;

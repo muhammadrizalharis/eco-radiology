@@ -2,7 +2,8 @@
 """Pemantauan ECO-RADIOLOGY: dijalankan timer systemd pengguna tiap 5 menit (scripts/pasang_pantau.sh).
 
 Memeriksa: /healthz publik dan lokal, detak worker, umur antrean job, ruang disk, umur cadangan terakhir, Ollama, dan percobaan
-masuk Super Admin yang gagal (login_admin, langsung diberitahukan tanpa menunggu putaran berikutnya).
+masuk Super Admin yang gagal (login_admin) serta akun yang terkunci karena sandi salah berulang (akun_dikunci); keduanya langsung
+diberitahukan tanpa menunggu putaran berikutnya.
 Notifikasi hanya dikirim saat status berubah (OK → masalah setelah PANTAU_GAGAL_BERTURUT kali berturut-turut, dan masalah → OK),
 lewat email (SMTP_* + ALERT_EMAIL_TO) dan/atau Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). Tanpa keduanya, perubahan tetap
 dicatat di journal, di $STATE/pantau.log, dan di audit log (tampil pada kotak "Status layanan" dasbor Super Admin).
@@ -214,6 +215,21 @@ def check_admin_logins(config: Config) -> Check | None:
                  "lihat Audit log, aksi login_admin_gagal", threshold=1)
 
 
+def check_account_locks(config: Config) -> Check | None:
+    """Masalah bila ada akun yang terkunci karena percobaan sandi salah (audit login_akun_dikunci) dalam PANTAU_AKUN_DIKUNCI_MENIT terakhir."""
+    minutes = int(config.number("PANTAU_AKUN_DIKUNCI_MENIT", 60))
+    if minutes <= 0:
+        return None
+    try:
+        count = int(psql(config, f"SELECT count(*) FROM audit_logs WHERE action = 'login_akun_dikunci' "
+                                 f"AND created_at > now() - interval '{minutes} minutes';") or 0)
+    except Exception as exc:
+        return Check("akun_dikunci", True, f"catatan penguncian akun tidak dapat dibaca: {exc}")
+    return Check("akun_dikunci", count == 0,
+                 f"{count} penguncian akun karena sandi salah berulang dalam {minutes} menit terakhir; "
+                 "lihat Audit log, aksi login_akun_dikunci", threshold=1)
+
+
 def ping_heartbeat(config: Config, checks: list[Check]) -> str | None:
     """Panggil PANTAU_HEARTBEAT_URL bila semua pemeriksaan OK. Alamatnya tidak pernah ditampilkan (bisa berisi token)."""
     url = config.get("PANTAU_HEARTBEAT_URL")
@@ -237,7 +253,8 @@ def run_checks(config: Config, state: Path) -> list[Check]:
     if local != "-":
         checks.append(check_healthz("aplikasi", local))
     checks += [check_workers(config), check_queue(config), check_disk(config)]
-    checks += [c for c in (check_backup(config, state), check_ollama(config), check_admin_logins(config)) if c is not None]
+    checks += [c for c in (check_backup(config, state), check_ollama(config), check_admin_logins(config),
+                                    check_account_locks(config)) if c is not None]
     return checks
 
 
