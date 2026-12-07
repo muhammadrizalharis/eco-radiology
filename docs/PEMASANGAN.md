@@ -160,7 +160,8 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
 - Super Admin dapat menandai fasilitas sebagai RS uji (Admin → [RS] → Tandai sebagai RS uji). RS uji tidak terlihat oleh akun
   RS sungguhan (direktori, pencarian, pilihan rujukan), hanya bisa merujuk ke sesama RS uji sehingga email rujukan percobaan
   tidak sampai ke RS sungguhan, dan datanya tidak dihitung di statistik platform (halaman Super Admin dapat menyertakannya
-  lewat tautan "Sertakan data uji"). Penandaan tercatat di Audit Log.
+  lewat tautan "Sertakan data uji"). Penandaan tercatat di Audit Log. Dasbor Super Admin mengikuti RS yang dipilih di
+  Mode RS, sama dengan dasbor akun RS itu, termasuk bila RS itu RS uji.
 - Akun dan RS uji tidak dikirimi email apa pun (pemberitahuan rujukan, peringatan akun terkunci, tautan reset kata sandi),
   karena alamat demo seperti `@rsud-demo.id` bisa saja domain milik orang lain; sandinya diatur ulang oleh admin RS atau
   Super Admin. Alamat berdomain khusus (`.test`, `.example`, `.invalid`, `.localhost`, `example.com`) tidak pernah dikirimi.
