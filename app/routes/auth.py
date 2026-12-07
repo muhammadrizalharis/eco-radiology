@@ -114,7 +114,7 @@ def _warn_account_locked(db: Session, user: User | None, email: str, ip: str) ->
     """Dipanggil sekali saat percobaan gagal ke-N membuat akun terkunci: catat audit dan beri tahu pemilik akun."""
     audit(db, "login_akun_dikunci", user, detail=f"email {email[:120]}", ip=ip)
     db.commit()
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or (user.hospital is not None and user.hospital.is_test):
         return
     base = get_settings().public_base_url
     now = datetime.now(timezone.utc).astimezone(WITA)

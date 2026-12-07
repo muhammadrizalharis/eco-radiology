@@ -441,6 +441,7 @@ def _smtp(monkeypatch):
 
     monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(mailer, "_spawn", lambda target: target())
+    monkeypatch.setattr(mailer, "RESERVED_SUFFIXES", ())   # alamat uji .test boleh "terkirim" ke SMTP palsu ini
     return sent, sessions
 
 
@@ -615,3 +616,36 @@ def test_documents_visible_only_to_superadmin_and_own_admin(make_client):
         assert db.scalar(select(AuditLog).where(AuditLog.action == "unggah_dokumen_rs", AuditLog.hospital_id == hospital_id))
     assert admin.get(f"/admin/rs/{other_hospital}/dokumen/{izin.id}").status_code == 404
     admin.get("/keluar")
+
+
+def test_no_email_to_reserved_domains_or_test_hospital_accounts(make_client, monkeypatch):
+    from app import mailer
+    from app.models import Hospital, User
+
+    assert not any(mailer.deliverable(a) for a in ("a@rs.test", "b@contoh.example", "c@x.invalid", "d@example.com", "e@host.localhost"))
+    assert mailer.deliverable("admin@rsud-labuang-baji.id") and mailer.deliverable("dokter@gmail.com")
+
+    register(make_client(), "RS Uji Tanpa Email", "admin@tanpa-email.test")
+    sent, _ = _smtp(monkeypatch)
+    with SessionLocal() as db:
+        hospital = db.scalar(select(User).where(User.email == "admin@tanpa-email.test")).hospital
+        hospital.is_test = True
+        db.commit()
+    res = _ask_reset(make_client(), "admin@tanpa-email.test")
+    assert res.status_code == 200 and "Jika email tersebut terdaftar" in res.text and sent == []
+    with SessionLocal() as db:
+        db.query(Hospital).filter(Hospital.name == "RS Uji Tanpa Email").update({"is_test": False})
+        db.commit()
+    _ask_reset(make_client(), "admin@tanpa-email.test")
+    assert len(sent) == 1
+
+    # Rujukan antar-RS uji tidak memicu email ke siapa pun
+    from types import SimpleNamespace
+
+    from app.routes import referrals
+    test_rs = SimpleNamespace(is_test=True, name="RS Uji", email="info@rs-uji.id")
+    calls = []
+    monkeypatch.setattr(referrals.mailer, "send", lambda *a: calls.append(a))
+    referrals._notify_new_referral(None, SimpleNamespace(to_hospital=test_rs, from_hospital=test_rs))
+    referrals._notify_referral_answered(SimpleNamespace(to_hospital=test_rs, from_hospital=test_rs, status="diterima"))
+    assert calls == []

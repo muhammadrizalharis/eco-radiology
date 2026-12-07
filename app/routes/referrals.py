@@ -45,6 +45,8 @@ def _inboxes(*addresses: str) -> list[str]:
 
 def _notify_new_referral(db: Session, referral: Referral) -> None:
     target = referral.to_hospital
+    if target.is_test:   # RS uji/demo tidak punya kotak surat sungguhan
+        return
     staff = db.scalars(select(User.email).where(User.hospital_id == target.id, User.role.in_(("admin", "dokter")),
                                                 User.is_active.is_(True)).order_by(User.email)).all()
     urgency = URGENCY.get(referral.urgency, ("Biasa",))[0]
@@ -62,6 +64,8 @@ def _notify_new_referral(db: Session, referral: Referral) -> None:
 
 
 def _notify_referral_answered(referral: Referral) -> None:
+    if referral.from_hospital.is_test:
+        return
     label = REFERRAL_STATUS[referral.status][0].lower()
     subject = f"Rujukan {referral.code} {label} oleh {referral.to_hospital.name}"
     body = (f"Rujukan {referral.code} dari {referral.from_hospital.name} ke {referral.to_hospital.name} kini berstatus {label}.\n\n"

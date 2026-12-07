@@ -161,6 +161,9 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
   RS sungguhan (direktori, pencarian, pilihan rujukan), hanya bisa merujuk ke sesama RS uji sehingga email rujukan percobaan
   tidak sampai ke RS sungguhan, dan datanya tidak dihitung di statistik platform (halaman Super Admin dapat menyertakannya
   lewat tautan "Sertakan data uji"). Penandaan tercatat di Audit Log.
+- Akun dan RS uji tidak dikirimi email apa pun (pemberitahuan rujukan, peringatan akun terkunci, tautan reset kata sandi),
+  karena alamat demo seperti `@rsud-demo.id` bisa saja domain milik orang lain; sandinya diatur ulang oleh admin RS atau
+  Super Admin. Alamat berdomain khusus (`.test`, `.example`, `.invalid`, `.localhost`, `example.com`) tidak pernah dikirimi.
 
 Menemukan celah keamanan? Lihat [SECURITY.md](../SECURITY.md).
 

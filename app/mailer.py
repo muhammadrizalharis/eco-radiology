@@ -36,14 +36,24 @@ def _deliver(message: EmailMessage) -> None:
         log.warning("Gagal mengirim email: %s", exc.__class__.__name__)
 
 
+# Domain khusus (RFC 2606/6761) yang tidak pernah punya kotak surat; dipakai akun uji dan contoh.
+RESERVED_SUFFIXES = (".test", ".example", ".invalid", ".localhost", ".local")
+RESERVED_DOMAINS = frozenset({"example.com", "example.net", "example.org"})
+
+
+def deliverable(address: str) -> bool:
+    domain = address.rpartition("@")[2].strip().lower().rstrip(".")
+    return bool(domain) and domain not in RESERVED_DOMAINS and not domain.endswith(RESERVED_SUFFIXES)
+
+
 def _spawn(target: Callable[[], None]) -> None:
     threading.Thread(target=target, name="eco-mailer", daemon=True).start()
 
 
 def send(to: str, subject: str, body: str) -> bool:
     """Antrekan email di thread latar agar respons tidak menunggu server SMTP (dan waktu respons tidak membocorkan
-    apakah email terdaftar). Mengembalikan False bila SMTP belum dikonfigurasi."""
-    if not configured():
+    apakah email terdaftar). Mengembalikan False bila SMTP belum dikonfigurasi atau alamat memakai domain khusus uji."""
+    if not configured() or not deliverable(to):
         return False
     message = EmailMessage()
     message["From"] = get_settings().smtp_from

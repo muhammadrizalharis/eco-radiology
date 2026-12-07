@@ -51,7 +51,9 @@ def forgot_submit(request: Request, email: str = Form(""), db: Session = Depends
     reset_ip_limiter.hit(ip_key)
     reset_limiter.hit(email)
     user = db.scalar(select(User).where(func.lower(User.email) == email)) if "@" in email else None
-    if user is not None and user.is_active and (user.hospital is None or user.hospital.status == "active"):
+    # Akun RS uji/demo tidak menerima tautan reset: alamat demo (mis. @rsud-demo.id) bisa saja domain milik orang lain.
+    # Sandinya diatur ulang oleh admin RS atau Super Admin.
+    if user is not None and user.is_active and (user.hospital is None or (user.hospital.status == "active" and not user.hospital.is_test)):
         now = datetime.now(timezone.utc)
         # hanya tautan terbaru yang berlaku
         db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)).values(used_at=now))
