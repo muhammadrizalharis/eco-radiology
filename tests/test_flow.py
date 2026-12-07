@@ -445,3 +445,45 @@ def test_test_hospitals_are_isolated_from_real_ones(make_client):
     finally:
         sa.post(f"/admin/rs/{trial_id}/uji", data={"csrf_token": token(sa, f"/admin/rs/{trial_id}"), "is_test": "0"})
         sa.get("/keluar")
+
+
+def test_superadmin_dashboard_follows_mode_rs(make_client):
+    """Dasbor Super Admin dalam Mode RS sama dengan dasbor akun RS yang dipilih, juga bila RS itu RS uji/demo."""
+    from app.models import Hospital, User
+
+    busy, quiet, sa = make_client(), make_client(), make_client()
+    register(busy, "RS Dasbor Ramai", "admin@dasborramai.test")
+    register(quiet, "RS Dasbor Sepi", "admin@dasborsepi.test")
+    res = busy.post("/pasien/baru", data={"csrf_token": token(busy, "/pasien/baru"), "name": "Pasien Dasbor Ramai", "nik": "",
+                                          "birth_date": "1990-01-01", "sex": "P", **CONSENT}, follow_redirects=False)
+    assert res.status_code == 303
+    with SessionLocal() as db:
+        busy_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Dasbor Ramai"))
+        quiet_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Dasbor Sepi"))
+        patient = db.scalar(select(Patient).where(Patient.name == "Pasien Dasbor Ramai"))
+        uploader = db.scalar(select(User.id).where(User.email == "admin@dasborramai.test"))
+        study = Study(accession="DASBOR-RAMAI-01", patient_id=patient.id, hospital_id=busy_id, modality="CT", region="ginjal",
+                      study_date=date.today(), status="menunggu_diagnosa", uploaded_by_id=uploader)
+        db.add(study)
+        db.commit()
+        study_id, patient_no = study.id, patient.patient_no
+    cards = lambda html: re.findall(r'<div class="label">([^<]+)</div>\s*<div class="value">([\d.]+)</div>', html)  # noqa: E731
+    login(sa, "super@eco.test", "Super12345")
+    try:
+        sa.post(f"/admin/rs/{busy_id}/uji", data={"csrf_token": token(sa, f"/admin/rs/{busy_id}"), "is_test": "1"})
+        for hospital_id, own, total in ((busy_id, busy, 1), (quiet_id, quiet, 0)):
+            res = sa.post("/admin/mode-rs", data={"csrf_token": token(sa), "hospital_id": str(hospital_id), "next": "/dasbor"},
+                          follow_redirects=False)
+            assert res.status_code == 303
+            page = sa.get("/dasbor").text
+            values = dict(cards(page))
+            assert cards(page) == cards(own.get("/dasbor").text)
+            assert values["Total Pasien"] == values["CT Scan &amp; MRI"] == str(total)
+            assert (patient_no in page) == bool(total)
+            assert sum(sa.get("/api/statistik?hari=7").json()["ct"]) == total
+    finally:
+        sa.post(f"/admin/rs/{busy_id}/uji", data={"csrf_token": token(sa, f"/admin/rs/{busy_id}"), "is_test": "0"})
+        with SessionLocal() as db:
+            db.delete(db.get(Study, study_id))
+            db.commit()
+        sa.get("/keluar")

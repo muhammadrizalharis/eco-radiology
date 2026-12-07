@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, true
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -15,8 +15,9 @@ router = APIRouter()
 
 
 def _scope_hid(user: User):
-    """Dasbor Super Admin = statistik seluruh platform; akun RS = RS sendiri."""
-    return None if user.role == "superadmin" else user.hospital_id
+    """Akun RS = RS sendiri; Super Admin dalam Mode RS = RS yang dipilih (sama persis dengan yang dilihat akun RS itu).
+    Tanpa RS (Super Admin sebelum ada RS aktif) = statistik platform tanpa RS uji; rincian platform ada di /admin."""
+    return user.hospital_id
 
 
 def _scope_studies(user: User):
@@ -71,7 +72,8 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         patient_dates = db.scalars(select(Patient.created_at).where(_real_patients())).all()
         ai_dates = db.scalars(select(AIResult.created_at).join(Study).where(
             AIResult.status == "selesai", outside_test_hospitals(Study.hospital_id))).all()
-    test_hidden = Hospital.is_test.is_(False) if _scope_hid(user) is None else visible_hospital(user)
+    # RS uji/demo hanya terhitung bila dasbor milik RS uji/demo, juga saat dibuka Super Admin dalam Mode RS
+    test_hidden = true() if user.hospital is not None and user.hospital.is_test else Hospital.is_test.is_(False)
     hospital_dates = db.scalars(select(Hospital.created_at).where(Hospital.status == "active", test_hidden)).all()
     study_dates = db.scalars(_scope_studies(user).with_only_columns(Study.created_at)).all()
     cards = [
