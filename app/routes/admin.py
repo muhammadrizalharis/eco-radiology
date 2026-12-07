@@ -5,13 +5,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from .. import documents, facility, twofa
 from ..db import get_db
-from ..deps import client_ip, flash, redirect, render, require_roles
-from ..models import AIResult, AuditLog, Hospital, HospitalDocument, Patient, Referral, Study, User
+from ..deps import client_ip, flash, outside_test_hospitals, redirect, render, require_roles
+from ..models import AIResult, AuditLog, Hospital, HospitalDocument, Patient, PatientAccess, Referral, Study, User
 from ..security import verify_csrf
 from ..services import audit
 from ..status_layanan import service_status
@@ -22,19 +22,29 @@ BACKUP_STALE_AFTER = timedelta(hours=48)  # cadangan harian yang terlewat dua ka
 
 
 @router.get("/admin")
-def admin_home(request: Request, status: str = "", db: Session = Depends(get_db), user: User = Depends(superadmin)):
+def admin_home(request: Request, status: str = "", uji: str = "", db: Session = Depends(get_db), user: User = Depends(superadmin)):
     stmt = select(Hospital)
     if status in {"pending", "active", "suspended"}:
         stmt = stmt.where(Hospital.status == status)
     hospitals = db.scalars(stmt.order_by(Hospital.status.desc(), Hospital.created_at.desc())).all()
+    # Statistik bawaan tanpa RS uji/demo; ?uji=1 menyertakannya
+    include_test = uji == "1"
+    test_rs = select(Hospital.id).where(Hospital.is_test.is_(True))
+
+    def real(column):
+        return true() if include_test else outside_test_hospitals(column)
+
+    patients_from_test = select(PatientAccess.patient_id).where(PatientAccess.via == "pendaftaran", PatientAccess.hospital_id.in_(test_rs))
     stats = {
-        "hospitals": db.scalar(select(func.count(Hospital.id))) or 0,
+        "hospitals": db.scalar(select(func.count(Hospital.id)).where(real(Hospital.id))) or 0,
         "pending": db.scalar(select(func.count(Hospital.id)).where(Hospital.status == "pending")) or 0,
-        "users": db.scalar(select(func.count(User.id))) or 0,
-        "patients": db.scalar(select(func.count(Patient.id))) or 0,
-        "studies": db.scalar(select(func.count(Study.id)).where(Study.status != "unggah")) or 0,
-        "ai": db.scalar(select(func.count(AIResult.id)).where(AIResult.status == "selesai")) or 0,
-        "referrals": db.scalar(select(func.count(Referral.id))) or 0,
+        "users": db.scalar(select(func.count(User.id)).where(real(User.hospital_id))) or 0,
+        "patients": db.scalar(select(func.count(Patient.id)).where(true() if include_test else Patient.id.not_in(patients_from_test))) or 0,
+        "studies": db.scalar(select(func.count(Study.id)).where(Study.status != "unggah", real(Study.hospital_id))) or 0,
+        "ai": db.scalar(select(func.count(AIResult.id)).join(Study).where(AIResult.status == "selesai", real(Study.hospital_id))) or 0,
+        "referrals": db.scalar(select(func.count(Referral.id)).where(real(Referral.from_hospital_id))) or 0,
+        "test_hospitals": db.scalar(select(func.count(Hospital.id)).where(Hospital.is_test.is_(True))) or 0,
+        "include_test": include_test,
     }
     user_counts = dict(db.execute(select(User.hospital_id, func.count(User.id)).group_by(User.hospital_id)).all())
     backup = db.scalar(select(AuditLog).where(AuditLog.action == "cadangan").order_by(AuditLog.created_at.desc()).limit(1))
@@ -90,6 +100,20 @@ def set_hospital_status(hospital_id: uuid.UUID, request: Request, status: str = 
     db.commit()
     flash(request, f"{hospital.name} {'diaktifkan' if status == 'active' else 'dinonaktifkan'}.")
     return redirect(next if re.fullmatch(r"/admin/rs/[0-9a-f-]{36}", next) else "/admin")
+
+
+@router.post("/admin/rs/{hospital_id}/uji", dependencies=[Depends(verify_csrf)])
+def set_hospital_test_flag(hospital_id: uuid.UUID, request: Request, is_test: str = Form(""), db: Session = Depends(get_db),
+                           user: User = Depends(superadmin)):
+    """Menandai RS sebagai RS uji/demo: disembunyikan dari akun RS sungguhan dan tidak dihitung di statistik platform."""
+    hospital = db.get(Hospital, hospital_id)
+    if hospital is None:
+        raise HTTPException(404, "Rumah sakit tidak ditemukan.")
+    hospital.is_test = is_test == "1"
+    audit(db, "tanda_rs_uji", user, hospital_id=hospital.id, detail=f"{hospital.code} uji={hospital.is_test}", ip=client_ip(request))
+    db.commit()
+    flash(request, f"{hospital.name} {'ditandai sebagai RS uji/demo' if hospital.is_test else 'tidak lagi ditandai RS uji/demo'}.")
+    return redirect(f"/admin/rs/{hospital.id}")
 
 
 @router.post("/admin/pengguna/{user_id}/reset-2fa", dependencies=[Depends(verify_csrf)])

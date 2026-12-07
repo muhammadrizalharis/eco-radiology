@@ -391,3 +391,57 @@ def test_camera_photo_result_carries_a_caution(make_client, tmp_path):
     assert "Perhatian, hasil dari foto kamera" in rs.get(f"/pemeriksaan/{by_exif}/laporan").text
     assert "Perhatian, hasil dari foto kamera" not in rs.get(f"/pemeriksaan/{exported}/laporan").text
     assert "jauh kurang andal" in rs.get("/diagnosa").text                                             # petunjuk di halaman unggah
+
+
+def test_test_hospitals_are_isolated_from_real_ones(make_client):
+    from app.models import Hospital
+
+    real, trial, sa = make_client(), make_client(), make_client()
+    register(real, "RSUD Sungguhan Isolasi", "admin@sungguhan.test")
+    register(trial, "RS Percobaan Isolasi", "admin@percobaan.test")
+    with SessionLocal() as db:
+        real_id = db.scalar(select(Hospital.id).where(Hospital.name == "RSUD Sungguhan Isolasi"))
+        trial_id = db.scalar(select(Hospital.id).where(Hospital.name == "RS Percobaan Isolasi"))
+    login(sa, "super@eco.test", "Super12345")
+    try:
+        before = sa.get("/admin").text
+        assert "RS Percobaan Isolasi" in real.get("/rumah-sakit").text and "RS Percobaan Isolasi" in real.get("/cari?q=Percobaan").text
+        res = sa.post(f"/admin/rs/{trial_id}/uji", data={"csrf_token": token(sa, f"/admin/rs/{trial_id}"), "is_test": "1"},
+                      follow_redirects=False)
+        assert res.status_code == 303 and "UJI" in sa.get(f"/admin/rs/{trial_id}").text
+        with SessionLocal() as db:
+            assert db.get(Hospital, trial_id).is_test
+
+        # Statistik platform bawaan tidak menghitung RS uji; ?uji=1 menyertakannya
+        count = lambda html: int(re.search(r'Rumah Sakit</div><div class="value">(\d+)<', html).group(1))  # noqa: E731
+        after, with_test = sa.get("/admin").text, sa.get("/admin?uji=1").text
+        assert count(after) == count(before) - 1 and count(with_test) == count(before)
+        assert "Sertakan data uji" in after and "Kecualikan data uji" in with_test
+
+        # Akun RS sungguhan tidak melihat RS uji di direktori, pencarian, maupun pilihan rujukan
+        assert "RS Percobaan Isolasi" not in real.get("/rumah-sakit").text
+        assert real.get(f"/rumah-sakit/{trial_id}").status_code == 404
+        assert "RS Percobaan Isolasi" not in real.get("/cari?q=Percobaan").text
+        for client, name in ((real, "Pasien Isolasi Nyata"), (trial, "Pasien Isolasi Uji")):
+            res = client.post("/pasien/baru", data={"csrf_token": token(client, "/pasien/baru"), "name": name, "nik": "",
+                                                    "birth_date": "1990-01-01", "sex": "P", **CONSENT}, follow_redirects=False)
+            assert res.status_code == 303
+        with SessionLocal() as db:
+            real_patient = db.scalar(select(Patient.id).where(Patient.name == "Pasien Isolasi Nyata"))
+            trial_patient = db.scalar(select(Patient.id).where(Patient.name == "Pasien Isolasi Uji"))
+        form = real.get(f"/pasien/{real_patient}/rujuk").text
+        assert str(trial_id) not in form
+        res = real.post(f"/pasien/{real_patient}/rujuk", data={"csrf_token": csrf_of(form), "to_hospital_id": str(trial_id),
+                                                               "urgency": "biasa", "reason": "Rujukan ke RS uji"})
+        assert res.status_code == 400 and "Pilih rumah sakit tujuan" in res.text
+
+        # RS uji masih melihat RS sungguhan, tetapi hanya boleh merujuk ke sesama RS uji
+        assert "RSUD Sungguhan Isolasi" in trial.get("/rumah-sakit").text and "RSUD Sungguhan Isolasi" in trial.get("/cari?q=Sungguhan").text
+        form = trial.get(f"/pasien/{trial_patient}/rujuk").text
+        assert str(real_id) not in form
+        res = trial.post(f"/pasien/{trial_patient}/rujuk", data={"csrf_token": csrf_of(form), "to_hospital_id": str(real_id),
+                                                                 "urgency": "biasa", "reason": "Rujukan ke RS sungguhan"})
+        assert res.status_code == 400
+    finally:
+        sa.post(f"/admin/rs/{trial_id}/uji", data={"csrf_token": token(sa, f"/admin/rs/{trial_id}"), "is_test": "0"})
+        sa.get("/keluar")

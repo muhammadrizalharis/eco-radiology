@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import codes, mailer
 from ..config import get_settings
 from ..db import get_db
-from ..deps import WITA, client_ip, flash, redirect, render, require_hospital_user
+from ..deps import WITA, client_ip, flash, redirect, referral_peers, render, require_hospital_user
 from ..labels import REFERRAL_STATUS, URGENCY
 from ..models import Hospital, Referral, User
 from ..security import verify_csrf
@@ -91,7 +91,7 @@ def referral_form(patient_id: uuid.UUID, request: Request, ke: str = "", db: Ses
                   user: User = Depends(require_hospital_user)):
     patient = get_patient(db, user, patient_id)
     require_consent(patient)
-    hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", Hospital.id != user.hospital_id)
+    hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", Hospital.id != user.hospital_id, referral_peers(user))
                            .order_by(Hospital.name)).all()
     studies = [s for s in patient.studies if s.status not in {"unggah"}]
     return render(request, "referral_form.html", db=db, user=user, patient=patient, hospitals=hospitals, studies=studies,
@@ -115,14 +115,14 @@ async def create_referral(patient_id: uuid.UUID, request: Request, db: Session =
     except ValueError:
         pass
     error = None
-    if target is None or target.status != "active" or target.id == user.hospital_id:
+    if target is None or target.status != "active" or target.id == user.hospital_id or target.is_test != bool(user.hospital.is_test):
         error = "Pilih rumah sakit tujuan rujukan."
     elif urgency not in URGENCY:
         error = "Tingkat urgensi tidak valid."
     elif len(reason) < 5:
         error = "Alasan rujukan wajib diisi."
     if error:
-        hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", Hospital.id != user.hospital_id)
+        hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", Hospital.id != user.hospital_id, referral_peers(user))
                                .order_by(Hospital.name)).all()
         studies = [s for s in patient.studies if s.status != "unggah"]
         return render(request, "referral_form.html", db=db, user=user, patient=patient, hospitals=hospitals, studies=studies,

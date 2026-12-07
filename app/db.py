@@ -58,7 +58,7 @@ def _add_missing_columns() -> None:
             "province": varchar(60), "regency_code": varchar(4), "district": varchar(100), "village": varchar(100),
             "postal_code": varchar(5), "website": varchar(200), "director_name": varchar(200), "pic_name": varchar(200),
             "pic_position": varchar(100), "pic_phone": varchar(20), "profile_updated_at": timestamp, "verified_at": timestamp,
-            "verified_by": varchar(200), "verification_note": "TEXT DEFAULT ''",
+            "verified_by": varchar(200), "verification_note": "TEXT DEFAULT ''", "is_test": "BOOLEAN DEFAULT FALSE",
         },
     }
     # Kolom yang diperlebar (SQLite tidak membatasi panjang VARCHAR, jadi hanya PostgreSQL yang perlu diubah)

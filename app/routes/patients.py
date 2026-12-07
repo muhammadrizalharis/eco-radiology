@@ -14,7 +14,7 @@ from .. import codes, privacy
 from ..card import card_png, wa_number
 from ..config import get_settings
 from ..db import get_db
-from ..deps import client_ip, flash, redirect, render, require_hospital_user
+from ..deps import client_ip, flash, redirect, render, require_hospital_user, visible_hospital
 from ..labels import MODALITIES
 from ..models import Hospital, Patient, PatientAccess, Referral, Study, User
 from ..security import verify_csrf
@@ -103,7 +103,7 @@ def patient_list(request: Request, q: str = "", rs: str = "", modalitas: str = "
                   "age": age_years(selected.birth_date)}
         audit(db, "lihat_pasien", user, patient_id=selected.id, ip=client_ip(request))
         db.commit()
-    hospitals = db.scalars(select(Hospital).where(Hospital.status == "active").order_by(Hospital.name)).all()
+    hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", visible_hospital(user)).order_by(Hospital.name)).all()
     filters = {"q": term, "rs": rs, "modalitas": modalitas, "dari": dari, "sampai": sampai, "urut": urut}
     return render(request, "patients.html", db=db, user=user, rows=rows, total=total, page=page, pages=pages,
                   selected=selected, detail=detail, tab=tab, hospitals=hospitals, filters=filters, age_years=age_years,

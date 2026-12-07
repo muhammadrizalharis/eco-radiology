@@ -7,7 +7,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import WITA, render, require_user
+from ..deps import WITA, outside_test_hospitals, render, require_user, visible_hospital
 from ..labels import MONTHS_ID
 from ..models import AIResult, Article, Hospital, Patient, PatientAccess, Study, User
 
@@ -23,7 +23,16 @@ def _scope_studies(user: User):
     stmt = select(Study).where(Study.status != "unggah")
     if _scope_hid(user):
         stmt = stmt.where(Study.hospital_id == _scope_hid(user))
+    else:   # statistik platform tanpa data RS uji/demo
+        stmt = stmt.where(outside_test_hospitals(Study.hospital_id))
     return stmt
+
+
+def _real_patients():
+    """Pasien yang didaftarkan RS sungguhan (pasien yang didaftarkan RS uji/demo tidak dihitung di statistik platform)."""
+    from_test = select(PatientAccess.patient_id).join(Hospital, Hospital.id == PatientAccess.hospital_id).where(
+        PatientAccess.via == "pendaftaran", Hospital.is_test.is_(True))
+    return Patient.id.not_in(from_test)
 
 
 def _growth(current: int, previous: int) -> int | None:
@@ -59,9 +68,11 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         ai_dates = db.scalars(select(AIResult.created_at).join(Study).where(
             Study.hospital_id == user.hospital_id, AIResult.status == "selesai")).all()
     else:
-        patient_dates = db.scalars(select(Patient.created_at)).all()
-        ai_dates = db.scalars(select(AIResult.created_at).where(AIResult.status == "selesai")).all()
-    hospital_dates = db.scalars(select(Hospital.created_at).where(Hospital.status == "active")).all()
+        patient_dates = db.scalars(select(Patient.created_at).where(_real_patients())).all()
+        ai_dates = db.scalars(select(AIResult.created_at).join(Study).where(
+            AIResult.status == "selesai", outside_test_hospitals(Study.hospital_id))).all()
+    test_hidden = Hospital.is_test.is_(False) if _scope_hid(user) is None else visible_hospital(user)
+    hospital_dates = db.scalars(select(Hospital.created_at).where(Hospital.status == "active", test_hidden)).all()
     study_dates = db.scalars(_scope_studies(user).with_only_columns(Study.created_at)).all()
     cards = [
         _card("Total Pasien", len(patient_dates), list(patient_dates), "users-solid"),
@@ -124,7 +135,7 @@ def search(request: Request, q: str = "", db: Session = Depends(get_db), user: U
                        or_(Patient.name.ilike(like), Patient.patient_no.ilike(like), Patient.nik.ilike(like),
                            Patient.eco_code.ilike(like), PatientAccess.mrn.ilike(like)))
                 .order_by(Patient.name).limit(20)).all()
-        hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", or_(
+        hospitals = db.scalars(select(Hospital).where(Hospital.status == "active", visible_hospital(user), or_(
             Hospital.name.ilike(like), Hospital.city.ilike(like), Hospital.code.ilike(like))).limit(10)).all()
         articles = db.scalars(select(Article).where(Article.published.is_(True), or_(
             Article.title.ilike(like), Article.summary.ilike(like))).limit(10)).all()

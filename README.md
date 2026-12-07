@@ -96,7 +96,7 @@
 
 **🔒 Keamanan dan pengelolaan**
 
-- Verifikasi rumah sakit dan dokumen perizinan
+- Verifikasi rumah sakit dan dokumen perizinan; RS uji/demo dipisahkan dari RS sungguhan dan statistik
 - Persetujuan pasien dan kebijakan privasi (UU 27/2022)
 - Verifikasi dua langkah, satu akun satu perangkat
 - Citra terenkripsi, audit log, cadangan, pemantauan

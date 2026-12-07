@@ -206,10 +206,13 @@ def _demo_identity(code: str) -> dict:
 
 
 def complete_demo_identity(db: Session) -> None:
-    """Melengkapi identitas rumah sakit demo yang dibuat sebelum formulir identitas lengkap ada."""
+    """Melengkapi identitas rumah sakit demo yang dibuat sebelum formulir identitas lengkap ada, dan menandainya RS uji."""
     for code in DEMO_HOSPITALS:
         hospital = db.scalar(select(Hospital).where(Hospital.code == code))
-        if hospital is not None and not hospital.license_number:
+        if hospital is None:
+            continue
+        hospital.is_test = True
+        if not hospital.license_number:
             for field, value in _demo_identity(code).items():
                 setattr(hospital, field, value)
     db.commit()
@@ -226,8 +229,8 @@ def seed_demo(db: Session) -> None:
     if db.scalar(select(Hospital.id).where(Hospital.code == "RS-DEMO01")):
         complete_demo_identity(db)
         return
-    origin = Hospital(code="RS-DEMO01", status="active", **_demo_identity("RS-DEMO01"))
-    target = Hospital(code="RS-DEMO02", status="active", **_demo_identity("RS-DEMO02"))
+    origin = Hospital(code="RS-DEMO01", status="active", is_test=True, **_demo_identity("RS-DEMO01"))
+    target = Hospital(code="RS-DEMO02", status="active", is_test=True, **_demo_identity("RS-DEMO02"))
     db.add_all([origin, target])
     db.flush()
     password = hash_password(settings.demo_password)

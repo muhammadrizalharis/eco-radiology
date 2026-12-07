@@ -13,7 +13,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
 from . import labels, mailer
@@ -117,6 +117,27 @@ class ActingUser:
         if name in self._LOCAL:
             raise AttributeError(f"{name} tidak dapat diubah dalam Mode RS")
         setattr(self.__dict__["real"], name, value)
+
+
+def hides_test_hospitals(user) -> bool:
+    """Akun RS sungguhan tidak melihat RS uji/demo. Akun RS uji dan Super Admin (termasuk Mode RS) melihat semuanya."""
+    return user.role != "superadmin" and not (user.hospital is not None and user.hospital.is_test)
+
+
+def visible_hospital(user):
+    """Syarat WHERE tambahan untuk daftar rumah sakit yang ditampilkan ke `user`."""
+    return Hospital.is_test.is_(False) if hides_test_hospitals(user) else true()
+
+
+def referral_peers(user):
+    """Syarat WHERE tujuan rujukan: RS sungguhan hanya merujuk ke RS sungguhan, RS uji/demo hanya ke RS uji/demo,
+    sehingga rujukan percobaan (beserta email pemberitahuannya) tidak pernah sampai ke RS sungguhan."""
+    return Hospital.is_test.is_(bool(user.hospital is not None and user.hospital.is_test))
+
+
+def outside_test_hospitals(column):
+    """Syarat WHERE: baris milik RS sungguhan (atau tanpa RS), untuk statistik platform tanpa data uji/demo."""
+    return or_(column.is_(None), column.not_in(select(Hospital.id).where(Hospital.is_test.is_(True))))
 
 
 def active_hospitals(db: Session) -> list[Hospital]:

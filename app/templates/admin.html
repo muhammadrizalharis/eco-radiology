@@ -13,6 +13,10 @@
   <div class="stat">{{ icon('scan', 'big') }}<div><div class="label">CT Scan &amp; MRI</div><div class="value">{{ stats.studies }}</div></div></div>
   <div class="stat">{{ icon('brain', 'big') }}<div><div class="label">Analisis AI</div><div class="value">{{ stats.ai }}</div><div class="growth">{{ stats.referrals }} rujukan</div></div></div>
 </div>
+{% if stats.test_hospitals %}
+<p class="small muted mt-1">{% if stats.include_test %}Angka di atas <strong>termasuk</strong> {{ stats.test_hospitals }} RS uji/demo. <a href="/admin{{ '?status=' ~ status if status }}">Kecualikan data uji</a>
+{% else %}Angka di atas tidak menghitung {{ stats.test_hospitals }} RS uji/demo beserta datanya. <a href="/admin?uji=1{{ '&status=' ~ status if status }}">Sertakan data uji</a>{% endif %}</p>
+{% endif %}
 {% if backup is none %}
 <div class="alert alert-info mt-2">{{ icon('info') }}<span>Cadangan ke luar server belum pernah tercatat. Petunjuknya ada di <span class="mono">docs/CADANGAN.md</span>.</span></div>
 {% elif backup_stale %}
@@ -38,7 +42,7 @@
     <tbody>
     {% for h in hospitals %}
     <tr>
-      <td><a href="/admin/rs/{{ h.id }}"><strong>{{ h.name }}</strong></a><div class="tiny muted">{{ h.kind }}{% if h.hospital_class %} · Kelas {{ h.hospital_class }}{% endif %} · {{ h.email }}</div></td>
+      <td><a href="/admin/rs/{{ h.id }}"><strong>{{ h.name }}</strong></a>{% if h.is_test %} {{ badge(('UJI', 'muted')) }}{% endif %}<div class="tiny muted">{{ h.kind }}{% if h.hospital_class %} · Kelas {{ h.hospital_class }}{% endif %} · {{ h.email }}</div></td>
       <td class="mono">{{ h.code }}<div class="tiny muted">{{ h.registry_code or 'kode Kemenkes belum diisi' }}</div></td><td>{{ h.city }}</td><td>{{ user_counts.get(h.id, 0) }}</td><td class="nowrap">{{ h.created_at|tgl }}</td>
       <td>{{ badge(labels.HOSPITAL_STATUS[h.status]) }}</td>
       <td><div class="row wrap u-gap-0_4rem"><a class="btn sm outline" href="/admin/rs/{{ h.id }}">{{ icon('clipboard-list') }} Periksa</a>

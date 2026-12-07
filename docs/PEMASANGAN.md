@@ -156,7 +156,11 @@ repositori dan buat cadangannya: tanpa kunci yang sama, versi berikutnya tidak b
   email peringatan dan pemantau melaporkannya. Browser yang pernah berhasil masuk ke akun itu tetap bisa masuk, sehingga
   penyerang tidak dapat mengunci pemilik akun. Reset kata sandi (lewat email atau oleh admin) membuka kunci.
 - Fasilitas baru hanya aktif setelah diverifikasi, dan identitas yang menjadi dasar verifikasi terkunci bagi admin fasilitas.
-- Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan.
+- Rumah sakit demo memakai nomor rekaan yang jelas bukan milik fasilitas sungguhan dan otomatis ditandai **RS uji**.
+- Super Admin dapat menandai fasilitas sebagai RS uji (Admin → [RS] → Tandai sebagai RS uji). RS uji tidak terlihat oleh akun
+  RS sungguhan (direktori, pencarian, pilihan rujukan), hanya bisa merujuk ke sesama RS uji sehingga email rujukan percobaan
+  tidak sampai ke RS sungguhan, dan datanya tidak dihitung di statistik platform (halaman Super Admin dapat menyertakannya
+  lewat tautan "Sertakan data uji"). Penandaan tercatat di Audit Log.
 
 Menemukan celah keamanan? Lihat [SECURITY.md](../SECURITY.md).
 

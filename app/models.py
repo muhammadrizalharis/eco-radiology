@@ -64,6 +64,8 @@ class Hospital(Base):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verified_by: Mapped[str] = mapped_column(String(200), default="")
     verification_note: Mapped[str] = mapped_column(Text, default="")
+    # RS uji/demo: disembunyikan dari akun RS sungguhan dan tidak dihitung di statistik platform (lihat deps.hides_test_hospitals)
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False)
 
     users: Mapped[list[User]] = relationship(back_populates="hospital")
 
