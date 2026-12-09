@@ -667,6 +667,95 @@ def test_monitor_heartbeat_ping_only_when_healthy(monkeypatch):
     result = pantau.ping_heartbeat(config, ok)
     assert result.startswith("heartbeat GAGAL") and "RAHASIA" not in result
 
+    # Peringatan non-utama (jalur_edge) tidak menahan heartbeat
+    monkeypatch.setattr(pantau, "http_get", fake_get)
+    warn = ok + [pantau.Check("jalur_edge", False, "1 dari 2 alamat", essential=False)]
+    assert pantau.ping_heartbeat(config, warn) == "heartbeat terkirim"
+
+
+def test_monitor_public_site_checked_per_address(monkeypatch):
+    pantau = _load_script("pantau")
+    healthy = b'{"db": true, "storage": true, "worker": true, "penyimpanan_terenkripsi": true}'
+    answers = {}
+
+    def fake_get_via(url, ip, timeout=10):
+        assert url == "https://situs.contoh.test/healthz"
+        result = answers[ip]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(pantau, "routable_addresses", lambda host, port: ["192.0.2.1", "192.0.2.2"])
+    monkeypatch.setattr(pantau, "http_get_via", fake_get_via)
+
+    def run():
+        return {c.name: c for c in pantau.check_public("https://situs.contoh.test/")}
+
+    answers.update({"192.0.2.1": (200, healthy), "192.0.2.2": (200, healthy)})
+    checks = run()
+    assert checks["situs_publik"].ok and "lewat 2 dari 2 alamat" in checks["situs_publik"].detail
+    assert checks["jalur_edge"].ok and not checks["jalur_edge"].essential
+
+    # Satu alamat edge memutus koneksi dari server: situs tetap baik, yang dilaporkan jalur_edge
+    answers["192.0.2.1"] = ConnectionResetError(104, "Connection reset by peer")
+    checks = run()
+    assert checks["situs_publik"].ok and "lewat 1 dari 2 alamat" in checks["situs_publik"].detail
+    assert not checks["jalur_edge"].ok and "192.0.2.1" in checks["jalur_edge"].detail and "lewat 192.0.2.2" in checks["jalur_edge"].detail
+    state, problems, _ = pantau.evaluate(list(checks.values()), {}, 1)
+    assert [p.split(":")[0] for p in problems] == ["jalur_edge"]
+
+    # Semua alamat gagal: situs_publik bermasalah
+    answers["192.0.2.2"] = TimeoutError("timed out")
+    checks = run()
+    assert not checks["situs_publik"].ok and "tidak terjangkau lewat 2 alamat" in checks["situs_publik"].detail
+
+    # Terjangkau tetapi jawabannya buruk: situs_publik bermasalah walau jalurnya baik
+    answers.update({"192.0.2.1": (503, b'{"db": false, "storage": true}'), "192.0.2.2": (503, b'{"db": false, "storage": true}')})
+    checks = run()
+    assert not checks["situs_publik"].ok and "db=False" in checks["situs_publik"].detail and checks["jalur_edge"].ok
+
+    # Nama domain tidak bisa dicari, atau tidak ada alamat yang punya rute
+    def no_dns(host, port):
+        raise pantau.socket.gaierror(-2, "Name or service not known")
+
+    monkeypatch.setattr(pantau, "routable_addresses", no_dns)
+    assert [(c.name, c.ok) for c in pantau.check_public("https://situs.contoh.test")] == [("situs_publik", False)]
+    monkeypatch.setattr(pantau, "routable_addresses", lambda host, port: [])
+    assert "tidak ada alamat IP" in pantau.check_public("https://situs.contoh.test")[0].detail
+
+
+def test_monitor_http_get_via_pins_address():
+    """http_get_via menghubungi alamat IP yang diberikan, tetapi tetap mengirim nama host asli di header Host."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    pantau = _load_script("pantau")
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers["Host"]))
+            body = b'{"db": true, "storage": true}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        status, body = pantau.http_get_via(f"http://situs.contoh.test:{port}/healthz", "127.0.0.1", timeout=5)
+        assert status == 200 and pantau.judge_healthz("situs_publik", status, body).ok
+        assert seen == [("/healthz", f"situs.contoh.test:{port}")]
+        assert pantau.routable_addresses("127.0.0.1", port) == ["127.0.0.1"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
 
 def test_monitor_admin_login_check_alerts_immediately(monkeypatch):
     pantau = _load_script("pantau")

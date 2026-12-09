@@ -112,7 +112,8 @@ memuat model dingin sekitar 15 detik, menjawab saat model sudah termuat kurang d
 
 | Pemeriksaan | Masalah bila |
 |---|---|
-| `situs_publik` | `/healthz` di `PANTAU_URL_PUBLIK` (bawaan `PUBLIC_BASE_URL`) tidak menjawab baik |
+| `situs_publik` | `/healthz` di `PANTAU_URL_PUBLIK` (bawaan `PUBLIC_BASE_URL`) tidak menjawab baik lewat alamat IP mana pun dari domain itu (alamat tanpa rute dari server, mis. IPv6 di server tanpa IPv6, dilewati) |
+| `jalur_edge` | sebagian alamat IP situs (mis. satu dari dua alamat edge Cloudflare) tidak terjangkau dari server, padahal situs menjawab lewat alamat lain. Biasanya gangguan jaringan antara server dan alamat itu; pengunjung dari jaringan lain umumnya tidak terdampak. Hanya peringatan: tidak menahan heartbeat |
 | `aplikasi` | `/healthz` lokal (`PANTAU_URL_APP`, bawaan `http://127.0.0.1:APP_PORT`) tidak menjawab baik |
 | `worker` | worker dengan detak ≤ `PANTAU_DETAK_MAKS_DETIK` (180) kurang dari `PANTAU_JUMLAH_WORKER` (bawaan `WORKER_REPLICAS`) |
 | `antrean` | job tertua yang menunggu lebih dari `PANTAU_ANTREAN_MAKS_MENIT` (30) |
@@ -168,7 +169,8 @@ Dua lapis yang saling melengkapi; keduanya cukup akun gratis dan tidak perlu mem
      interval 3–5 menit, tambahkan email/Telegram/aplikasi sebagai penerima.
    - Jangan pasang interval lebih rapat dari 1 menit; tiap panggilan membuka koneksi basis data dan MinIO.
 2. **Dead man's switch** — `scripts/pantau.py` memanggil `PANTAU_HEARTBEAT_URL` setiap putaran (5 menit) yang **semua**
-   pemeriksaannya OK. Bila server, timer, atau salah satu layanan bermasalah, ping berhenti dan layanan luar memberi peringatan.
+   pemeriksaan utamanya OK (peringatan `jalur_edge` tidak dihitung). Bila server, timer, atau salah satu layanan bermasalah, ping
+   berhenti dan layanan luar memberi peringatan.
    - *Healthchecks.io*: Add check → Period 5 menit, Grace 10–15 menit → salin *Ping URL* (`https://hc-ping.com/<uuid>`).
    - *Better Stack Heartbeat* juga dapat dipakai dengan cara sama.
    - Isi di `.env` (bukan di repositori; URL ini berisi token): `PANTAU_HEARTBEAT_URL=https://hc-ping.com/<uuid>`.

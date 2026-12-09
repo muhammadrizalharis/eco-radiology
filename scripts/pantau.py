@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Pemantauan ECO-RADIOLOGY: dijalankan timer systemd pengguna tiap 5 menit (scripts/pasang_pantau.sh).
 
-Memeriksa: /healthz publik dan lokal, detak worker, umur antrean job, ruang disk, umur cadangan terakhir, Ollama, dan percobaan
-masuk Super Admin yang gagal (login_admin) serta akun yang terkunci karena sandi salah berulang (akun_dikunci); keduanya langsung
-diberitahukan tanpa menunggu putaran berikutnya.
+Memeriksa: /healthz publik (lewat setiap alamat IP domain) dan lokal, detak worker, umur antrean job, ruang disk, umur cadangan
+terakhir, Ollama, dan percobaan masuk Super Admin yang gagal (login_admin) serta akun yang terkunci karena sandi salah berulang
+(akun_dikunci); keduanya langsung diberitahukan tanpa menunggu putaran berikutnya. Bila hanya sebagian alamat IP situs yang tidak
+terjangkau dari server (mis. satu alamat edge Cloudflare), yang dilaporkan jalur_edge, bukan situs_publik.
 Notifikasi hanya dikirim saat status berubah (OK → masalah setelah PANTAU_GAGAL_BERTURUT kali berturut-turut, dan masalah → OK),
 lewat email (SMTP_* + ALERT_EMAIL_TO) dan/atau Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID). Tanpa keduanya, perubahan tetap
 dicatat di journal, di $STATE/pantau.log, dan di audit log (tampil pada kotak "Status layanan" dasbor Super Admin).
-Bila PANTAU_HEARTBEAT_URL diisi (mis. URL ping healthchecks.io), alamat itu dipanggil setiap putaran yang semua pemeriksaannya OK
-(dead man's switch): bila server mati total sehingga skrip ini tidak berjalan, layanan luar itulah yang mengirim peringatan.
+Bila PANTAU_HEARTBEAT_URL diisi (mis. URL ping healthchecks.io), alamat itu dipanggil setiap putaran yang semua pemeriksaan utamanya
+OK (dead man's switch): bila server mati total sehingga skrip ini tidak berjalan, layanan luar itulah yang mengirim peringatan.
 
     python3 scripts/pantau.py            satu putaran pemeriksaan
     python3 scripts/pantau.py --status   cetak hasil pemeriksaan tanpa mengirim notifikasi
@@ -19,6 +20,7 @@ Hanya memakai pustaka standar Python (berjalan di host, di luar kontainer). Peng
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import shlex
@@ -77,9 +79,10 @@ class Config:
 
 
 class Check:
-    def __init__(self, name: str, ok: bool, detail: str, threshold: int | None = None):
+    def __init__(self, name: str, ok: bool, detail: str, threshold: int | None = None, essential: bool = True):
         self.name, self.ok, self.detail = name, ok, detail
         self.threshold = threshold   # None = PANTAU_GAGAL_BERTURUT
+        self.essential = essential   # False = peringatan saja; tidak menahan heartbeat
 
     def as_dict(self) -> dict:
         return {"ok": self.ok, "detail": self.detail}
@@ -94,12 +97,7 @@ def http_get(url: str, timeout: float = 10) -> tuple[int, bytes]:
         return exc.code, exc.read(65536)
 
 
-def check_healthz(name: str, base: str) -> Check:
-    url = base.rstrip("/") + "/healthz"
-    try:
-        status, body = http_get(url)
-    except Exception as exc:
-        return Check(name, False, f"tidak terjangkau ({exc.__class__.__name__}: {exc})")
+def judge_healthz(name: str, status: int, body: bytes) -> Check:
     try:
         data = json.loads(body)
     except ValueError:
@@ -107,6 +105,84 @@ def check_healthz(name: str, base: str) -> Check:
     if status != 200 or not data.get("db") or not data.get("storage"):
         return Check(name, False, f"HTTP {status}, db={data.get('db')}, storage={data.get('storage')}, worker={data.get('worker')}")
     return Check(name, True, f"HTTP 200, db & storage baik{', penyimpanan terenkripsi' if data.get('penyimpanan_terenkripsi') else ''}")
+
+
+def check_healthz(name: str, base: str) -> Check:
+    url = base.rstrip("/") + "/healthz"
+    try:
+        status, body = http_get(url)
+    except Exception as exc:
+        return Check(name, False, f"tidak terjangkau ({exc.__class__.__name__}: {exc})")
+    return judge_healthz(name, status, body)
+
+
+def routable_addresses(host: str, port: int) -> list[str]:
+    """Alamat IP domain yang punya rute dari server ini (mis. alamat IPv6 dilewati bila server tanpa rute IPv6)."""
+    addresses = []
+    for family, _, _, _, sockaddr in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):
+        ip = sockaddr[0]
+        if ip in addresses:
+            continue
+        try:
+            with socket.socket(family, socket.SOCK_DGRAM) as probe:   # connect UDP hanya mencari rute, tanpa mengirim paket
+                probe.connect(sockaddr)
+        except OSError:
+            continue
+        addresses.append(ip)
+    return addresses
+
+
+def http_get_via(url: str, ip: str, timeout: float = 10) -> tuple[int, bytes]:
+    """GET ke `url` lewat alamat IP tertentu, dengan nama host asli untuk SNI, sertifikat, dan header Host."""
+    parts = urllib.parse.urlsplit(url)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    sock = socket.create_connection((ip, port), timeout)
+    connection = http.client.HTTPConnection(parts.hostname, port, timeout=timeout)
+    try:
+        connection.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname) \
+            if parts.scheme == "https" else sock
+        connection.request("GET", (parts.path or "/") + (f"?{parts.query}" if parts.query else ""),
+                           headers={"User-Agent": "eco-radiology-pantau"})
+        response = connection.getresponse()
+        return response.status, response.read(65536)
+    finally:
+        connection.close()
+        sock.close()
+
+
+def check_public(base: str) -> list[Check]:
+    """/healthz publik diperiksa lewat setiap alamat IP domain (mis. dua alamat edge Cloudflare).
+
+    situs_publik bermasalah hanya bila tidak ada alamat yang menjawab, atau bila jawabannya sendiri buruk. Bila hanya sebagian
+    alamat yang tidak terjangkau dari server ini, situs tetap dianggap baik dan jalur_edge yang melaporkannya: biasanya itu
+    gangguan jaringan antara server dan alamat tersebut, sedangkan pengunjung dari jaringan lain tidak terdampak."""
+    url = base.rstrip("/") + "/healthz"
+    parts = urllib.parse.urlsplit(url)
+    try:
+        addresses = routable_addresses(parts.hostname or "", parts.port or (443 if parts.scheme == "https" else 80))
+    except OSError as exc:
+        return [Check("situs_publik", False, f"nama domain tidak dapat dicari ({exc.__class__.__name__}: {exc})")]
+    if not addresses:
+        return [Check("situs_publik", False, "tidak ada alamat IP domain yang punya rute dari server ini")]
+    answers, failures = [], []
+    for ip in addresses:
+        try:
+            answers.append((ip, judge_healthz("situs_publik", *http_get_via(url, ip))))
+        except Exception as exc:
+            failures.append(f"{ip} ({exc.__class__.__name__}: {exc})")
+    if not answers:
+        return [Check("situs_publik", False, f"tidak terjangkau lewat {len(addresses)} alamat: {'; '.join(failures)}"),
+                Check("jalur_edge", False, f"{len(failures)} dari {len(addresses)} alamat tidak terjangkau (lihat situs_publik)",
+                      essential=False)]
+    ip, site = next(((ip, c) for ip, c in answers if c.ok), answers[0])
+    site.detail += f" (lewat {len(answers)} dari {len(addresses)} alamat)"
+    if failures:
+        edge = Check("jalur_edge", False, f"server tidak terhubung ke {len(failures)} dari {len(addresses)} alamat situs: "
+                     f"{'; '.join(failures)}. Situs tetap terjangkau lewat {ip}; pengunjung dari jaringan lain biasanya tidak "
+                     "terdampak. Bila berlanjut, minta pengelola jaringan memeriksa koneksi ke alamat itu.", essential=False)
+    else:
+        edge = Check("jalur_edge", True, f"semua {len(addresses)} alamat terjangkau", essential=False)
+    return [site, edge]
 
 
 def psql(config: Config, sql: str, variables: dict[str, str] | None = None) -> str:
@@ -231,11 +307,12 @@ def check_account_locks(config: Config) -> Check | None:
 
 
 def ping_heartbeat(config: Config, checks: list[Check]) -> str | None:
-    """Panggil PANTAU_HEARTBEAT_URL bila semua pemeriksaan OK. Alamatnya tidak pernah ditampilkan (bisa berisi token)."""
+    """Panggil PANTAU_HEARTBEAT_URL bila semua pemeriksaan utama OK (peringatan seperti jalur_edge tidak dihitung).
+    Alamatnya tidak pernah ditampilkan (bisa berisi token)."""
     url = config.get("PANTAU_HEARTBEAT_URL")
     if not url:
         return None
-    if not all(c.ok for c in checks):
+    if not all(c.ok for c in checks if c.essential):
         return "heartbeat tidak dikirim (ada masalah)"
     try:
         status, _ = http_get(url, timeout=10)
@@ -248,7 +325,7 @@ def run_checks(config: Config, state: Path) -> list[Check]:
     checks: list[Check] = []
     public = config.get("PANTAU_URL_PUBLIK", config.get("PUBLIC_BASE_URL"))
     if public and public != "-":
-        checks.append(check_healthz("situs_publik", public))
+        checks += check_public(public)
     local = config.get("PANTAU_URL_APP", f"http://127.0.0.1:{config.get('APP_PORT', '8096')}")
     if local != "-":
         checks.append(check_healthz("aplikasi", local))
