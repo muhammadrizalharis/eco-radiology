@@ -72,7 +72,9 @@ jobs:
         run: python -m pytest -q -rs
 
   # Semua halaman utama dibuka di Chromium (desktop dan HP) untuk setiap peran: gagal bila ada pelanggaran CSP,
-  # galat JavaScript, jawaban 4xx/5xx, atau halaman lebih lebar dari layar HP.
+  # galat JavaScript, jawaban 4xx/5xx, atau halaman lebih lebar dari layar HP. Sesudahnya alur lengkap dijalankan lewat
+  # antarmuka bersama worker: pendaftaran dan aktivasi RS, pasien, unggah CT, analisis, diagnosa dokter, pindai kode ECO,
+  # rujukan, portal pasien di HP, dan antarmuka bahasa Inggris (scripts/uji_alur_browser.py).
   uji-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -105,14 +107,26 @@ jobs:
           pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt -c constraints.txt playwright
           python -m playwright install --with-deps chromium
-      - name: Jalankan aplikasi berisi data demo
+      - name: Jalankan aplikasi berisi data demo dan worker (model spesialis uji berbobot acak)
         run: |
           mkdir -p /tmp/eco
+          python scripts/model_uji.py models/specialist
           nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/eco/app.log 2>&1 &
-          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8000/welcome && exit 0; sleep 2; done
-          cat /tmp/eco/app.log; exit 1
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8000/welcome && break; sleep 2; done
+          curl -sf -o /dev/null http://127.0.0.1:8000/welcome || { cat /tmp/eco/app.log; exit 1; }
+          nohup python -m app.worker > /tmp/eco/worker.log 2>&1 &
       - name: Uji di browser
         run: python scripts/uji_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
-      - name: Log aplikasi
+      - name: Uji alur lengkap di browser
+        run: python scripts/uji_alur_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db --shots /tmp/eco/tangkapan
+      - name: Log aplikasi dan worker
         if: failure()
-        run: cat /tmp/eco/app.log
+        run: cat /tmp/eco/app.log /tmp/eco/worker.log
+      - name: Simpan tangkapan layar uji yang gagal
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: tangkapan-uji-gagal
+          path: /tmp/eco/tangkapan
+          if-no-files-found: ignore
+          retention-days: 7
