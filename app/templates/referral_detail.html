@@ -34,7 +34,7 @@
           <div class="body"><strong>{{ m.study_name(s) }}</strong><span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
             {% set ai = s.ai_results|selectattr('status', 'equalto', 'selesai')|list %}
             {% if s.diagnoses %}<span class="small"><strong>Dokter:</strong> {{ s.diagnoses[0].impression|truncate(100) }}</span>{% endif %}
-            {% if ai %}<span class="small"><strong>AI:</strong> {{ ai[0].label|truncate(100) }}</span>{% endif %}
+            {% if ai %}<span class="small"><strong>AI:</strong> {{ ai_label(ai[0])|truncate(100) }}</span>{% endif %}
             {{ m.study_status(s) }}
           </div>
         </a>

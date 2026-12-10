@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import i18n
 from .config import DEFAULT_SECRET_KEY, get_settings
 from .db import SessionLocal, bootstrap_lock, init_db
 from .deps import ASSET_VERSION, LoginRequired, current_user, redirect, render
@@ -18,6 +19,11 @@ from .routes import admin, auth, dashboard, diagnose, hospitals, mobile, news, p
 from .security import ForwardedHTTPS
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def remember_language(response: Response, lang: str) -> None:
+    response.set_cookie(i18n.COOKIE, lang, max_age=365 * 24 * 3600, samesite="lax", httponly=True,
+                        secure=get_settings().session_https_only)
 log = logging.getLogger("eco")
 
 
@@ -95,6 +101,17 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Content-Security-Policy", policy)
         return response
 
+    @app.middleware("http")
+    async def interface_language(request: Request, call_next):
+        """?lang=en atau ?lang=id memilih bahasa antarmuka untuk permintaan ini dan mengingatnya di cookie."""
+        chosen = request.query_params.get("lang")
+        if chosen in i18n.LANGS:
+            request.state.lang = chosen
+        response = await call_next(request)
+        if chosen in i18n.LANGS and request.cookies.get(i18n.COOKIE) != chosen:
+            remember_language(response, chosen)
+        return response
+
     # Ditambahkan terakhir agar menjadi lapisan terluar: melihat cookie sesi yang dibuat SessionMiddleware
     app.add_middleware(ForwardedHTTPS, base_url=settings.public_base_url)
 
@@ -115,6 +132,15 @@ def create_app() -> FastAPI:
     @app.get("/offline", include_in_schema=False)
     def offline(request: Request):
         return render(request, "offline.html")
+
+    @app.get("/bahasa/{kode}", include_in_schema=False)
+    def switch_language(kode: str, next: str = "/"):
+        """Pilihan bahasa antarmuka (Indonesia/Inggris), diingat di cookie; hanya mengarah kembali ke alamat situs ini."""
+        target = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
+        response = redirect(target)
+        if kode in i18n.LANGS:
+            remember_language(response, kode)
+        return response
 
     @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
     def healthz():

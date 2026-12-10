@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ lang or 'id' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 <link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
+<script src="/static/js/bahasa.js?v={{ asset_v }}"></script>
 </head>
 <body>
 <div class="auth">
@@ -26,6 +27,7 @@
   </section>
   <main class="auth-main">
     <div class="auth-card {% block card_class %}{% endblock %}">
+      <div class="auth-lang"><a href="{{ lang_switch }}">{{ icon('languages') }} {% if lang == 'en' %}Bahasa Indonesia{% else %}English{% endif %}</a></div>
       {% if flashes %}{% for kind, message in flashes %}<div class="alert alert-{{ kind }}">{{ icon('info') }}<span>{{ message }}</span></div>{% endfor %}{% endif %}
       {% block content %}{% endblock %}
     </div>

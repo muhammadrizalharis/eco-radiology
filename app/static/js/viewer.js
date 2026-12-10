@@ -331,7 +331,7 @@
       b.classList.toggle("on", this.playing);
       const use = b.querySelector("use");
       if (use) use.setAttribute("href", use.getAttribute("href").replace(/#.*$/, this.playing ? "#pause" : "#play"));
-      b.title = this.playing ? "Jeda cine (spasi)" : "Putar cine (spasi)";
+      b.title = window.ecoT(this.playing ? "Jeda cine (spasi)" : "Putar cine (spasi)");
     }
 
     /* ---------- window/level ---------- */
@@ -403,7 +403,7 @@
       if (this.isCT()) CT_PRESETS.forEach((p) => opts.push([p[0], p[1]]));
       opts.push(["kustom", "Kustom"]);
       sel.innerHTML = "";
-      for (const [v, t] of opts) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+      for (const [v, t] of opts) { const o = document.createElement("option"); o.value = v; o.textContent = window.ecoT(t); sel.appendChild(o); }
       sel.value = this.wlLabel in { bawaan: 1, auto: 1, dicom: 1 } || CT_PRESETS.some((p) => p[0] === this.wlLabel) ? this.wlLabel : "kustom";
       this.root.querySelectorAll("[data-bc]").forEach((el) => { el.hidden = this.isHf(); });
       this.syncBC();
@@ -674,8 +674,8 @@
       const r = this.valueAt(this.probe.x, this.probe.y);
       if (!r) return "";
       if (r.rgb) return `RGB ${r.rgb.join(", ")}`;
-      if (r.hf) return this.isCT() ? `${fmtNum(r.v)} HU` : `Nilai ${fmtNum(r.v, 1)}`;
-      return `Piksel ${r.v} (8-bit)`;
+      if (r.hf) return this.isCT() ? `${fmtNum(r.v)} HU` : window.ecoT("Nilai {0}", fmtNum(r.v, 1));
+      return window.ecoT("Piksel {0} (8-bit)", r.v);
     }
 
     updateOverlay() {
@@ -696,26 +696,26 @@
         const local = this.index - (s.start || 0) + 1;
         tr.push(s.count && s.count !== n ? `Slice ${local}/${s.count} (${this.index + 1}/${n})` : `Slice ${this.index + 1}/${n}`);
       }
-      if (sl.loc !== undefined) tr.push(`Lokasi ${fmtNum(sl.loc, 1)} mm`);
-      if (sl.th) tr.push(`Tebal ${fmtNum(sl.th, 2)} mm`);
-      if (sl.ps) tr.push(`Piksel ${fmtFix(sl.ps[1], 2)}×${fmtFix(sl.ps[0], 2)} mm`);
+      if (sl.loc !== undefined) tr.push(window.ecoT("Lokasi {0} mm", fmtNum(sl.loc, 1)));
+      if (sl.th) tr.push(window.ecoT("Tebal {0} mm", fmtNum(sl.th, 2)));
+      if (sl.ps) tr.push(window.ecoT("Piksel {0} mm", `${fmtFix(sl.ps[1], 2)}×${fmtFix(sl.ps[0], 2)}`));
       const bl = [];
       if (img && this.wl) {
         if (img.kind === "hf") bl.push(`W ${fmtNum(this.wl.w, 1)}  L ${fmtNum(this.wl.l, 1)}${this.isCT() ? " HU" : ""}`);
         else {
-          bl.push(`Kecerahan ${Math.round(100 + (127.5 - this.wl.l) / 1.275)}% · Kontras ${Math.round(25500 / this.wl.w)}%`);
-          bl.push(this.sources ? "Pratinjau lokal" : "Pratinjau 8-bit");
+          bl.push(window.ecoT("Kecerahan {0}% · Kontras {1}%", Math.round(100 + (127.5 - this.wl.l) / 1.275), Math.round(25500 / this.wl.w)));
+          bl.push(window.ecoT(this.sources ? "Pratinjau lokal" : "Pratinjau 8-bit"));
         }
       }
       if (this.effectiveInvert()) bl.push("Invert");
       const br = [];
       if (img) br.push(`Zoom ${Math.round(this.fitScale(this.viewports()[0], img) * this.view.zoom * 100)}%`);
-      if (this.view.rot || this.view.flipH || this.view.flipV) br.push([this.view.rot ? `Putar ${this.view.rot * 90}°` : "", this.view.flipH ? "Balik H" : "", this.view.flipV ? "Balik V" : ""].filter(Boolean).join(" · "));
-      if (this.opts.heat && this.heatMode !== "off" && this.opts.boxIndex !== this.index && this.opts.boxIndex !== null) br.push(`Heatmap di slice ${this.opts.boxIndex + 1}`);
+      if (this.view.rot || this.view.flipH || this.view.flipV) br.push([this.view.rot ? window.ecoT("Putar {0}°", this.view.rot * 90) : "", this.view.flipH ? window.ecoT("Balik H") : "", this.view.flipV ? window.ecoT("Balik V") : ""].filter(Boolean).join(" · "));
+      if (this.opts.heat && this.heatMode !== "off" && this.opts.boxIndex !== this.index && this.opts.boxIndex !== null) br.push(window.ecoT("Heatmap di slice {0}", this.opts.boxIndex + 1));
       const nl = this.lesionsHere().length;
-      if (nl) br.push(`Bantu deteksi: ${nl} kotak (bukan diagnosis)`);
+      if (nl) br.push(window.ecoT("Bantu deteksi: {0} kotak (bukan diagnosis)", nl));
       const pt = this.probeText(); if (pt) br.push(pt);
-      if (this.loadError) br.push("Gagal memuat slice");
+      if (this.loadError) br.push(window.ecoT("Gagal memuat slice"));
       const put = (el, lines) => { if (el) el.textContent = lines.join("\n"); };
       put(this.ov.tl, tl); put(this.ov.tr, tr); put(this.ov.bl, bl); put(this.ov.br, br);
     }
@@ -774,7 +774,7 @@
       this.root.classList.toggle("is-full", on);
       const b = this.q("[data-fullscreen]"), use = b && b.querySelector("use");
       if (use) use.setAttribute("href", use.getAttribute("href").replace(/#.*$/, on ? "#minimize" : "#maximize"));
-      if (b) b.title = on ? "Keluar layar penuh (Esc)" : "Layar penuh (f)";
+      if (b) b.title = window.ecoT(on ? "Keluar layar penuh (Esc)" : "Layar penuh (f)");
       if (on) this.stage.focus({ preventScroll: true });
       setTimeout(() => this.resize(), 60);
     }

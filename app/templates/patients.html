@@ -157,7 +157,7 @@
                 <span class="small muted">{{ s.study_date|tgl }} · {{ s.hospital.name }}</span>
                 {% set fin = s.diagnoses[0] if s.diagnoses else None %}
                 {% set ai = (s.ai_results|selectattr('status', 'equalto', 'selesai')|list)[0] if s.ai_results|selectattr('status', 'equalto', 'selesai')|list else None %}
-                <span class="small">{% if fin %}<strong>Dokter:</strong> {{ fin.impression|truncate(90) }}{% elif ai %}<strong>AI:</strong> {{ ai.label|truncate(90) }}{% else %}{{ m.study_status(s) }}{% endif %}</span>
+                <span class="small">{% if fin %}<strong>Dokter:</strong> {{ fin.impression|truncate(90) }}{% elif ai %}<strong>AI:</strong> {{ ai_label(ai)|truncate(90) }}{% else %}{{ m.study_status(s) }}{% endif %}</span>
               </div>
             </a>
             {% else %}
@@ -196,7 +196,7 @@
               <div class="card tint grow u-shadow-none u-minw-200px">
                 <dl class="kv small"><dt>Tanggal</dt><dd>{{ s.study_date|tgl }}</dd>
                   {% set ai = (s.ai_results|selectattr('status', 'equalto', 'selesai')|list) %}
-                  <dt>Diagnosa AI</dt><dd>{{ ai[0].label if ai else '-' }}</dd>
+                  <dt>Diagnosa AI</dt><dd>{{ ai_label(ai[0]) if ai else '-' }}</dd>
                   {% if s.diagnoses %}<dt>Dokter</dt><dd>{{ s.diagnoses[0].impression|truncate(80) }}</dd>{% endif %}
                 </dl>
                 <div class="right mt-1"><a class="btn sm" href="/diagnosa/{{ s.id }}">Lihat Detail {{ icon('arrow-right') }}</a></div>
@@ -220,7 +220,7 @@
             <a class="btn sm block" href="/pasien/{{ p.id }}/qr.png">{{ icon('download') }} Download QR</a>
             <a class="btn sm outline block mt-1" href="/pasien/{{ p.id }}/kartu" target="_blank">{{ icon('printer') }} Cetak Kartu Pasien</a>
             {% set wa_no = p.phone|wa_number %}
-            <a class="btn sm wa block mt-1" href="/pasien/{{ p.id }}/kirim-wa" target="_blank" rel="noopener" title="{{ 'Kirim ke ' ~ p.phone if wa_no else 'Nomor HP pasien belum diisi — pilih kontak di WhatsApp' }}">{{ icon('whatsapp') }} Kirim Kartu via WhatsApp</a>
+            <a class="btn sm wa block mt-1" href="/pasien/{{ p.id }}/kirim-wa" target="_blank" rel="noopener" title="{% if wa_no %}{{ 'Kirim ke' }} {{ p.phone }}{% else %}{{ 'Nomor HP pasien belum diisi — pilih kontak di WhatsApp' }}{% endif %}">{{ icon('whatsapp') }} Kirim Kartu via WhatsApp</a>
             <div class="wa-more">
               <button type="button" class="link-btn" data-share-card="/pasien/{{ p.id }}/kartu.png" data-share-name="Kartu-{{ p.patient_no }}.png" data-share-text="Kartu Rekam Pencitraan ECO-RADIOLOGY {{ p.name }} ({{ p.eco_code }})" hidden>{{ icon('share-2') }} Bagikan gambar kartu</button>
               <a class="link-btn" href="/pasien/{{ p.id }}/kartu.png?unduh=1">{{ icon('image') }} Unduh gambar kartu</a>

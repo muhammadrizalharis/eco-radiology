@@ -4,7 +4,7 @@ const V = "__ASSET_V__";
 const CACHE = "eco-static-" + V;
 const ASSETS = [
   "/offline", `/static/css/app.css?v=${V}`, `/static/css/utilitas.css?v=${V}`, `/static/js/app.js?v=${V}`,
-  `/static/js/aksi.js?v=${V}`, `/static/js/viewer.js?v=${V}`,
+  `/static/js/aksi.js?v=${V}`, `/static/js/viewer.js?v=${V}`, `/static/js/bahasa.js?v=${V}`,
   "/static/icons/sprite.svg", "/static/icons/logo-light.svg", "/static/icons/logo-dark.svg",
   "/static/icons/icon-192.png", "/static/fonts/InterVariable.woff2", "/static/img/sidebar-illustration.svg",
 ];

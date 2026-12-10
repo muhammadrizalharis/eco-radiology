@@ -22,7 +22,7 @@
       <tr><td class="mono small">{{ s.accession }}{% if user.role == 'superadmin' %}<div class="tiny muted">{{ s.hospital.name }}</div>{% endif %}</td>
         <td>{% if s.patient %}{{ s.patient.name }}<div class="tiny muted">{{ s.patient.patient_no }}</div>{% else %}<span class="badge badge-warn">Analisis cepat</span>{% endif %}</td>
         <td>{{ m.study_name(s) }}</td><td class="nowrap">{{ s.study_date|tgl }}</td>
-        <td class="small">{{ ai[0].label|truncate(60) if ai else '-' }}</td><td>{{ m.study_status(s) }}</td>
+        <td class="small">{{ ai_label(ai[0])|truncate(60) if ai else '-' }}</td><td>{{ m.study_status(s) }}</td>
         <td class="center"><a class="eye" href="/diagnosa/{{ s.id }}">{{ icon('eye') }}</a></td></tr>
     {% else %}
       <tr><td colspan="7" class="center muted">Belum ada pemeriksaan.</td></tr>

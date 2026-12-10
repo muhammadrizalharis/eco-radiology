@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ lang or 'id' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 <link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
+<script src="/static/js/bahasa.js?v={{ asset_v }}"></script>
 {% block head %}{% endblock %}
 </head>
 <body data-auth="1">
@@ -71,6 +72,7 @@
           </div>
         </div>
         {% endif %}
+        <a class="icon-btn lang-btn" href="{{ lang_switch }}" title="{% if lang == 'en' %}Ganti ke Bahasa Indonesia{% else %}Switch to English{% endif %}">{{ icon('languages') }}<span>{{ 'ID' if lang == 'en' else 'EN' }}</span></a>
         <div class="dropdown" data-dropdown>
           <button class="icon-btn" type="button" aria-label="Notifikasi" data-dropdown-toggle>
             {{ icon('bell') }}{% if notifications %}<span class="dot">{{ notifications|length }}</span>{% endif %}
@@ -92,12 +94,13 @@
             {{ icon('chevron-down') }}
           </button>
           <div class="dropdown-menu">
-            <div class="head">{{ user.name }}<div class="tiny muted u-fw-500">{{ labels.ROLES[user.role] }} · {{ ('Mode RS: ' ~ hosp.name) if user.acting else (hosp.name if hosp else 'Platform ECO-RADIOLOGY') }}</div></div>
+            <div class="head">{{ user.name }}<div class="tiny muted u-fw-500">{{ labels.ROLES[user.role] }} · {% if user.acting %}{{ 'Mode RS:' }} {{ hosp.name }}{% else %}{{ hosp.name if hosp else 'Platform ECO-RADIOLOGY' }}{% endif %}</div></div>
             <a href="/pengaturan">{{ icon('user') }} Akun saya</a>
             {% if hosp %}<a href="/pindai">{{ icon('scan-line') }} Pindai QR pasien</a>
             <a href="/rujukan">{{ icon('send') }} Rujukan</a>{% endif %}
             {% if user.can('admin') and hosp %}<a href="/pengaturan?tab=pengguna">{{ icon('user-plus') }} Kelola pengguna</a>{% endif %}
             {% if user.role == 'superadmin' %}<a href="/admin">{{ icon('shield-check') }} Verifikasi RS</a><a href="/pengaturan/audit">{{ icon('clipboard-list') }} Audit log</a>{% endif %}
+            <a href="{{ lang_switch }}">{{ icon('languages') }} {% if lang == 'en' %}Bahasa Indonesia{% else %}English{% endif %}</a>
             <a href="/keluar">{{ icon('log-out') }} Keluar</a>
           </div>
         </div>

@@ -75,11 +75,11 @@
 
   form.querySelectorAll('input[name="modality"]').forEach((r) => r.addEventListener("change", () => {
     const mri = form.modality.value === "MRI";
-    document.getElementById("viewer-title").textContent = mri ? "Citra MRI" : "Citra CT Scan";
+    document.getElementById("viewer-title").textContent = window.ecoT(mri ? "Citra MRI" : "Citra CT Scan");
     const select = document.getElementById("region");
     const exams = JSON.parse(select.dataset.exams)[form.modality.value];
     const keep = select.value;
-    select.innerHTML = exams.map(([key, label, ai]) => `<option value="${key}">${label}${ai ? "" : " — draf AI umum"}</option>`).join("");
+    select.innerHTML = exams.map(([key, label, ai]) => `<option value="${key}">${label}${ai ? "" : window.ecoT(" — draf AI umum")}</option>`).join("");
     select.value = exams.some((e) => e[0] === keep) ? keep : exams[0][0];
     updateHint();
   }));
@@ -94,8 +94,8 @@
   function updateHint() {
     const key = `${form.modality.value}:${form.region.value}`;
     const hint = document.getElementById("mode-hint");
-    hint.textContent = form.mode.value === "deskripsi" ? "Hanya draf laporan AI radiologi umum (MedGemma) — belum divalidasi untuk diagnosis."
-      : HINTS[key] || "Belum ada model spesialis tervalidasi untuk jenis ini: hasil hanya draf laporan AI umum (MedGemma) yang belum divalidasi. Citra tetap tersimpan dan dapat dirujuk.";
+    hint.textContent = window.ecoT(form.mode.value === "deskripsi" ? "Hanya draf laporan AI radiologi umum (MedGemma) — belum divalidasi untuk diagnosis."
+      : HINTS[key] || "Belum ada model spesialis tervalidasi untuk jenis ini: hasil hanya draf laporan AI umum (MedGemma) yang belum divalidasi. Citra tetap tersimpan dan dapat dirujuk.");
   }
   form.region.addEventListener("change", updateHint);
   form.mode.addEventListener("change", updateHint);
@@ -107,8 +107,8 @@
   document.getElementById("camera-btn").addEventListener("click", async () => {
     if (!(window.isSecureContext && navigator.mediaDevices?.getUserMedia)) return camInput.click();
     const dlg = document.createElement("dialog");
-    dlg.innerHTML = `<h3 class="mb-1">Ambil Foto Citra</h3><video class="u-w-100pct u-r-12px u-bg-000" autoplay playsinline></video>
-      <div class="row mt-1 u-jc-flex-end"><button type="button" class="btn outline" data-x>Batal</button><button type="button" class="btn" data-shot>Ambil foto</button></div>`;
+    dlg.innerHTML = `<h3 class="mb-1">${window.ecoT("Ambil Foto Citra")}</h3><video class="u-w-100pct u-r-12px u-bg-000" autoplay playsinline></video>
+      <div class="row mt-1 u-jc-flex-end"><button type="button" class="btn outline" data-x>${window.ecoT("Batal")}</button><button type="button" class="btn" data-shot>${window.ecoT("Ambil foto")}</button></div>`;
     document.body.appendChild(dlg);
     let stream;
     const close = () => { stream?.getTracks().forEach((t) => t.stop()); dlg.close(); dlg.remove(); };
@@ -151,7 +151,7 @@
       xhr.onload = () => {
         let data = {};
         try { data = JSON.parse(xhr.responseText); } catch (_) { /* bukan JSON */ }
-        xhr.status < 300 ? resolve(data) : reject(new Error(data.detail || `Unggah gagal (${xhr.status})`));
+        xhr.status < 300 ? resolve(data) : reject(new Error(data.detail || window.ecoT("Unggah gagal ({0})", xhr.status)));
       };
       xhr.onerror = () => reject(new Error("Koneksi terputus saat mengunggah."));
       xhr.send(fd);
@@ -160,7 +160,7 @@
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!files.length) return showError("Pilih minimal satu berkas citra (DICOM, NIfTI, ZIP, JPG, atau PNG).");
+    if (!files.length) return showError(window.ecoT("Pilih minimal satu berkas citra (DICOM, NIfTI, ZIP, JPG, atau PNG)."));
     showError("");
     startBtn.disabled = true;
     const bar = document.getElementById("progress-bar");

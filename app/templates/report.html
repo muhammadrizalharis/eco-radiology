@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="{{ lang or 'id' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laporan {{ study.accession }} · ECO-RADIOLOGY</title>
 <link rel="stylesheet" href="/static/css/print.css?v={{ asset_v }}">
 <link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
@@ -76,7 +76,7 @@
   </div>
   {% endif %}
   {% if general and general.status == 'selesai' %}
-  <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ general.summary }}</div></div>
+  <div class="box ai"><b>AI Radiologi Umum ({{ general.model_name }}) — draf, belum divalidasi untuk diagnosis</b><div class="pre">{{ ai_summary(general) }}</div></div>
   {% endif %}
   {% if not (specs | selectattr('status', 'equalto', 'selesai') | list) and not (general and general.status == 'selesai') %}<div class="box">Belum ada hasil AI.</div>{% endif %}
 

@@ -91,9 +91,10 @@
       <form method="post" action="/pemeriksaan/{{ study.id }}/diagnosa" id="dx-form">
         {{ m.hidden_csrf() }}
         {% if (general and general.status == 'selesai') or kd %}
-        <button type="button" class="btn sm soft mb-2" id="use-ai" data-findings="{{ general.details.get('sections', {}).get('temuan', '') if general and general.status == 'selesai' else '' }}"
-                data-impression="{{ general.details.get('sections', {}).get('kesan', '') if general and general.status == 'selesai' else (kd.get('display', '') if kd else '') }}"
-                data-reco="{{ general.details.get('sections', {}).get('rekomendasi', '') if general and general.status == 'selesai' else '' }}"
+        {% set ds = draft_sections(general) if general and general.status == 'selesai' else {} %}
+        <button type="button" class="btn sm soft mb-2" id="use-ai" data-findings="{{ ds.get('temuan', '') }}"
+                data-impression="{{ ds.get('kesan', '') if general and general.status == 'selesai' else (kd.get('display', '') if kd else '') }}"
+                data-reco="{{ ds.get('rekomendasi', '') }}"
                 data-dx="{{ kd.get('display', '') if kd and not kd.get('normal') else '' }}"
                 data-icd="{{ kd.get('disease', {}).get('icd10', '') if kd and not kd.get('normal') else '' }}">{{ icon('brain') }} Gunakan draf AI</button>
         {% endif %}
@@ -139,7 +140,7 @@
     {% if primary and primary.status == 'selesai' %}
       <div class="result-head">
         {{ m.gauge(primary.confidence) }}
-        <div><h3>{{ ('Kemungkinan ' ~ kd.get('display')) if not kd.get('normal') else kd.get('display') }}</h3>{% if photo_note %}<span class="conf low" title="Tingkat keyakinan model belum tervalidasi untuk foto kamera">Belum tervalidasi</span>{% else %}{{ m.confidence(primary.confidence) }}{% endif %}
+        <div><h3>{% if not kd.get('normal') %}{{ 'Kemungkinan' }} {% endif %}{{ kd.get('display') }}</h3>{% if photo_note %}<span class="conf low" title="Tingkat keyakinan model belum tervalidasi untuk foto kamera">Belum tervalidasi</span>{% else %}{{ m.confidence(primary.confidence) }}{% endif %}
           <div class="tiny muted mt-1">{{ kd.get('title') }}</div></div>
       </div>
       {% set dz = kd.get('disease', {}) %}
@@ -185,7 +186,7 @@
         {%- elif mt %} · kinerja test (3 seed): akurasi {{ '%.1f'|format(mt.accuracy.mean * 100) }}%, macro-F1 {{ '%.1f'|format(mt.f1_macro.mean * 100) }}%, AUC {{ '%.3f'|format(mt.auc_macro.mean) }}{% endif %}{% if photo_note %} · angka kinerja ini diukur pada citra hasil ekspor, bukan foto kamera{% endif %}</p>
     {% elif primary %}
       <div class="row small">{{ badge(labels.AI_STATUS.get(primary.status)) }} <span>{{ primary.engine.split(':')[1] }}</span>{% if primary.status in ('antri', 'proses') %}<span class="spinner"></span>{% endif %}</div>
-      {% if primary.error %}<p class="small muted">{{ primary.error }}</p>{% endif %}
+      {% if primary.error %}<p class="small muted">{{ ai_error(primary) }}</p>{% endif %}
     {% endif %}
 
     {% set note = labels.consistency_note(specs) %}
@@ -197,7 +198,7 @@
         <div class="row u-gap-0_6rem u-mt-0_35rem"><span class="small">{{ r.details.get('display') }}</span><span class="conf {{ 'mid' if r.confidence < 0.9 else '' }} {{ 'low' if r.confidence < 0.7 else '' }}">{{ '%.1f'|format(r.confidence * 100) }}%</span></div>
         <div class="tiny muted">{{ r.details.get('model') }}{% if r.details.get('location') and r.details.get('location') != '-' %} · area sorotan: {{ r.details.location }}{% endif %}</div>
       {% elif r.status in ('antri', 'proses') %}<div class="row small mt-1"><span class="spinner"></span> Menganalisis…</div>
-      {% elif r.error %}<p class="tiny muted">{{ r.error }}</p>{% endif %}
+      {% elif r.error %}<p class="tiny muted">{{ ai_error(r) }}</p>{% endif %}
     </div>
     {% endfor %}
 
@@ -209,15 +210,15 @@
       <div class="draft-note">{{ icon('triangle-alert') }}<span>Draf AI umum — belum divalidasi untuk diagnosis{% if not specs %}. Belum ada model spesialis tervalidasi untuk jenis pemeriksaan ini{% endif %}.</span></div>
       {% if general.status == 'selesai' %}
         {% if not specs %}
-        <div class="result-head mb-2"><span class="avatar u-w-64px u-h-64px u-bg-teal-700">{{ icon('brain') }}</span><div><h3 class="u-m-0">{{ general.label }}</h3><span class="tiny muted">Kesan AI (draf)</span></div></div>
+        <div class="result-head mb-2"><span class="avatar u-w-64px u-h-64px u-bg-teal-700">{{ icon('brain') }}</span><div><h3 class="u-m-0">{{ ai_label(general) }}</h3><span class="tiny muted">Kesan AI (draf)</span></div></div>
         {% endif %}
-        <div class="report-text">{{ general.summary }}</div>
-        {% if general.summary_en %}<details class="mt-1 small"><summary>Teks asli (English)</summary><div class="report-text mt-1">{{ general.summary_en }}</div></details>{% endif %}
+        <div class="report-text">{{ ai_summary(general) }}</div>
+        {% if general.summary_en and lang != 'en' %}<details class="mt-1 small"><summary>Teks asli (English)</summary><div class="report-text mt-1">{{ general.summary_en }}</div></details>{% endif %}
         <p class="tiny muted mt-1">{{ general.model_name }} · slice dianalisis: {% for i in general.details.get('slices', []) %}<a href="#" data-goto="{{ i }}">#{{ i + 1 }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
       {% elif general.status in ('antri', 'proses') %}
         <div class="row small"><span class="spinner"></span> Menyusun draf laporan radiologi…</div>
       {% else %}
-        <p class="small muted">{{ general.error or 'Tidak dijalankan.' }}</p>
+        <p class="small muted">{{ ai_error(general) or 'Tidak dijalankan.' }}</p>
       {% endif %}
     </div>
     {% endif %}
@@ -227,8 +228,8 @@
         <a class="btn sm soft" href="/pemeriksaan/{{ study.id }}/laporan" target="_blank">{{ icon('download') }} Download Laporan</a></div>
       <p class="small mt-1 u-mb-0">
       {% if study.diagnoses %}Diagnosa final dokter: <strong>{{ study.diagnoses[0].impression }}</strong>
-      {% elif primary and primary.status == 'selesai' %}{{ primary.summary }} Disarankan konsultasi lebih lanjut dengan dokter spesialis radiologi.
-      {% elif general and general.status == 'selesai' %}Draf AI: {{ general.label }} Disarankan verifikasi oleh dokter spesialis radiologi.
+      {% elif primary and primary.status == 'selesai' %}{{ ai_summary(primary) }} Disarankan konsultasi lebih lanjut dengan dokter spesialis radiologi.
+      {% elif general and general.status == 'selesai' %}Draf AI: {{ ai_label(general) }} Disarankan verifikasi oleh dokter spesialis radiologi.
       {% else %}Laporan tersedia setelah analisis selesai.{% endif %}</p>
     </div>
     <div class="ai-note">{{ icon('triangle-alert') }}<span>Hasil AI adalah alat bantu skrining, bukan diagnosis final. Keputusan akhir oleh dokter radiologi.</span></div>
