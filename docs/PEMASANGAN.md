@@ -201,24 +201,37 @@ Seluruh uji berjalan dengan enkripsi penyimpanan aktif.
 
 Uji peramban (`scripts/uji_browser.py`, Playwright) membuka sekitar 37 halaman untuk pengunjung, dokter, admin RS, dan
 Super Admin pada lebar 1440 px dan 390 px, dan gagal bila ada pelanggaran Content-Security-Policy, galat JavaScript, jawaban
-4xx/5xx, atau halaman yang harus digeser ke samping di HP. Menjalankannya di komputer sendiri:
+4xx/5xx, atau halaman yang harus digeser ke samping di HP.
+
+Uji alur peramban (`scripts/uji_alur_browser.py`) lalu menjalankan seluruh alur lewat antarmuka, bersama worker sungguhan:
+dua fasilitas mendaftar dengan data dan dokumen lengkap lalu diaktifkan Super Admin, admin RS menambah dokter dan mendaftarkan
+pasien beserta persetujuannya, CT ginjal diunggah dan dianalisis, dokter menulis diagnosa, RS lain ditolak sampai memindai kode
+ECO pasien, rujukan dibuat dan diterima, pasien membuka portal dari tautan QR di HP, dan halaman diagnosa dibuka dalam bahasa
+Inggris. Model spesialis yang dipakai adalah paket uji berbobot acak (`scripts/model_uji.py`), jadi hasil analisisnya tidak
+bermakna klinis; yang diuji adalah alurnya. Bila gagal, tangkapan layar halaman terakhir disimpan (di CI menjadi artefak
+`tangkapan-uji-gagal`). Menjalankan keduanya di komputer sendiri, dari salinan kode tanpa model asli (`models/specialist`
+diisi paket uji):
 
 ```bash
 .venv/bin/pip install playwright && .venv/bin/python -m playwright install chromium
-# terminal 1: aplikasi berisi data demo (SQLite sekali pakai)
-DATABASE_URL=sqlite:////tmp/eco/demo.db STORAGE_BACKEND=local LOCAL_STORAGE_DIR=/tmp/eco/storage SECRET_KEY=uji \
+export DATABASE_URL=sqlite:////tmp/eco/demo.db STORAGE_BACKEND=local LOCAL_STORAGE_DIR=/tmp/eco/storage SECRET_KEY=uji \
   SUPERADMIN_EMAIL=super@eco.test SUPERADMIN_PASSWORD=Super12345 SEED_DEMO=true DEMO_PASSWORD=DemoLokal123 \
-  ADMIN_LOGIN_PATH=masuk-admin VLM_ENABLED=false .venv/bin/python -m uvicorn app.main:app --port 8000
-# terminal 2
-SUPERADMIN_EMAIL=super@eco.test SUPERADMIN_PASSWORD=Super12345 DEMO_PASSWORD=DemoLokal123 ADMIN_LOGIN_PATH=masuk-admin \
-  .venv/bin/python scripts/uji_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
+  ADMIN_LOGIN_PATH=masuk-admin VLM_ENABLED=false
+.venv/bin/python scripts/model_uji.py models/specialist
+# terminal 1: aplikasi berisi data demo (SQLite sekali pakai); terminal 2: worker (dengan variabel yang sama)
+.venv/bin/python -m uvicorn app.main:app --port 8000
+.venv/bin/python -m app.worker
+# terminal 3 (dengan variabel yang sama)
+.venv/bin/python scripts/uji_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
+.venv/bin/python scripts/uji_alur_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
 ```
 
 ## Bahasa antarmuka
 
 Templat ditulis dalam bahasa Indonesia. Bahasa Inggris dipilih lewat tombol bahasa (bilah atas, menu pengguna, halaman masuk,
 portal pasien), lewat tautan `/bahasa/en` atau `/bahasa/id`, atau dengan menambahkan `?lang=en` pada alamat mana pun; pilihan
-diingat di cookie `bahasa`. Terjemahan berada di `app/bahasa/en.json` (kunci = teks Indonesia persis) dan dipasang oleh
+diingat di cookie `bahasa`. Terjemahan berada di `app/bahasa/en.json` (kunci = teks Indonesia persis; kunci `templat.html|teks`
+berlaku hanya di templat itu, untuk kata yang padanannya berbeda per halaman) dan dipasang oleh
 `app/i18n.py` saat templat dimuat, sehingga templat Indonesia tidak berubah. Teks hasil analisis versi Inggris disusun ulang dari
 data hasil (`app/teks_hasil.py`), draf MedGemma memakai teks asli model, dan teks yang dibuat JavaScript ada di
 `app/static/js/bahasa.js`. Nilai formulir dan kode yang tersimpan tetap berbahasa Indonesia.
