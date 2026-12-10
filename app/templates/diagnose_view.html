@@ -116,8 +116,8 @@
   {% set vcfg = {"count": study.num_slices, "base": "/pemeriksaan/" ~ study.id ~ "/slice/",
                   "hfBase": "/pemeriksaan/" ~ study.id ~ "/slice16/", "info": "/pemeriksaan/" ~ study.id ~ "/viewer.json",
                   "modality": study.modality, "series": study.meta.get("series", []),
-                  "box": None if dets else kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": kd.get("short", "") if kd.get("box") and not dets else "",
-                  "lesions": dets,
+                  "box": None if dets else kd.get("box"), "boxIndex": kd.get("slice"), "boxLabel": t(kd.get("short", "")) if kd.get("box") and not dets else "",
+                  "lesions": translated_detections(dets),
                   "heat": ("/pemeriksaan/" ~ study.id ~ "/heatmap/" ~ primary.id ~ ".png") if primary and primary.heatmap_key else None,
                   "start": dets[0].i if dets else kd.get("slice", (study.num_slices // 2) if study.num_slices else 0)} %}
   {% call v.viewer(vcfg, "Citra " ~ labels.MODALITIES[study.modality], study.num_slices, study.meta.get("series", []),

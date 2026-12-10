@@ -46,6 +46,10 @@ def test_every_template_compiles_in_english():
     source = i18n.translate_template('<p title="Simpan">Simpan</p>{{ x }}{% if a == \'Simpan\' %}{% endif %}', "t.html")
     assert source == '<p title="Save">Save</p>{{ (x)|tr }}{% if a == \'Simpan\' %}{% endif %}'   # logika Jinja tidak disentuh
     assert i18n.translate_template("<p>Simpan</p>", "privacy.html") == "<p>Simpan</p>"
+    # kunci berkonteks "templat|teks" mendahului kunci umum; spasi di tepi teks dipertahankan oleh `tr`
+    assert i18n.translate_template("<h1>Rujukan</h1>", "referral_detail.html") == "<h1>Referral</h1>"
+    assert i18n.translate_template("<h1>Rujukan</h1>", "referrals.html") == "<h1>Referrals</h1>"
+    assert i18n.tr(" — draf AI umum") == " — general AI draft"
 
 
 def test_language_choice_cookie_and_safe_redirect(make_client):
