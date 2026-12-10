@@ -105,7 +105,7 @@
 </tr>
 </table>
 
-Tersedia sebagai situs, PWA, dan aplikasi Android.
+Tersedia sebagai situs, PWA, dan aplikasi Android, dalam bahasa Indonesia dan Inggris (tombol bahasa di bilah atas).
 
 ## Model AI
 

@@ -30,6 +30,6 @@
   {% elif lesion.status in ('antri', 'proses') %}
     <div class="row small"><span class="spinner"></span> Mencari lokasi lesi…</div>
   {% else %}
-    <p class="small muted">{{ lesion.error or 'Tidak dijalankan.' }}</p>
+    <p class="small muted">{{ ai_error(lesion) or 'Tidak dijalankan.' }}</p>
   {% endif %}
 </div>

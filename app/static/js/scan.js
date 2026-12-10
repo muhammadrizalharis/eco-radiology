@@ -18,7 +18,7 @@
   }
 
   function getReader() {
-    if (!window.ZXing) throw new Error("Pustaka pemindai belum termuat.");
+    if (!window.ZXing) throw new Error(window.ecoT("Pustaka pemindai belum termuat."));
     if (!reader) reader = new window.ZXing.BrowserMultiFormatReader();
     return reader;
   }
@@ -38,7 +38,7 @@
       await r.decodeFromVideoDevice(undefined, video, (result) => { if (result) submit(result.getText()); });
       startBtn.disabled = true;
     } catch (err) {
-      note.textContent = "Kamera tidak dapat dibuka: " + err.message;
+      note.textContent = window.ecoT("Kamera tidak dapat dibuka: ") + err.message;
       document.getElementById("scan-idle").hidden = false;
     }
   });
@@ -52,7 +52,7 @@
       const result = await getReader().decodeFromImageUrl(url);
       submit(result.getText());
     } catch (err) {
-      note.textContent = "Barcode tidak terbaca. Pastikan foto jelas, tidak buram, dan QR terlihat penuh.";
+      note.textContent = window.ecoT("Barcode tidak terbaca. Pastikan foto jelas, tidak buram, dan QR terlihat penuh.");
     } finally {
       URL.revokeObjectURL(url);
       e.target.value = "";

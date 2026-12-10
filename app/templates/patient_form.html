@@ -5,7 +5,7 @@
 <div class="page-head">
   <span class="big-icon">{{ icon('user-plus') }}</span>
   <div><h1>{{ 'Ubah Data Pasien' if patient else 'Pasien Baru' }}</h1>
-    <p>{{ 'ID ' ~ patient.patient_no if patient else 'Pasien akan mendapat ID, QR Code, dan barcode yang berlaku di semua RS.' }}</p></div>
+    <p>{% if patient %}ID {{ patient.patient_no }}{% else %}{{ 'Pasien akan mendapat ID, QR Code, dan barcode yang berlaku di semua RS.' }}{% endif %}</p></div>
 </div>
 <div class="grid grid-dash">
   <section class="card">

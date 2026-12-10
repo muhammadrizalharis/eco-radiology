@@ -81,8 +81,8 @@
   $$("[data-date-range]").forEach((box) => {
     const label = box.querySelector("[data-date-range-label]");
     const [from, to] = box.querySelectorAll('input[type="date"]');
-    const fmt = (v) => (v ? new Date(v + "T00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "…");
-    const sync = () => { label.textContent = from.value || to.value ? `${fmt(from.value)} – ${fmt(to.value)}` : "Rentang Tanggal"; };
+    const fmt = (v) => (v ? new Date(v + "T00:00").toLocaleDateString(window.ecoLocale || "id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "…");
+    const sync = () => { label.textContent = from.value || to.value ? `${fmt(from.value)} – ${fmt(to.value)}` : window.ecoT("Rentang Tanggal"); };
     box.querySelector("[data-date-range-toggle]").addEventListener("click", (e) => { e.stopPropagation(); box.classList.toggle("open"); });
     box.querySelector("[data-date-range-clear]").addEventListener("click", () => { from.value = ""; to.value = ""; sync(); });
     [from, to].forEach((el) => el.addEventListener("change", sync));

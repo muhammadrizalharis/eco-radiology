@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="{{ lang or 'id' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Rekam Pencitraan{% endblock %} · ECO-RADIOLOGY</title>
 <meta name="theme-color" content="#0b5560">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
 <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 <link rel="stylesheet" href="/static/css/utilitas.css?v={{ asset_v }}">
+<script src="/static/js/bahasa.js?v={{ asset_v }}"></script>
 <script src="/static/js/aksi.js?v={{ asset_v }}" defer></script></head>
 <body>
 <div class="portal">
@@ -13,7 +14,7 @@
     {% block top_actions %}{% endblock %}</div>
   {% block content %}{% endblock %}
   <p class="tiny muted center mt-3">AI Analysis sebagai dukungan diagnosis. Keputusan akhir tetap berada di tangan dokter radiologi.
-    · <a href="/kebijakan-privasi">Kebijakan Privasi</a></p>
+    · <a href="/kebijakan-privasi">Kebijakan Privasi</a> · <a href="{{ lang_switch }}">{% if lang == 'en' %}Bahasa Indonesia{% else %}English{% endif %}</a></p>
 </div>
 {% block scripts %}{% endblock %}
 </body></html>

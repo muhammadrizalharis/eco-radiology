@@ -214,6 +214,19 @@ SUPERADMIN_EMAIL=super@eco.test SUPERADMIN_PASSWORD=Super12345 DEMO_PASSWORD=Dem
   .venv/bin/python scripts/uji_browser.py --base http://127.0.0.1:8000 --db /tmp/eco/demo.db
 ```
 
+## Bahasa antarmuka
+
+Templat ditulis dalam bahasa Indonesia. Bahasa Inggris dipilih lewat tombol bahasa (bilah atas, menu pengguna, halaman masuk,
+portal pasien), lewat tautan `/bahasa/en` atau `/bahasa/id`, atau dengan menambahkan `?lang=en` pada alamat mana pun; pilihan
+diingat di cookie `bahasa`. Terjemahan berada di `app/bahasa/en.json` (kunci = teks Indonesia persis) dan dipasang oleh
+`app/i18n.py` saat templat dimuat, sehingga templat Indonesia tidak berubah. Teks hasil analisis versi Inggris disusun ulang dari
+data hasil (`app/teks_hasil.py`), draf MedGemma memakai teks asli model, dan teks yang dibuat JavaScript ada di
+`app/static/js/bahasa.js`. Nilai formulir dan kode yang tersimpan tetap berbahasa Indonesia.
+
+Halaman Super Admin, berita, dan kebijakan privasi (teks hukum yang mengacu pada UU 27/2022) tetap berbahasa Indonesia. Setelah
+mengubah teks templat, jalankan `python -m app.i18n` untuk melihat teks yang belum punya padanan; uji `tests/test_bahasa.py`
+gagal bila ada yang terlewat.
+
 ## Struktur repositori
 
 ```

@@ -16,7 +16,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
-from . import labels, mailer
+from . import i18n, labels, mailer, teks_hasil
 from .card import wa_number
 from .config import get_settings
 from .db import get_db
@@ -25,7 +25,7 @@ from .security import csrf_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 # Naikkan bila CSS/JS berubah: memaksa peramban dan service worker mengambil berkas baru
-ASSET_VERSION = "17"
+ASSET_VERSION = "18"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 WITA = ZoneInfo("Asia/Makassar")
 
@@ -34,20 +34,21 @@ class LoginRequired(Exception):
     pass
 
 
-def tgl(value: date | datetime | None, with_time: bool = False) -> str:
+def tgl(value: date | datetime | None, with_time: bool = False, months: list[str] | None = None) -> str:
+    months = months or labels.MONTHS_ID
     if value is None:
         return "-"
     if isinstance(value, datetime):
         local = value.astimezone(WITA) if value.tzinfo else value
-        text = f"{local.day:02d} {labels.MONTHS_ID[local.month - 1]} {local.year}"
+        text = f"{local.day:02d} {months[local.month - 1]} {local.year}"
         return f"{text}, {local:%H:%M}" if with_time else text
-    return f"{value.day:02d} {labels.MONTHS_ID[value.month - 1]} {value.year}"
+    return f"{value.day:02d} {months[value.month - 1]} {value.year}"
 
 
-def tgl_panjang(value: date | None) -> str:
+def tgl_panjang(value: date | None, months: list[str] | None = None) -> str:
     if value is None:
         return "-"
-    return f"{value.day} {labels.MONTHS_ID_LONG[value.month - 1]} {value.year}"
+    return f"{value.day} {(months or labels.MONTHS_ID_LONG)[value.month - 1]} {value.year}"
 
 
 TITLES = {"dr", "drg", "prof", "ir", "h", "hj", "ns", "apt", "bd"}
@@ -94,9 +95,36 @@ def icon(name: str, cls: str = "") -> Markup:
     return Markup(f'<svg class="ic {cls}" aria-hidden="true"><use href="/static/icons/sprite.svg#{name}"></use></svg>')
 
 
+def teks_hasil_globals(lang: str) -> dict:
+    """Fungsi templat untuk label/ringkasan/pesan hasil analisis dan draf laporan dalam bahasa `lang` (lihat teks_hasil.py)."""
+    return {"ai_label": lambda r: teks_hasil.label(r, lang), "ai_summary": lambda r: teks_hasil.summary(r, lang),
+            "ai_error": lambda r: teks_hasil.error(r, lang), "draft_sections": lambda r: teks_hasil.draft_sections(r, lang)}
+
+
 templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v=ASSET_VERSION,
-                             smtp_ready=lambda: mailer.configured())
+                             smtp_ready=lambda: mailer.configured(), **teks_hasil_globals("id"))
 templates.env.filters.update(tgl=tgl, tgl_panjang=tgl_panjang, paragraphs=paragraphs, urlq=lambda v: quote(str(v)), wa_number=wa_number)
+_templates_en: Jinja2Templates | None = None
+
+
+def request_lang(request: Request) -> str:
+    lang = getattr(request.state, "lang", None) or request.cookies.get(i18n.COOKIE)
+    return lang if lang in i18n.LANGS else i18n.DEFAULT_LANG
+
+
+def templates_for(lang: str) -> Jinja2Templates:
+    """Templat berbahasa Indonesia (sumber) atau lingkungan terjemahan Inggris (dibuat sekali, saat pertama dipakai)."""
+    global _templates_en
+    if lang != "en":
+        return templates
+    if _templates_en is None:
+        env = i18n.build_env(templates.env)
+        env.globals.update(labels=i18n.translate_labels(labels), badge=lambda pair: badge(
+            (i18n.tr(pair[0]), pair[1]) if pair else None), **teks_hasil_globals("en"))
+        env.filters.update(tgl=lambda value, with_time=False: tgl(value, with_time, i18n.MONTHS_EN),
+                           tgl_panjang=lambda value: tgl_panjang(value, i18n.MONTHS_EN_LONG))
+        _templates_en = Jinja2Templates(env=env)
+    return _templates_en
 
 
 class ActingUser:
@@ -299,11 +327,14 @@ async def form_fields(request: Request) -> dict[str, str]:
 
 def render(request: Request, template: str, db: Session | None = None, user: User | None = None, status_code: int = 200, **context):
     flashes = request.session.pop("flash", []) if "session" in request.scope else []
+    lang = request_lang(request)
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     base = {
         "request": request, "user": user, "csrf": csrf_token(request), "flashes": flashes,
         "notifications": notifications(db, user) if db is not None and user is not None else [],
         "path": request.url.path,
         "acting_options": active_hospitals(db) if db is not None and user is not None and user.role == "superadmin" else [],
+        "lang": lang, "lang_switch": f"/bahasa/{'id' if lang == 'en' else 'en'}?next={quote(here, safe='')}",
     }
     base.update(context)
-    return templates.TemplateResponse(request, template, base, status_code=status_code)
+    return templates_for(lang).TemplateResponse(request, template, base, status_code=status_code)

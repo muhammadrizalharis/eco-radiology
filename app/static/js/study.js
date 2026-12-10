@@ -55,7 +55,7 @@
         if (signature !== null && sig !== signature) return window.location.reload();
         signature = sig;
         const info = document.getElementById("queue-info");
-        if (info) info.textContent = data.queue_position ? `Antrean ke-${data.queue_position + 1}` : "";
+        if (info) info.textContent = data.queue_position ? window.ecoT("Antrean ke-{0}", data.queue_position + 1) : "";
         if (!busy.includes(data.status)) return window.location.reload();
       } catch (err) { console.warn(err); }
       setTimeout(tick, 2500);

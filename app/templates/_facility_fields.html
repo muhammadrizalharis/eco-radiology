@@ -32,7 +32,7 @@
     <select id="f-service" name="service_type" required><option value="">Pilih…</option>{% for s in opts.service_types %}<option {{ 'selected' if form.service_type == s }}>{{ s }}</option>{% endfor %}</select>
     {{ err(errors, 'service_type') }}</div>
   <div class="{{ cls(errors, 'hospital_class') }}"><label for="f-class">Kelas rumah sakit</label>
-    <select id="f-class" name="hospital_class" required><option value="">Pilih…</option>{% for c in opts.classes %}<option value="{{ c }}" {{ 'selected' if form.hospital_class == c }}>{{ c if c|length > 2 else 'Kelas ' ~ c }}</option>{% endfor %}</select>
+    <select id="f-class" name="hospital_class" required><option value="">Pilih…</option>{% for c in opts.classes %}<option value="{{ c }}" {{ 'selected' if form.hospital_class == c }}>{% if c|length > 2 %}{{ c }}{% else %}{{ 'Kelas' }} {{ c }}{% endif %}</option>{% endfor %}</select>
     {{ err(errors, 'hospital_class') }}</div>
 </div>
 <div class="{{ cls(errors, 'specialty') }}" data-when="kind={{ rs }};service_type=Rumah Sakit Khusus"><label for="f-specialty">Kekhususan</label>
