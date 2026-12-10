@@ -34,7 +34,7 @@ DISPLAY_ATTRS = ("placeholder", "title", "aria-label", "alt", "data-confirm")
 ATTR = re.compile(r'\b(placeholder|title|aria-label|alt|data-confirm)="([^"{}]+)"')
 ANY_ATTR = re.compile(r'(?<![\w-])([A-Za-z_:][-\w:.]*)="([^"]*)"')
 OUTPUT = re.compile(r"\{\{(-?)(.*?)(-?)\}\}", re.S)
-LITERAL = re.compile(r"""(?<![\w.\]])(['"])((?:(?!\1).)*?[A-Za-z]{2,}(?:(?!\1).)*?)\1""")
+LITERAL = re.compile(r"""(?<![\w.\]'"])(['"])((?:(?!\1).)*?[A-Za-z]{2,}(?:(?!\1).)*?)\1""")
 MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MONTHS_EN_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
                   "December"]
@@ -89,36 +89,38 @@ def tr(value):
         return value
     key = norm(value)
     found = dictionary().get(key)
-    if found is not None:
-        return found
-    for rx, out in patterns():
-        match = rx.fullmatch(key)
-        if match:
-            for i, group in enumerate(match.groups(), 1):
-                out = out.replace(f"{{{i}}}", dictionary().get(norm(group or ""), group or ""))
-            return out
-    return value
+    if found is None:
+        for rx, out in patterns():
+            match = rx.fullmatch(key)
+            if match:
+                for i, group in enumerate(match.groups(), 1):
+                    out = out.replace(f"{{{i}}}", dictionary().get(norm(group or ""), group or ""))
+                found = out
+                break
+    if found is None:
+        return value
+    return value[: len(value) - len(value.lstrip())] + found + value[len(value.rstrip()):]
 
 
-def _swap(part: str) -> str:
+def _swap(part: str, name: str = "") -> str:
+    """Teks statis: kunci berkonteks "templat|teks" (bila ada) didahulukan atas kunci umum."""
     key = norm(part)
-    if not key or key not in dictionary():
+    found = dictionary().get(f"{name}|{key}") if name else None
+    if found is None:
+        found = dictionary().get(key) if key else None
+    if found is None:
         return part
-    return part[: len(part) - len(part.lstrip())] + dictionary()[key] + part[len(part.rstrip()):]
-
-
-def _attr(match: re.Match) -> str:
-    return f'{match.group(1)}="{_swap(match.group(2))}"'
+    return part[: len(part) - len(part.lstrip())] + found + part[len(part.rstrip()):]
 
 
 def _wrap(match: re.Match) -> str:
     return "{{" + match.group(1) + " (" + match.group(2).strip() + ")|tr " + match.group(3) + "}}"
 
 
-def _tag(part: str) -> str:
+def _tag(part: str, name: str = "") -> str:
     """Atribut tampilan statis diterjemahkan; keluaran {{ }} hanya dibungkus `tr` di atribut tampilan. Atribut lain (value, href,
     name, data-*, class) tidak disentuh, sehingga nilai formulir yang dikirim tetap berbahasa Indonesia (kode/nilai tersimpan)."""
-    part = ATTR.sub(_attr, part)
+    part = ATTR.sub(lambda m: f'{m.group(1)}="{_swap(m.group(2), name)}"', part)
     return ANY_ATTR.sub(lambda m: f'{m.group(1)}="{OUTPUT.sub(_wrap, m.group(2)) if m.group(1) in DISPLAY_ATTRS else m.group(2)}"', part)
 
 
@@ -128,11 +130,11 @@ def translate_template(source: str, name: str) -> str:
     parts = TOKEN.split(source)
     for i, part in enumerate(parts):
         if i % 2 == 0:
-            parts[i] = _swap(part)
+            parts[i] = _swap(part, name)
         elif part.startswith("{{"):
             parts[i] = OUTPUT.sub(_wrap, part)
         elif part.startswith("<") and not part.startswith(("<script", "<style", "<!--")):
-            parts[i] = _tag(part)
+            parts[i] = _tag(part, name)
     return "".join(parts)
 
 
@@ -248,10 +250,14 @@ def dynamic_strings() -> dict[str, set[str]]:
         if name not in {"provinces", "regencies", "hospital"}:
             add(value, "facility.py")
     add(documents.KINDS, "documents.py")
+    from . import privacy
+
+    add([privacy.CONSENT_METHODS, privacy.CONSENT_GIVERS], "privacy.py")
     registry = Path(__file__).resolve().parent.parent / "models" / "specialist" / "registry.json"
     if registry.exists():
         for spec in json.loads(registry.read_text(encoding="utf-8")).values():
-            add([spec.get("title", ""), spec.get("system_label", "")] + list((spec.get("display") or {}).values()), "registry.json")
+            add([spec.get("title", ""), spec.get("system_label", "")] + list((spec.get("display") or {}).values())
+                + list((spec.get("short") or {}).values()), "registry.json")
     return found
 
 

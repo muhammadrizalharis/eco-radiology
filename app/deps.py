@@ -97,8 +97,12 @@ def icon(name: str, cls: str = "") -> Markup:
 
 def teks_hasil_globals(lang: str) -> dict:
     """Fungsi templat untuk label/ringkasan/pesan hasil analisis dan draf laporan dalam bahasa `lang` (lihat teks_hasil.py)."""
+    say = i18n.tr if lang == "en" else (lambda value: value)
     return {"ai_label": lambda r: teks_hasil.label(r, lang), "ai_summary": lambda r: teks_hasil.summary(r, lang),
-            "ai_error": lambda r: teks_hasil.error(r, lang), "draft_sections": lambda r: teks_hasil.draft_sections(r, lang)}
+            "ai_error": lambda r: teks_hasil.error(r, lang), "draft_sections": lambda r: teks_hasil.draft_sections(r, lang),
+            "t": say,
+            "translated_detections": lambda dets: [{**d, "label": say(d.get("label", "")), "short": say(d.get("short", ""))}
+                                                   for d in (dets or [])]}
 
 
 templates.env.globals.update(labels=labels, icon=icon, badge=badge, initials=initials, settings=get_settings(), asset_v=ASSET_VERSION,

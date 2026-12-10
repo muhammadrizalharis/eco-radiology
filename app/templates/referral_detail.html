@@ -72,7 +72,7 @@
       {% endif %}
     </section>
     <section class="card">
-      <div class="section-title">{{ icon('building-2') }} Kontak RS {{ 'asal' if incoming else 'tujuan' }}</div>
+      <div class="section-title">{{ icon('building-2') }} {{ 'Kontak RS asal' if incoming else 'Kontak RS tujuan' }}</div>
       {% set h = r.from_hospital if incoming else r.to_hospital %}
       <strong>{{ h.name }}</strong>
       <div class="small muted">{{ h.full_address }}</div>
