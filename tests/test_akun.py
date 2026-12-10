@@ -96,6 +96,45 @@ def test_legacy_patient_without_consent_is_blocked_until_recorded(make_client):
     assert rs.get(f"/pasien/{pid}/rujuk").status_code == 200
 
 
+def test_legacy_demo_patients_get_consent_at_startup(make_client, monkeypatch):
+    """Pasien demo yang dibuat sebelum fitur persetujuan ada dilengkapi saat aplikasi mulai; pasien RS lain tidak disentuh."""
+    from app import seed
+    from app.models import Hospital, User
+
+    demo, other = make_client(), make_client()
+    register(demo, "RS Demo Persetujuan", "admin@demopersetujuan.test")
+    register(other, "RS Bukan Demo Persetujuan", "admin@bukandemo.test")
+    assert _new_patient(demo, "Pasien Demo Lama", **CONSENT).status_code == 303
+    assert _new_patient(other, "Pasien RS Lain Lama", **CONSENT).status_code == 303
+    with SessionLocal() as db:
+        hospital = db.scalar(select(Hospital).where(Hospital.name == "RS Demo Persetujuan"))
+        hospital.code = "RS-DEMOTST"
+        ids = [db.scalar(select(Patient.id).where(Patient.name == name)) for name in ("Pasien Demo Lama", "Pasien RS Lain Lama")]
+        for consent in db.scalars(select(PatientConsent).where(PatientConsent.patient_id.in_(ids))):
+            db.delete(consent)   # meniru pasien yang dibuat sebelum fitur persetujuan ada
+        db.commit()
+    monkeypatch.setattr(seed, "DEMO_HOSPITALS", {"RS-DEMOTST": seed.DEMO_HOSPITALS["RS-DEMO01"]})
+    try:
+        for _ in range(2):   # idempoten: putaran kedua tidak menambah catatan
+            with SessionLocal() as db:
+                seed.complete_demo_identity(db)
+        with SessionLocal() as db:
+            demo_consents = db.scalars(select(PatientConsent).where(PatientConsent.patient_id == ids[0])).all()
+            staff = db.scalar(select(User).where(User.email == "admin@demopersetujuan.test"))
+            assert len(demo_consents) == 1 and demo_consents[0].recorded_by_id == staff.id
+            assert demo_consents[0].policy_version == PRIVACY_VERSION and demo_consents[0].method == "tertulis"
+            assert db.scalar(select(PatientConsent.id).where(PatientConsent.patient_id == ids[1])) is None
+            assert db.get(Hospital, staff.hospital_id).is_test
+            assert db.scalar(select(AuditLog.id).where(AuditLog.patient_id == ids[0], AuditLog.action == "persetujuan_pasien",
+                                                       AuditLog.detail.contains("data demo")))
+        assert demo.get(f"/pasien/{ids[0]}/kartu").status_code == 200
+        assert demo.get(f"/pasien/{ids[0]}/rujuk").status_code == 200
+    finally:
+        with SessionLocal() as db:
+            hospital = db.scalar(select(Hospital).where(Hospital.code == "RS-DEMOTST"))
+            hospital.code, hospital.is_test = "RS-DMTST-X", False
+            db.commit()
+
 # ---------- verifikasi dua langkah ----------
 
 def test_totp_matches_rfc6238_vectors():
