@@ -26,7 +26,9 @@ flowchart LR
 - **app** menyajikan halaman dan menerima unggahan. **worker** (bawaan 3 proses) mengambil pekerjaan dari antrean di basis
   data dengan `SELECT … FOR UPDATE SKIP LOCKED` plus pembaruan bersyarat, sehingga satu job tidak pernah dikerjakan dua worker.
   Tiap worker memberi detak tiap 20 detik dan memperpanjang sewa job-nya; job milik worker yang mati (detak berhenti lebih dari
-  `WORKER_LEASE_SECONDS`) dikembalikan ke antrean, dan digagalkan setelah 3 percobaan.
+  `WORKER_LEASE_SECONDS`) dikembalikan ke antrean, dan digagalkan setelah 3 percobaan. Saat mulai, tiap worker memuat semua
+  model spesialis dan detektor lesi yang terpasang (beberapa detik), sehingga pemeriksaan pertama setelah pemasangan ulang tidak
+  menunggu pemuatan model.
 - Citra asli, potongan hasil konversi, gambar mini, dan peta sorotan disimpan di penyimpanan objek. Bucket tidak publik;
   citra hanya disajikan lewat aplikasi setelah hak akses diperiksa. Bila kunci penyimpanan dipasang, setiap objek dienkripsi
   AES-256-GCM oleh aplikasi sebelum dikirim ke penyimpanan (lihat [OPERASIONAL.md](OPERASIONAL.md)).

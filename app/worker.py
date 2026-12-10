@@ -522,6 +522,36 @@ def _heartbeat_loop(stop: threading.Event, worker_id: str, every: int) -> None:
             log.warning("Detak worker gagal dicatat (%s)", exc)
 
 
+def warm_models() -> list[str]:
+    """Muat semua model spesialis dan detektor lesi yang terpasang, masing-masing dengan satu inferensi pada citra kosong.
+
+    Tanpa ini model baru dimuat saat pemeriksaan pertama datang, sehingga setelah pemasangan ulang pemeriksaan pertama di
+    setiap worker menunggu beberapa detik lebih lama (terukur 3–7 detik, dibanding 0,6–1,6 detik bila model sudah dimuat)."""
+    from .ai import lesi, specialist
+
+    started, ready = time.monotonic(), []
+    blank = np.zeros((256, 256, 3), dtype=np.uint8)
+    for task in specialist.registry():
+        if not specialist.available(task):
+            continue
+        try:
+            specialist.get(task).predict([blank])
+            ready.append(task)
+        except Exception:
+            log.exception("Model spesialis %s gagal dimuat", task)
+    if get_settings().lesi_enabled:
+        for name in lesi.DETECTORS:
+            if not lesi.available(name):
+                continue
+            try:
+                lesi.infer(name, blank, 0.5, 0.5)
+                ready.append(name)
+            except Exception:
+                log.exception("Detektor lesi %s gagal dimuat", name)
+    log.info("%d model dimuat dalam %.1f detik: %s", len(ready), time.monotonic() - started, ", ".join(ready) or "-")
+    return ready
+
+
 def configure_threads() -> int | None:
     """Batasi utas torch per worker: TORCH_NUM_THREADS, atau (CPU yang boleh dipakai ÷ WORKER_REPLICAS)."""
     value = os.environ.get("TORCH_NUM_THREADS", "auto").strip().lower()
@@ -573,6 +603,7 @@ def main() -> None:
     stop = threading.Event()
     threading.Thread(target=_heartbeat_loop, args=(stop, WORKER_ID, max(1, settings.worker_heartbeat_seconds)),
                      name="detak-worker", daemon=True).start()
+    warm_models()
     log.info("Worker ECO-RADIOLOGY siap (id %s, utas torch %s)", WORKER_ID, threads)
     next_maintenance = 0.0
     while _running:
