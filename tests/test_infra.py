@@ -769,3 +769,13 @@ def test_monitor_admin_login_check_alerts_immediately(monkeypatch):
     _state, problems, _ = pantau.evaluate([check], {}, 3)
     assert problems and problems[0].startswith("login_admin:")   # tanpa menunggu PANTAU_GAGAL_BERTURUT
     assert pantau.check_admin_logins(pantau.Config(env={"PANTAU_LOGIN_ADMIN_MAKS": "0"}, env_file=Path("/nonexistent"))) is None
+
+
+def test_worker_loads_models_at_start():
+    """Model dimuat saat worker mulai, bukan saat pemeriksaan pertama datang (start dingin setelah pemasangan ulang)."""
+    from app import worker
+    from app.ai import specialist
+
+    specialist.get.cache_clear()
+    assert worker.warm_models() == ["kidney_stone_ct"]   # detektor lesi tidak terpasang di lingkungan uji
+    assert specialist.get.cache_info().currsize == 1
