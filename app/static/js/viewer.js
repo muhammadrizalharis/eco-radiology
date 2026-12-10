@@ -690,7 +690,7 @@
       const mod = s.modality || this.opts.modality || "";
       const tl = [];
       if (mod || s.desc) tl.push([mod, s.desc].filter(Boolean).join(" · "));
-      if (s.name && s.name !== s.desc) tl.push(s.name);
+      if (s.name && s.name !== s.desc) tl.push(window.ecoT(s.name));
       const tr = [];
       if (n > 1) {
         const local = this.index - (s.start || 0) + 1;

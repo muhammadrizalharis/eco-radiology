@@ -548,7 +548,7 @@
  "Profil Pasien": "Patient Profile",
  "Riwayat Pemeriksaan": "Examination History",
  "Hasil CT Scan / MRI": "CT Scan / MRI Results",
- "Berbagi Data (QR Code)": "QR Sharing",
+ "Berbagi Data (QR Code)": "QR Code",
  "Nomor Rekam Medis": "Medical Record Number",
  "Tanggal Lahir": "Date of Birth",
  "Tahun)": "Years)",
@@ -1170,5 +1170,6 @@
  "Karsinoma skuamosa": "Squamous cell carcinoma",
  "Non-COVID": "Non-COVID",
  "Non-Stone": "Non-Stone",
- "— draf AI umum": "— general AI draft"
+ "— draf AI umum": "— general AI draft",
+ "Gambar unggahan": "Uploaded images"
 }
