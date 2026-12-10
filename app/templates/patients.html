@@ -97,7 +97,7 @@
               <dt>Rumah Sakit</dt><dd>{{ p.created_by_hospital.name }}</dd>
               {% set c = p.consent %}
               <dt>Persetujuan data</dt><dd>{% if c %}{{ icon('circle-check') }} {{ consent_givers.get(c.given_by, c.given_by) }}{% if c.guardian_name %} ({{ c.guardian_name }}){% endif %},
-                {{ consent_methods.get(c.method, c.method)|lower }} — diminta {{ c.obtained_by }}, {{ c.consented_at|tgl(true) }}
+                {{ t(consent_methods.get(c.method, c.method))|lower }} — diminta {{ c.obtained_by }}, {{ c.consented_at|tgl(true) }}
                 <span class="tiny muted">(kebijakan v{{ c.policy_version }})</span>{% else %}<strong class="u-c-danger">Belum dicatat</strong>{% endif %}</dd>
             </dl>
           </div>

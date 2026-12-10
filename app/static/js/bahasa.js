@@ -8,7 +8,7 @@
     "Heatmap di slice {0}": "Heat map on slice {0}", "Bantu deteksi: {0} kotak (bukan diagnosis)": "Detection aid: {0} boxes (not a diagnosis)",
     "Gagal memuat slice": "Failed to load slice", "Jeda cine (spasi)": "Pause cine (space)", "Putar cine (spasi)": "Play cine (space)",
     "Keluar layar penuh (Esc)": "Exit full screen (Esc)", "Layar penuh (f)": "Full screen (f)",
-    "Bawaan": "Default", "Otomatis": "Automatic", "Dari DICOM": "From DICOM", "Kustom": "Custom",
+    "Bawaan": "Default", "Gambar unggahan": "Uploaded images", "Otomatis": "Automatic", "Dari DICOM": "From DICOM", "Kustom": "Custom",
     "Otak 40/80": "Brain 40/80", "Tulang 500/2000": "Bone 500/2000", "Paru −600/1500": "Lung −600/1500",
     "Abdomen/jaringan lunak 40/400": "Abdomen/soft tissue 40/400",
     " — draf AI umum": " — general AI draft", "Citra MRI": "MRI Image", "Citra CT Scan": "CT Scan Image",

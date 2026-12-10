@@ -25,7 +25,7 @@ from .security import csrf_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 # Naikkan bila CSS/JS berubah: memaksa peramban dan service worker mengambil berkas baru
-ASSET_VERSION = "18"
+ASSET_VERSION = "19"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 WITA = ZoneInfo("Asia/Makassar")
 
