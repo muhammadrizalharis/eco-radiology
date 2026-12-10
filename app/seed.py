@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import BASE_DIR, get_settings
-from .models import Article, Hospital, Study, StudyFile, User
+from .models import Article, Hospital, Patient, Study, StudyFile, User
 from .security import hash_password
 
 log = logging.getLogger("eco.seed")
@@ -206,7 +206,11 @@ def _demo_identity(code: str) -> dict:
 
 
 def complete_demo_identity(db: Session) -> None:
-    """Melengkapi identitas rumah sakit demo yang dibuat sebelum formulir identitas lengkap ada, dan menandainya RS uji."""
+    """Melengkapi data demo yang dibuat sebelum fitur terkait ada: identitas lengkap RS demo, tanda RS uji, dan catatan
+    persetujuan pasien demo (tanpa catatan itu kartu QR dan rujukan pasien demo tidak dapat dibuka saat demonstrasi)."""
+    from .privacy import record_consent
+    from .services import audit
+
     for code in DEMO_HOSPITALS:
         hospital = db.scalar(select(Hospital).where(Hospital.code == code))
         if hospital is None:
@@ -215,6 +219,16 @@ def complete_demo_identity(db: Session) -> None:
         if not hospital.license_number:
             for field, value in _demo_identity(code).items():
                 setattr(hospital, field, value)
+        staff = db.scalar(select(User).where(User.hospital_id == hospital.id, User.role == "petugas").order_by(User.created_at)) \
+            or db.scalar(select(User).where(User.hospital_id == hospital.id).order_by(User.created_at))
+        if staff is None:
+            continue
+        for patient in db.scalars(select(Patient).where(Patient.created_by_hospital_id == hospital.id)).all():
+            if patient.consent is None:
+                record_consent(db, patient, staff, {"consent_by": "pasien", "guardian_name": "", "consent_method": "tertulis",
+                                                    "consent_obtained_by": staff.name})
+                audit(db, "persetujuan_pasien", staff, patient_id=patient.id, hospital_id=hospital.id,
+                      detail="data demo: persetujuan dilengkapi otomatis untuk pasien demo")
     db.commit()
 
 
